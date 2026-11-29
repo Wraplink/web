@@ -6,7 +6,7 @@ import {useLocale} from "next-intl";
 import {Link} from "@/i18n/navigation";
 import {apiClient} from "@/lib/api/client";
 
-type Query = {eventId:string;controllerId:string;observedAt:string;domain:string;qtype:string;rcode:string;resolutionMode:string;durationMs:number;managed?:boolean;managedMode?:string;managedDomain?:string};
+type Query = {eventId:string;controllerId:string;observedAt:string;domain:string;sourceIp?:string;qtype:string;rcode:string;resolutionMode:string;durationMs:number;managed?:boolean;managedMode?:string;managedDomain?:string};
 type Response = {queries:Query[];total:number;page:number;pageSize:number};
 const PAGE_SIZE = 25;
 
@@ -18,6 +18,8 @@ export default function AdminDNSQueriesContent() {
     const fa = locale === "fa";
     const [search, setSearch] = useState("");
     const [submitted, setSubmitted] = useState("");
+    const [sourceIp, setSourceIp] = useState("");
+    const [submittedSourceIp, setSubmittedSourceIp] = useState("");
     const [controller, setController] = useState("");
     const [rcode, setRcode] = useState("");
     const [qtype, setQtype] = useState("");
@@ -40,6 +42,7 @@ export default function AdminDNSQueriesContent() {
             try {
                 const params = new URLSearchParams({page:String(page),pageSize:String(PAGE_SIZE)});
                 if (submitted) params.set("search",submitted);
+                if (submittedSourceIp) params.set("sourceIp",submittedSourceIp);
                 if (controller) params.set("controller",controller);
                 if (rcode) params.set("rcode",rcode);
                 if (qtype) params.set("qtype",qtype);
@@ -47,15 +50,19 @@ export default function AdminDNSQueriesContent() {
                 if (managed) params.set("managed",managed);
                 const response = await apiClient.get<Response>(`/api/v1/admin/network/dns-queries?${params.toString()}`,{signal:abort.signal});
                 if (!abort.signal.aborted) setData(response.data);
-            } catch {
-                if (!abort.signal.aborted) setError(fa?"بارگذاری درخواست‌های DNS ناموفق بود.":"Unable to load DNS queries.");
+            } catch (err) {
+                if (abort.signal.aborted) return;
+                const message = (err as {response?:{data?:{error?:string}}})?.response?.data?.error;
+                setError(message === "invalid source IP filter"
+                    ? (fa?"یک نشانی معتبر IPv4 یا IPv6 وارد کنید.":"Enter a valid IPv4 or IPv6 address.")
+                    : (fa?"بارگذاری درخواست‌های DNS ناموفق بود.":"Unable to load DNS queries."));
             } finally {
                 if (!abort.signal.aborted) setLoading(false);
             }
         }
         void load();
         return () => abort.abort();
-    },[page,submitted,controller,rcode,qtype,mode,managed,refresh,fa]);
+    },[page,submitted,submittedSourceIp,controller,rcode,qtype,mode,managed,refresh,fa]);
 
     async function clearReports() {
         setClearing(true);
@@ -82,15 +89,16 @@ export default function AdminDNSQueriesContent() {
                 <button type="button" onClick={()=>setRefresh(n=>n+1)} className="rounded-lg bg-cyan-600 px-4 py-2 text-white">{fa?"به‌روزرسانی":"Refresh"}</button>
                 {canManage && <button type="button" disabled={clearing} onClick={()=>setConfirmClear(true)} className="rounded-lg border border-red-500/60 px-4 py-2 text-red-300 disabled:opacity-50">{fa?"حذف گزارش‌ها":"Clear reports"}</button>}</div>
         </div>
-        <form className="mt-8 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();setPage(1);setSubmitted(search.trim())}}>
+        <form className="mt-8 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();setPage(1);setSubmitted(search.trim());setSubmittedSourceIp(sourceIp.trim())}}>
             <label className="min-w-48 flex-1 text-sm">{fa?"جست‌وجوی دامنه":"Domain search"}<input className="mt-2 w-full rounded-lg border border-white/20 bg-transparent p-3" value={search} onChange={e=>setSearch(e.target.value)} maxLength={253} /></label>
+            <label className="min-w-40 text-sm">{fa?"آدرس IP مبدأ":"Source IP"}<input className="mt-2 w-full rounded-lg border border-white/20 bg-transparent p-3" dir="ltr" autoComplete="off" spellCheck={false} value={sourceIp} onChange={e=>setSourceIp(e.target.value)} maxLength={45}/></label>
             <label className="min-w-40 text-sm">{fa?"کنترلر":"Controller"}<input className="mt-2 w-full rounded-lg border border-white/20 bg-transparent p-3" value={controller} onChange={e=>{setController(e.target.value);setPage(1)}} maxLength={128}/></label>
             <label className="text-sm">{fa?"نتیجه":"Response"}<select className="mt-2 block rounded-lg border border-white/20 bg-slate-950 p-3" value={rcode} onChange={e=>{setRcode(e.target.value);setPage(1)}}><option value="">{fa?"همه":"All"}</option><option>NOERROR</option><option>NXDOMAIN</option><option>REFUSED</option><option>SERVFAIL</option></select></label>
             <label className="text-sm">{fa?"نوع درخواست":"Query type"}<select className="mt-2 block rounded-lg border border-white/20 bg-slate-950 p-3" value={qtype} onChange={e=>{setQtype(e.target.value);setPage(1)}}><option value="">{fa?"همه":"All"}</option><option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option><option>NS</option><option>SOA</option><option>PTR</option><option>SRV</option><option>CAA</option></select></label>
             <label className="text-sm">{fa?"حالت پاسخ":"Resolution mode"}<select className="mt-2 block rounded-lg border border-white/20 bg-slate-950 p-3" value={mode} onChange={e=>{setMode(e.target.value);setPage(1)}}><option value="">{fa?"همه":"All"}</option><option value="normal">normal</option><option value="hijack">hijack</option><option value="route">route</option><option value="specific_ip">specific_ip</option><option value="block">block</option><option value="refused">refused</option><option value="servfail">servfail</option></select></label>
             <label className="text-sm">{fa?"مدیریت‌شده":"Managed"}<select className="mt-2 block rounded-lg border border-white/20 bg-slate-950 p-3" value={managed} onChange={e=>{setManaged(e.target.value);setPage(1)}}><option value="">{fa?"همه":"All"}</option><option value="true">{fa?"بله":"Yes"}</option><option value="false">{fa?"خیر":"No"}</option></select></label>
             <button type="submit" className="rounded-lg bg-cyan-600 px-5 py-3 text-white">{fa?"جست‌وجو":"Search"}</button>
-            <button type="button" onClick={()=>{setSearch("");setSubmitted("");setController("");setRcode("");setQtype("");setMode("");setManaged("");setPage(1);setRefresh(n=>n+1)}} className="rounded-lg border border-white/20 px-5 py-3">{fa?"پاک کردن فیلترها":"Clear filters"}</button>
+            <button type="button" onClick={()=>{setSearch("");setSubmitted("");setSourceIp("");setSubmittedSourceIp("");setController("");setRcode("");setQtype("");setMode("");setManaged("");setPage(1);setRefresh(n=>n+1)}} className="rounded-lg border border-white/20 px-5 py-3">{fa?"پاک کردن فیلترها":"Clear filters"}</button>
         </form>
         {confirmClear&&<div role="dialog" aria-modal="true" aria-labelledby="dns-clear-title" className="mt-5 rounded-xl border border-red-500/50 bg-slate-950 p-5">
             <h2 id="dns-clear-title" className="text-lg font-semibold">{fa?"حذف تمام گزارش‌های DNS؟":"Delete all DNS query reports?"}</h2>
@@ -104,11 +112,11 @@ export default function AdminDNSQueriesContent() {
         {error&&<p role="alert" className="mt-5 text-red-400">{error}</p>}
         <div className="mt-6 overflow-x-auto rounded-xl border border-white/15">
             <table className="w-full text-sm"><thead className="bg-white/5"><tr>
-                {[fa?"زمان":"Time",fa?"دامنه":"Domain",fa?"کنترلر":"Controller","Type","RCODE",fa?"حالت گزارش‌شده":"Reported mode",fa?"مدیریت‌شده":"Managed",fa?"سیاست":"Policy",fa?"دامنه سیاست":"Policy domain",fa?"مدت":"Latency",fa?"عملیات":"Action"].map(label=><th key={label} className="p-3 text-start">{label}</th>)}
+                {[fa?"زمان":"Time",fa?"دامنه":"Domain",fa?"آدرس IP مبدأ":"Source IP",fa?"کنترلر":"Controller","Type","RCODE",fa?"حالت گزارش‌شده":"Reported mode",fa?"مدیریت‌شده":"Managed",fa?"سیاست":"Policy",fa?"دامنه سیاست":"Policy domain",fa?"مدت":"Latency",fa?"عملیات":"Action"].map(label=><th key={label} className="p-3 text-start">{label}</th>)}
             </tr></thead><tbody>
                 {data.queries.map(q=><tr key={q.controllerId+q.eventId} className="border-t border-white/10">
                     <td className="whitespace-nowrap p-3">{new Date(q.observedAt).toLocaleString(fa?"fa-IR":"en-US")}</td>
-                    <td className="p-3 font-medium" dir="ltr">{q.domain}</td><td className="p-3">{q.controllerId}</td>
+                    <td className="p-3 font-medium" dir="ltr">{q.domain}</td><td className="whitespace-nowrap p-3" dir="ltr">{q.sourceIp||"—"}</td><td className="p-3">{q.controllerId}</td>
                     <td className="p-3">{q.qtype}</td><td className="p-3">{q.rcode}</td><td className="p-3">{q.resolutionMode}</td>
                     <td className="p-3">{q.managed===undefined?"—":q.managed?(fa?"بله":"Yes"):(fa?"خیر":"No")}</td>
                     <td className="p-3">{q.managedMode||"—"}</td>
