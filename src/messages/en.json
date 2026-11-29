@@ -672,6 +672,8 @@
     }
   },
   "BandwidthPage": {
+    "unlimited": "Unlimited",
+    "noTraffic": "No traffic has been reported for this period.",
     "badge": "Network Analytics",
     "title": "Bandwidth Reports",
     "subtitle": "Monitor your bandwidth consumption and understand how your connection is being used.",

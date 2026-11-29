@@ -90,41 +90,13 @@ export default function BandwidthContent() {
         };
     }, [range]);
 
-    const used = bytesToGiB(
-        usage?.usedBytes ?? 0
-    );
-    const limit = bytesToGiB(
-        usage?.dataLimitBytes ?? 0
-    );
-    const remaining = bytesToGiB(
-        usage?.remainingBytes ?? 0
-    );
-
-    const percentage = Math.min(
-        100,
-        Math.max(
-            0,
-            Math.round(
-                usage?.percentUsed ?? 0
-            )
-        )
-    );
-
-    const download = bytesToGiB(
-        usage?.daily.reduce(
-            (total, item) =>
-                total + item.downloadBytes,
-            0
-        ) ?? 0
-    );
-
-    const upload = bytesToGiB(
-        usage?.daily.reduce(
-            (total, item) =>
-                total + item.uploadBytes,
-            0
-        ) ?? 0
-    );
+    const used = usage?.usedBytes ?? 0;
+    const limit = usage?.dataLimitBytes ?? 0;
+    const remaining = usage?.remainingBytes ?? 0;
+    const unlimited = usage?.unlimitedBandwidth === true;
+    const percentage = Math.min(100, Math.max(0, usage?.percentUsed ?? 0));
+    const download = usage?.daily.reduce((total, item) => total + item.downloadBytes, 0) ?? 0;
+    const upload = usage?.daily.reduce((total, item) => total + item.uploadBytes, 0) ?? 0;
 
     const chartData = useMemo(() => {
         if (!usage) return [];
@@ -133,7 +105,7 @@ export default function BandwidthContent() {
         const utcMidnight = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
         return Array.from({length: rangeDays[range]}, (_, index) => {
             const date = new Date(utcMidnight - (rangeDays[range] - index - 1) * 86400000).toISOString().slice(0, 10);
-            return {day: formatChartDate(date, range), date, value: bytesToGiB(byDate.get(date)?.totalBytes ?? 0)};
+            return {day: formatChartDate(date, range), date, value: byDate.get(date)?.totalBytes ?? 0};
         });
     }, [usage, range]);
 
@@ -203,23 +175,17 @@ export default function BandwidthContent() {
                                     {t("currentUsage")}
                                 </div>
 
-                                <div className="mt-3 flex items-end gap-2">
-                                    <span className="text-5xl font-bold text-white">
-                                        {formatNumber(used)}
-                                    </span>
-
-                                    <span className="mb-1 text-gray-500">
-                                        GB
-                                    </span>
-                                </div>
-
-                                <p className="mt-2 text-sm text-gray-500">
-                                    {formatNumber(remaining)} GB{" "}
-                                    {t("remaining")}
+                                <p className="mt-3 text-5xl font-bold text-white">
+                                    <bdi>{formatTraffic(used)}</bdi>
                                 </p>
+                                {!unlimited && (
+                                    <p className="mt-2 text-sm text-gray-400">
+                                        <bdi>{formatTraffic(remaining)}</bdi>{" "}{t("remaining")}
+                                    </p>
+                                )}
                             </div>
 
-                            <div className="relative flex h-36 w-36 items-center justify-center">
+                            {!unlimited && <div className="relative flex h-36 w-36 items-center justify-center">
                                 <div
                                     className="absolute inset-0 rounded-full"
                                     style={{
@@ -229,24 +195,24 @@ export default function BandwidthContent() {
 
                                 <div className="absolute inset-[9px] flex flex-col items-center justify-center rounded-full bg-[#071014]">
                                     <span className="text-3xl font-bold text-white">
-                                        {percentage}%
+                                        {percentage > 0 && percentage < 0.01 ? "<0.01" : formatNumber(percentage)}%
                                     </span>
 
                                     <span className="text-xs text-gray-500">
                                         {t("used")}
                                     </span>
                                 </div>
-                            </div>
+                            </div>}
                         </div>
 
-                        <div className="mt-7">
+                        {!unlimited && <div className="mt-7">
                             <div className="mb-2 flex justify-between text-xs text-gray-500">
                                 <span>
-                                    {formatNumber(used)} GB
+                                    <bdi>{formatTraffic(used)}</bdi>
                                 </span>
 
                                 <span>
-                                    {formatNumber(limit)} GB
+                                    <bdi>{formatTraffic(limit)}</bdi>
                                 </span>
                             </div>
 
@@ -258,7 +224,7 @@ export default function BandwidthContent() {
                                     }}
                                 />
                             </div>
-                        </div>
+                        </div>}
                     </div>
 
                     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-xl">
@@ -284,7 +250,7 @@ export default function BandwidthContent() {
                             </p>
 
                             <p className="mt-1 text-3xl font-bold">
-                                {formatNumber(limit)} GB
+                                {unlimited ? t("unlimited") : <bdi>{formatTraffic(limit)}</bdi>}
                             </p>
                         </div>
 
@@ -381,9 +347,9 @@ export default function BandwidthContent() {
                         </div>
                     </div>
 
-                    {chartData.length === 0 ? (
+                    {maxValue === 0 ? (
                         <div className="flex h-72 items-center justify-center text-sm text-gray-500">
-                            No traffic has been reported for this period.
+                            {t("noTraffic")}
                         </div>
                     ) : (
                         <div className="relative h-72">
@@ -394,11 +360,8 @@ export default function BandwidthContent() {
                                             key={value}
                                             className="flex items-center gap-3"
                                         >
-                                            <span className="w-8 text-right text-[10px] text-gray-700">
-                                                {formatNumber(
-                                                    (maxValue * value) /
-                                                    100
-                                                )}
+                                            <span className="w-12 text-right text-[10px] text-gray-700">
+                                                <bdi className="whitespace-nowrap">{formatTraffic(maxValue * value / 100)}</bdi>
                                             </span>
 
                                             <div className="h-px flex-1 bg-white/5"/>
@@ -407,7 +370,7 @@ export default function BandwidthContent() {
                                 )}
                             </div>
 
-                            <div className="absolute inset-0 ml-12 flex items-end justify-around gap-2 pb-1 pt-2">
+                            <div className="absolute inset-0 ml-16 flex items-end justify-around gap-2 pb-1 pt-2">
                                 {chartData.map((item) => {
                                     const height =
                                         maxValue === 0
@@ -416,7 +379,7 @@ export default function BandwidthContent() {
 
                                     return (
                                         <div
-                                            key={item.day}
+                                            key={item.date}
                                             className="flex h-full flex-1 flex-col items-center justify-end gap-3"
                                         >
                                             <div className="relative flex h-full w-full max-w-14 items-end justify-center">
@@ -425,7 +388,7 @@ export default function BandwidthContent() {
                                                     style={{
                                                         height: `${height}%`,
                                                     }}
-                                                    title={`${formatNumber(item.value)} GB`}
+                                                    title={formatTraffic(item.value)}
                                                 />
                                             </div>
 
@@ -487,7 +450,7 @@ function TrafficCard({
             </div>
 
             <p className="mt-4 text-3xl font-bold">
-                {formatNumber(value)} GB
+                <bdi>{formatTraffic(value)}</bdi>
             </p>
 
             <p className="mt-1 text-xs text-gray-600">
@@ -497,8 +460,11 @@ function TrafficCard({
     );
 }
 
-function bytesToGiB(bytes: number): number {
-    return bytes / 1024 / 1024 / 1024;
+function formatTraffic(bytes: number): string {
+    if (bytes >= 1024 ** 3) return `${formatNumber(bytes / 1024 ** 3)} GiB`;
+    if (bytes >= 1024 ** 2) return `${formatNumber(bytes / 1024 ** 2)} MiB`;
+    if (bytes >= 1024) return `${formatNumber(bytes / 1024)} KiB`;
+    return `${formatNumber(bytes)} B`;
 }
 
 function formatNumber(value: number): string {
