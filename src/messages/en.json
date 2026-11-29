@@ -304,6 +304,28 @@
     "retry": "Retry"
   },
   "ConnectionPage": {
+    "statusCard": {
+      "label": "Connection",
+      "diagnostics": "Open connection diagnostics",
+      "states": {
+        "inactive": {
+          "title": "Access inactive",
+          "description": "Use the power button to activate access for your network."
+        },
+        "unknown": {
+          "title": "Readiness unavailable",
+          "description": "WrapLink could not confirm DNS readiness. Check again shortly."
+        },
+        "ready": {
+          "title": "Access provisioned",
+          "description": "WrapLink DNS is assigned. Run the DNS test from your device to verify connectivity."
+        },
+        "dnsUnavailable": {
+          "title": "DNS unavailable",
+          "description": "Your access is active, but WrapLink DNS is unavailable right now."
+        }
+      }
+    },
     "ipDialog": {
       "close": "Close",
       "approvalInstructions": "To approve this IP, open the link on that network and sign in to the same account. The link expires after 10 minutes.",

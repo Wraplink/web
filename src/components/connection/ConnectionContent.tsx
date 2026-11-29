@@ -656,7 +656,7 @@ export default function ConnectionContent({
                         </section>
 
                         {/* Diagnostics */}
-                        <section className="mt-8">
+                        <section id="connection-diagnostics" className="mt-8 scroll-mt-24">
                             <SectionHeader
                                 icon={
                                     <ShieldCheck className="h-5 w-5"/>
@@ -1062,44 +1062,30 @@ function StatusCard({
 }: {
     connection: ConnectionStatus;
 }) {
+    const t = useTranslations("ConnectionPage.statusCard");
+    const status = !connection.connected ? "inactive"
+        : connection.readinessReason === "READINESS_UNAVAILABLE" ? "unknown"
+        : connection.dnsReady ? "ready" : "dnsUnavailable";
+
     return (
         <section className="rounded-3xl border border-white/10 bg-black/20 p-6">
-            <div className="mb-5 flex items-center justify-between">
+            <div className="flex items-start justify-between gap-4">
                 <div>
-                    <p className="text-sm text-white/40">
-                        Connection
-                    </p>
-
-                    <h3 className="mt-1 text-xl font-semibold">
-                        {connection.connected
-                            ? (connection.readinessReason === "READINESS_UNAVAILABLE" ? "Readiness unavailable" : connection.dnsReady ? "Access provisioned" : "DNS unavailable")
-                            : "Offline"}
-                    </h3>
+                    <p className="text-sm text-white/70">{t("label")}</p>
+                    <h3 className="mt-1 text-xl font-semibold">{t(`states.${status}.title`)}</h3>
                 </div>
-
-                {connection.connected && connection.dnsReady ? (
-                    <CheckCircle2 className="h-7 w-7 text-cyan-400"/>
+                {status === "ready" ? (
+                    <CheckCircle2 aria-hidden="true" className="h-7 w-7 shrink-0 text-cyan-400"/>
                 ) : (
-                    <XCircle className="h-7 w-7 text-white/30"/>
+                    <XCircle aria-hidden="true" className="h-7 w-7 shrink-0 text-white/50"/>
                 )}
             </div>
-
-            <div className="space-y-4">
-                <MetricRow
-                    label="Latency"
-                    value={connection.latency === null ? "—" : `${connection.latency} ms`}
-                />
-
-                <MetricRow
-                    label="Packet Loss"
-                    value={connection.packetLoss === null ? "—" : `${connection.packetLoss}%`}
-                />
-
-                <MetricRow
-                    label="Server Load"
-                    value={connection.load === null ? "—" : `${connection.load}%`}
-                />
-            </div>
+            <p className="mt-4 text-sm leading-6 text-white/75">{t(`states.${status}.description`)}</p>
+            {status === "ready" && (
+                <a href="#connection-diagnostics" className="mt-3 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-cyan-300 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-400">
+                    {t("diagnostics")}
+                </a>
+            )}
         </section>
     );
 }
@@ -1435,30 +1421,6 @@ function InfoCard({
             <p className="truncate text-lg font-semibold">
                 {value}
             </p>
-        </div>
-    );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Metric row                                                                  */
-/* -------------------------------------------------------------------------- */
-
-function MetricRow({
-    label,
-    value,
-}: {
-    label: string;
-    value: string;
-}) {
-    return (
-        <div className="flex items-center justify-between gap-4">
-            <span className="text-sm text-white/40">
-                {label}
-            </span>
-
-            <span className="font-medium">
-                {value}
-            </span>
         </div>
     );
 }
