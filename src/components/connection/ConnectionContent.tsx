@@ -23,6 +23,7 @@ import {
     useState,
 } from "react";
 import {useTranslations} from "next-intl";
+import {z} from "zod";
 
 import ConnectionIpDialog from "./ConnectionIpDialog";
 import ConfirmConnectionIpDialog from "./ConfirmConnectionIpDialog";
@@ -44,6 +45,11 @@ import {
     type DiagnosticType,
 } from "@/lib/api/connection";
 
+
+type ServerDiagnosticType = Exclude<DiagnosticType, "dns">;
+
+const dnsAddress = z.union([z.ipv4(), z.ipv6()]);
+const dnsTestDomain = "www.playstation.com";
 
 type Props = {
     locale: string;
@@ -79,11 +85,11 @@ export default function ConnectionContent({
     const [ipDialogError, setIpDialogError] = useState<string | null>(null);
 
     const [diagnosticLoading, setDiagnosticLoading] =
-        useState<DiagnosticType | null>(null);
+        useState<ServerDiagnosticType | null>(null);
 
     const [diagnosticResults, setDiagnosticResults] =
         useState<
-            Partial<Record<DiagnosticType, DiagnosticResult>>
+            Partial<Record<ServerDiagnosticType, DiagnosticResult>>
         >({});
 
     const [modeLoading, setModeLoading] =
@@ -178,6 +184,12 @@ export default function ConnectionContent({
     // No client telemetry is available yet. Preserve the backend's assigned
     // edge information instead of replacing it with a mock value.
     const liveConnection: ConnectionStatus | null = connection;
+    const [dnsTestServer, secondaryDnsTestServer] = liveConnection?.connected
+        ? [liveConnection.primaryDns, liveConnection.secondaryDns]
+            .map((address) => address.trim())
+            .filter((address, index, addresses) =>
+                addresses.indexOf(address) === index && dnsAddress.safeParse(address).success)
+        : [];
 
     const handlePowerClick = () => {
         if (!connection || connectionLoading) return;
@@ -297,17 +309,8 @@ export default function ConnectionContent({
         }
     };
 
-    /*
-     * Run diagnostic.
-     *
-     * BACKEND TODO:
-     *
-     * POST /api/v1/diagnostics/ping
-     * POST /api/v1/diagnostics/dns
-     * POST /api/v1/diagnostics/route
-     */
     const handleDiagnostic = async (
-        type: DiagnosticType
+        type: ServerDiagnosticType
     ) => {
         try {
             setDiagnosticLoading(type);
@@ -693,30 +696,10 @@ export default function ConnectionContent({
                                     runningLabel={t("diagnostics.running")}
                                 />
 
-                                <DiagnosticCard
-                                    type="dns"
-                                    icon={
-                                        <Network className="h-5 w-5"/>
-                                    }
-                                    title={t(
-                                        "diagnostics.dns.title"
-                                    )}
-                                    description={t(
-                                        "diagnostics.dns.description"
-                                    )}
-                                    result={
-                                        diagnosticResults
-                                            .dns
-                                    }
-                                    loading={
-                                        diagnosticLoading ===
-                                        "dns"
-                                    }
-                                    onRun={
-                                        handleDiagnostic
-                                    }
-                                    runLabel={t("diagnostics.run")}
-                                    runningLabel={t("diagnostics.running")}
+                                <DnsTestCard
+                                    key={dnsTestServer}
+                                    server={dnsTestServer}
+                                    secondaryServer={secondaryDnsTestServer}
                                 />
 
                                 <DiagnosticCard
@@ -1250,6 +1233,96 @@ ${
 /* Diagnostic card                                                            */
 /* -------------------------------------------------------------------------- */
 
+function DnsTestCard({
+    server,
+    secondaryServer,
+}: {
+    server?: string;
+    secondaryServer?: string;
+}) {
+    const t = useTranslations("ConnectionPage.diagnostics.dns");
+    const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed" | null>(null);
+    const commands = server ? [
+        {label: "Windows PowerShell", command: `Resolve-DnsName ${dnsTestDomain}. -Server ${server} -Type A -DnsOnly`},
+        {label: "macOS / Linux", command: `dig @${server} ${dnsTestDomain}. A`},
+    ] : [];
+
+    const copyCommand = async (command: string) => {
+        try {
+            await navigator.clipboard.writeText(command);
+            setCopyStatus("copied");
+        } catch {
+            setCopyStatus("copyFailed");
+        }
+    };
+
+    return (
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
+            <div className="flex items-start gap-4">
+                <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-cyan-400">
+                    <Network className="h-5 w-5"/>
+                </div>
+                <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold">{t("title")}</h3>
+                    <p className="mt-1 text-sm leading-6 text-white/40">
+                        {t("description", {domain: dnsTestDomain})}
+                    </p>
+                </div>
+            </div>
+
+            {server ? (
+                <>
+                    <div className="mt-4 space-y-3">
+                        {commands.map(({label, command}) => (
+                            <div key={label}>
+                                <p className="text-sm font-medium" dir="ltr">{label}</p>
+                                <code dir="ltr" className="mt-1 block break-all rounded-lg bg-white/5 p-2 text-left text-xs text-white/80">
+                                    {command}
+                                </code>
+                                <button
+                                    type="button"
+                                    onClick={() => void copyCommand(command)}
+                                    aria-label={t("copyFor", {platform: label})}
+                                    className="mt-2 flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-sm hover:border-cyan-400/30"
+                                >
+                                    <Clipboard className="h-4 w-4"/>
+                                    {t("copy")}
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                    <p role="status" className="mt-2 text-sm text-white/70">
+                        {copyStatus && t(copyStatus)}
+                    </p>
+                    <p className="mt-3 text-sm text-white/60">{t("mobile")}</p>
+                    <details className="mt-3 text-sm text-white/70">
+                        <summary className="cursor-pointer font-medium text-white">{t("console.title")}</summary>
+                        <dl className="mt-2 space-y-1">
+                            <div className="flex flex-wrap gap-x-2">
+                                <dt>{t("console.primary")}</dt>
+                                <dd><bdi dir="ltr">{server}</bdi></dd>
+                            </div>
+                            {secondaryServer && (
+                                <div className="flex flex-wrap gap-x-2">
+                                    <dt>{t("console.secondary")}</dt>
+                                    <dd><bdi dir="ltr">{secondaryServer}</bdi></dd>
+                                </div>
+                            )}
+                        </dl>
+                        <h4 className="mt-3 font-medium text-white">PS4</h4>
+                        <p className="mt-1">{t("console.ps4")}</p>
+                        <h4 className="mt-3 font-medium text-white">PS5</h4>
+                        <p className="mt-1">{t("console.ps5")}</p>
+                        <p className="mt-2">{t("console.test")}</p>
+                    </details>
+                </>
+            ) : (
+                <p className="mt-4 text-sm text-white/60">{t("unavailable")}</p>
+            )}
+        </div>
+    );
+}
+
 function DiagnosticCard({
     type,
     icon,
@@ -1261,14 +1334,14 @@ function DiagnosticCard({
     runLabel,
     runningLabel,
 }: {
-    type: DiagnosticType;
+    type: ServerDiagnosticType;
     icon: React.ReactNode;
     title: string;
     description: string;
     result?: DiagnosticResult;
     loading: boolean;
     onRun: (
-        type: DiagnosticType
+        type: ServerDiagnosticType
     ) => void;
     runLabel: string;
     runningLabel: string;

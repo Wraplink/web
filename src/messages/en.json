@@ -381,14 +381,28 @@
       "title": "Connection Diagnostics",
       "run": "Run Test",
       "running": "Running...",
-      "scopeNote": "Tests run from WrapLink backend or control plane, not from your device. TCP reachability is not an ICMP ping, and route readiness is not a traceroute.",
+      "scopeNote": "The TCP check runs from the WrapLink backend. The route check uses the control plane. Run the DNS test from your device.",
       "ping": {
         "title": "Ping Test",
         "description": "Measure backend-to-DNS TCP/53 connection time (not ICMP)."
       },
       "dns": {
         "title": "DNS Test",
-        "description": "Resolve playstation.com using your assigned WrapLink DNS."
+        "description": "Run a command on your registered network to resolve {domain} through your assigned WrapLink DNS.",
+        "copy": "Copy command",
+        "copyFor": "Copy DNS test command for {platform}",
+        "copied": "Command copied.",
+        "copyFailed": "Could not copy automatically. Select and copy the command above.",
+        "unavailable": "Connect to WrapLink to get an assigned DNS server.",
+        "mobile": "On mobile, use a DNS lookup app that lets you enter the assigned server. If you cannot configure DNS on your phone, check whether your Wi‑Fi router supports custom DNS.",
+        "console": {
+          "title": "Set up DNS on PS4 or PS5",
+          "primary": "Primary DNS",
+          "secondary": "Secondary DNS",
+          "ps4": "Go to Settings → Network → Set Up Internet Connection. Choose Wi-Fi or LAN Cable, then Custom. For IP Address Settings choose Automatic. For DHCP Host Name choose Do Not Specify. Under DNS Settings choose Manual and enter the assigned addresses above. Choose Automatic for MTU and Do Not Use for Proxy Server.",
+          "ps5": "Go to Settings → Network → Settings → Set Up Internet Connection. Highlight your Wi-Fi or wired connection, press the Options button, then select Advanced Settings. Set DNS Settings to Manual, enter the assigned addresses above, and select OK.",
+          "test": "On the same registered network, run Test Internet Connection on the console after saving."
+        }
       },
       "route": {
         "title": "Route Test",
