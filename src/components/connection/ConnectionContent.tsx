@@ -1241,7 +1241,7 @@ function DnsTestCard({
     secondaryServer?: string;
 }) {
     const t = useTranslations("ConnectionPage.diagnostics.dns");
-    const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed" | null>(null);
+    const [copyStatus, setCopyStatus] = useState<{command: string; result: "copied" | "copyFailed"} | null>(null);
     const commands = server ? [
         {label: "Windows PowerShell", command: `Resolve-DnsName ${dnsTestDomain}. -Server ${server} -Type A -DnsOnly`},
         {label: "macOS / Linux", command: `dig @${server} ${dnsTestDomain}. A`},
@@ -1250,21 +1250,21 @@ function DnsTestCard({
     const copyCommand = async (command: string) => {
         try {
             await navigator.clipboard.writeText(command);
-            setCopyStatus("copied");
+            setCopyStatus({command, result: "copied"});
         } catch {
-            setCopyStatus("copyFailed");
+            setCopyStatus({command, result: "copyFailed"});
         }
     };
 
     return (
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-            <div className="flex items-start gap-4">
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
                 <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-cyan-400">
-                    <Network className="h-5 w-5"/>
+                    <Network aria-hidden="true" className="h-5 w-5"/>
                 </div>
                 <div className="min-w-0 flex-1">
                     <h3 className="font-semibold">{t("title")}</h3>
-                    <p className="mt-1 text-sm leading-6 text-white/40">
+                    <p className="mt-1 text-sm leading-6 text-white/75">
                         {t("description", {domain: dnsTestDomain})}
                     </p>
                 </div>
@@ -1274,29 +1274,31 @@ function DnsTestCard({
                 <>
                     <div className="mt-4 space-y-3">
                         {commands.map(({label, command}) => (
-                            <div key={label}>
-                                <p className="text-sm font-medium" dir="ltr">{label}</p>
-                                <code dir="ltr" className="mt-1 block break-all rounded-lg bg-white/5 p-2 text-left text-xs text-white/80">
+                            <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                    <p className="text-sm font-medium"><bdi dir="ltr">{label}</bdi></p>
+                                    <button
+                                        type="button"
+                                        onClick={() => void copyCommand(command)}
+                                        aria-label={t("copyFor", {platform: label})}
+                                        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 px-3 text-sm hover:border-cyan-400/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+                                    >
+                                        <Clipboard aria-hidden="true" className="h-4 w-4"/>
+                                        {t("copy")}
+                                    </button>
+                                </div>
+                                <code dir="ltr" className="mt-2 block select-all rounded-lg bg-black/25 p-3 text-left text-xs leading-relaxed text-white/90 wrap-anywhere">
                                     {command}
                                 </code>
-                                <button
-                                    type="button"
-                                    onClick={() => void copyCommand(command)}
-                                    aria-label={t("copyFor", {platform: label})}
-                                    className="mt-2 flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-sm hover:border-cyan-400/30"
-                                >
-                                    <Clipboard className="h-4 w-4"/>
-                                    {t("copy")}
-                                </button>
+                                <div role="status" aria-atomic="true" className="text-sm text-white/85">
+                                    {copyStatus?.command === command && <p className="mt-2">{t(copyStatus.result)}</p>}
+                                </div>
                             </div>
                         ))}
                     </div>
-                    <p role="status" className="mt-2 text-sm text-white/70">
-                        {copyStatus && t(copyStatus)}
-                    </p>
-                    <p className="mt-3 text-sm text-white/60">{t("mobile")}</p>
+                    <p className="mt-4 text-sm leading-6 text-white/75">{t("mobile")}</p>
                     <details className="mt-3 text-sm text-white/70">
-                        <summary className="cursor-pointer font-medium text-white">{t("console.title")}</summary>
+                        <summary className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-3 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400">{t("console.title")}</summary>
                         <dl className="mt-2 space-y-1">
                             <div className="flex flex-wrap gap-x-2">
                                 <dt>{t("console.primary")}</dt>
