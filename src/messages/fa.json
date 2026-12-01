@@ -304,6 +304,22 @@
     "retry": "تلاش مجدد"
   },
   "ConnectionPage": {
+    "powerCard": {
+      "connect": "اتصال",
+      "disconnect": "قطع اتصال",
+      "descriptions": {
+        "ready": "DNS اختصاص یافته است و اتصال دستگاه هنوز تأیید نشده است.",
+        "dnsUnavailable": "دسترسی فعال است، اما DNS هنوز آماده نیست.",
+        "inactive": "برای فعال کردن دسترسی شبکه، دکمهٔ روشن کردن را بزنید."
+      }
+    },
+    "dnsCard": {
+      "title": "DNS رپ‌لینک",
+      "primary": "اصلی",
+      "secondary": "دوم",
+      "copyPrimary": "کپی نشانی DNS اصلی",
+      "copySecondary": "کپی نشانی DNS دوم"
+    },
     "statusCard": {
       "label": "اتصال",
       "diagnostics": "باز کردن ابزارهای بررسی اتصال",

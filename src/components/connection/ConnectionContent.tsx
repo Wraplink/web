@@ -883,6 +883,9 @@ function ConnectionPowerCard({
     loading: boolean;
     onToggle: () => void;
 }) {
+    const t = useTranslations("ConnectionPage");
+    const state = connected ? (dnsReady ? "ready" : "dnsUnavailable") : "inactive";
+
     return (
         <section className="rounded-3xl border border-white/10 bg-black/20 p-6">
             <div className="flex flex-col items-center justify-center py-6">
@@ -920,11 +923,7 @@ function ConnectionPowerCard({
                         type="button"
                         onClick={onToggle}
                         disabled={loading}
-                        aria-label={
-                            connected && dnsReady
-                                ? "Disconnect"
-                                : "Connect"
-                        }
+                        aria-label={t(connected ? "powerCard.disconnect" : "powerCard.connect")}
                         className={`
                             relative
                             z-10
@@ -1037,15 +1036,11 @@ function ConnectionPowerCard({
                     />
 
                     <h2 className="text-xl font-semibold">
-                        {connected && dnsReady
-                            ? "Access provisioned"
-                            : connected ? "DNS unavailable" : "Access inactive"}
+                        {t(`statusCard.states.${state}.title`)}
                     </h2>
 
                     <p className="mt-1 text-sm text-white/40">
-                        {connected && dnsReady
-                            ? "DNS assigned; device connectivity not verified"
-                            : connected ? "Access is active, but DNS is not ready" : "Click to activate network access"}
+                        {t(`powerCard.descriptions.${state}`)}
                     </p>
                 </div>
             </div>
@@ -1103,6 +1098,8 @@ function DnsCard({
     secondaryDns: string;
     onCopy: (value: string) => void;
 }) {
+    const t = useTranslations("ConnectionPage.dnsCard");
+
     return (
         <section className="rounded-3xl border border-white/10 bg-black/20 p-6">
             <div className="mb-5 flex items-center gap-3">
@@ -1116,20 +1113,22 @@ function DnsCard({
                     </p>
 
                     <h3 className="font-semibold">
-                        WrapLink DNS
+                        {t("title")}
                     </h3>
                 </div>
             </div>
 
             <div className="space-y-3">
                 <DnsRow
-                    label="Primary"
+                    label={t("primary")}
+                    copyLabel={t("copyPrimary")}
                     value={primaryDns}
                     onCopy={onCopy}
                 />
 
                 <DnsRow
-                    label="Secondary"
+                    label={t("secondary")}
+                    copyLabel={t("copySecondary")}
                     value={secondaryDns}
                     onCopy={onCopy}
                 />
@@ -1431,10 +1430,12 @@ function InfoCard({
 
 function DnsRow({
     label,
+    copyLabel,
     value,
     onCopy,
 }: {
     label: string;
+    copyLabel: string;
     value: string;
     onCopy: (value: string) => void;
 }) {
@@ -1455,7 +1456,7 @@ function DnsRow({
                 disabled={value === "-"}
                 onClick={() => onCopy(value)}
                 className="shrink-0 rounded-lg p-2 text-white/40 transition hover:bg-white/5 hover:text-cyan-400 disabled:cursor-not-allowed disabled:opacity-30"
-                aria-label={`Copy ${label} DNS`}
+                aria-label={copyLabel}
             >
                 <Clipboard className="h-4 w-4"/>
             </button>

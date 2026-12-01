@@ -304,6 +304,22 @@
     "retry": "Retry"
   },
   "ConnectionPage": {
+    "powerCard": {
+      "connect": "Connect",
+      "disconnect": "Disconnect",
+      "descriptions": {
+        "ready": "DNS assigned; device connectivity not verified",
+        "dnsUnavailable": "Access is active, but DNS is not ready",
+        "inactive": "Click to activate network access"
+      }
+    },
+    "dnsCard": {
+      "title": "WrapLink DNS",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "copyPrimary": "Copy primary DNS",
+      "copySecondary": "Copy secondary DNS"
+    },
     "statusCard": {
       "label": "Connection",
       "diagnostics": "Open connection diagnostics",
