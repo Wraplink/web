@@ -3,9 +3,15 @@ import {Link} from "@/i18n/navigation";
 import {useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import {useSearchParams} from "next/navigation";
+import type {ConnectionMode} from "@/lib/api/connection";
 import {apiClient} from "@/lib/api/client";
 
-type DomainPolicy={domain:string;mode:"normal"|"hijack"|"route"|"specific_ip"|"block";specific_ip?:string;route?:{destination_ip?:string;protocol:"tcp"|"udp"|"tcp_udp";destination_port_start?:number;destination_port_end?:number};connection_modes?:string[]};
+type DomainPolicy={domain:string;mode:"normal"|"hijack"|"route"|"specific_ip"|"block";specific_ip?:string;route?:{destination_ip?:string;protocol:"tcp"|"udp"|"tcp_udp";destination_port_start?:number;destination_port_end?:number};connection_modes?:ConnectionMode[]};
+const connectionModeOptions: {value: ConnectionMode; en: string; fa: string}[] = [
+ {value: "smart", en: "Smart only", fa: "فقط هوشمند"},
+ {value: "gaming", en: "Gaming", fa: "گیمینگ"},
+ {value: "streaming", en: "Streaming", fa: "استریم"},
+];
 type RouteIP={agentId:string;publicIp:string;enabled:boolean;lastSeenAt:string|null;domain:string;state:string};
 
 
@@ -25,6 +31,8 @@ export default function AdminDomainPoliciesContent(){
  const [domain,setDomain]=useState(suggestedDomain);
  const [mode,setMode]=useState<DomainPolicy["mode"]>("normal");
  const [ip,setIp]=useState("");
+ const [connectionModes, setConnectionModes] = useState<ConnectionMode[]>([]);
+ const [editedPolicy, setEditedPolicy] = useState<DomainPolicy>();
  const [protocol,setProtocol]=useState<"tcp"|"udp"|"tcp_udp">("tcp");
  const [saving,setSaving]=useState(false);
  const [message,setMessage]=useState("");
@@ -45,14 +53,31 @@ export default function AdminDomainPoliciesContent(){
  useEffect(()=>{void loadRouteIPs()},[]);
  useEffect(()=>{void loadPolicies(search,page,pageSize,modeFilter)},[search,page,pageSize,modeFilter]);
  async function save(){setSaving(true);setError("");setMessage("");try{
- const policy:DomainPolicy={domain:domain.trim().toLowerCase(),mode};
+ const policy:DomainPolicy={domain:domain.trim().toLowerCase(),mode,connection_modes:connectionModes};
  if(mode==="specific_ip")policy.specific_ip=ip.trim();
- if(mode==="route")policy.route={protocol,...(ip.trim()?{destination_ip:ip.trim()}:{})};
+ if (mode === "route") {
+  const previousRoute = editedPolicy?.domain === policy.domain ? editedPolicy.route : undefined;
+  policy.route = {
+   protocol,
+   destination_ip: ip.trim() || undefined,
+   destination_port_start: previousRoute?.destination_port_start,
+   destination_port_end: previousRoute?.destination_port_end,
+  };
+ }
  await apiClient.put("/api/v1/admin/network/domains",policy);
- setDomain("");setIp("");setMessage(mode==="route"?"Full Route policy saved. An agent public IP must be allocated and forwarding acknowledged before DNS can activate this domain.":"Policy saved. DNS Control will apply it after synchronization.");await Promise.all([loadPolicies(search,page,pageSize,modeFilter),loadRouteIPs()]);
+ setDomain("");setIp("");setConnectionModes([]);setEditedPolicy(undefined);setMessage(mode==="route"?"Full Route policy saved. An agent public IP must be allocated and forwarding acknowledged before DNS can activate this domain.":"Policy saved. DNS Control will apply it after synchronization.");await Promise.all([loadPolicies(search,page,pageSize,modeFilter),loadRouteIPs()]);
  }catch(e){setError((e as {response?:{data?:{error?:string}}}).response?.data?.error||"Unable to save policy")}finally{setSaving(false)}}
  async function remove(name:string){setDeleting(true);setError("");try{await apiClient.delete("/api/v1/admin/network/domains/"+encodeURIComponent(name));if(domains.length===1&&page>1)setPage(page-1);else await Promise.all([loadPolicies(search,page,pageSize,modeFilter),loadRouteIPs()]);setDeleteTarget(null)}catch{setError("Unable to delete policy")}finally{setDeleting(false)}}
- function edit(p:DomainPolicy){setDomain(p.domain);setMode(p.mode);setIp(p.mode==="specific_ip"?p.specific_ip||"":p.route?.destination_ip||"");setProtocol(p.route?.protocol||"tcp")}
+ function edit(policy: DomainPolicy) {
+  const savedModes = policy.connection_modes ?? [];
+  const specializedModes = savedModes.filter(value => value !== "smart");
+  setEditedPolicy(policy);
+  setConnectionModes(specializedModes.length ? specializedModes : savedModes);
+  setDomain(policy.domain);
+  setMode(policy.mode);
+  setIp((policy.mode === "specific_ip" ? policy.specific_ip : policy.route?.destination_ip) ?? "");
+  setProtocol(policy.route?.protocol ?? "tcp");
+ }
 
  return <main className="mx-auto max-w-5xl px-6 py-12">
   <h1 className="text-3xl font-bold">{locale==="fa"?"سیاست‌های تفکیک دامنه":"Domain resolution policies"}</h1>
@@ -63,6 +88,30 @@ export default function AdminDomainPoliciesContent(){
   <form onSubmit={e=>{e.preventDefault();void save()}} className="mt-4 grid gap-3 md:grid-cols-2">
    <label className="text-sm">Domain<input required value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
    <label className="text-sm">Resolution mode<select value={mode} onChange={e=>setMode(e.target.value as DomainPolicy["mode"])} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="normal">Normal DNS</option><option value="hijack">SNI hijack</option><option value="route">Full route</option><option value="specific_ip">Specific IP</option><option value="block">Block (DNS REFUSED)</option></select></label>
+   <fieldset className="md:col-span-2 rounded-lg border border-white/15 p-3">
+    <legend className="px-1 text-sm">{locale === "fa" ? "حالت‌های اتصال" : "Connection modes"}</legend>
+    <p className="mb-2 text-sm text-gray-400">
+     {locale === "fa" ? "اگر گزینه‌ای انتخاب نشود، قانون در همهٔ حالت‌ها اعمال می‌شود. حالت هوشمند همیشه همهٔ قوانین را اعمال می‌کند." : "Leave all options clear to apply this rule in every mode. Smart always applies every rule."}
+    </p>
+    <div className="flex flex-wrap gap-4">
+     {connectionModeOptions.map(({value, en, fa}) => (
+      <label key={value} className="flex items-center gap-2 text-sm">
+       <input
+        type="checkbox"
+        checked={connectionModes.includes(value)}
+        disabled={value === "smart" && connectionModes.some(selected => selected !== "smart")}
+        onChange={event => {
+         const checked = event.currentTarget.checked;
+         setConnectionModes(current => checked
+          ? [...current.filter(selected => selected !== "smart"), value]
+          : current.filter(selected => selected !== value));
+        }}
+       />
+       {locale === "fa" ? fa : en}
+      </label>
+     ))}
+    </div>
+   </fieldset>
    {(mode==="specific_ip"||mode==="route")&&<label className="text-sm"> {mode==="route"?"Destination IPv4 (optional override)":"DNS response IP"}<input required={mode==="specific_ip"} value={ip} onChange={e=>setIp(e.target.value)} placeholder="192.0.2.10" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>}
    {mode==="route"&&<label className="text-sm">Protocol<select value={protocol} onChange={e=>setProtocol(e.target.value as "tcp"|"udp"|"tcp_udp")} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP/UDP</option></select></label>}
    {mode==="route"&&<div className="md:col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">

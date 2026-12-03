@@ -339,17 +339,6 @@ export default function ConnectionContent({
         }
     };
 
-    /*
-     * Change connection mode.
-     *
-     * BACKEND TODO:
-     *
-     * PUT /api/v1/connection/mode
-     *
-     * {
-     *   "mode": "gaming"
-     * }
-     */
     const handleModeChange = async (
         mode: ConnectionMode
     ) => {
