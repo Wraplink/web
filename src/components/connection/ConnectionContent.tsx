@@ -251,9 +251,10 @@ export default function ConnectionContent({
                         setIpDialogError(t("ipDialog.invalidIp"));
                         return;
                     case "CLIENT_IP_MISMATCH":
+                    case "PUBLIC_IP_REQUIRED":
                     case "PUBLIC_IPV4_REQUIRED":
                         if (!clientIp) {
-                            setIpDialogError(t("ipDialog.publicIpv4Required"));
+                            setIpDialogError(t("ipDialog.publicIpRequired"));
                             return;
                         }
                         try {

@@ -194,13 +194,6 @@ function normalizeApiBaseUrl(value: string): string {
     try {
         const url = new URL(trimmed);
 
-        // The backend network-entitlement endpoint is currently IPv4-only.
-        // Browsers can resolve localhost to ::1, which causes activation to
-        // fail with HTTP 400. Use an explicit IPv4 loopback address locally.
-        if (url.hostname === "localhost") {
-            url.hostname = "127.0.0.1";
-        }
-
         return url.toString().replace(/\/$/, "");
     } catch {
         return trimmed;

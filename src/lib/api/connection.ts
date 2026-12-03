@@ -179,7 +179,7 @@ async function postConnectionChange<T>(path: string, data?: object): Promise<T> 
     } catch (error) {
         if (axios.isAxiosError<BackendErrorResponse>(error)) {
             const code = error.response?.data?.code;
-            if (code && ["NO_USABLE_SUBSCRIPTION", "CLIENT_IP_IN_USE", "INVALID_CLIENT_IP", "CLIENT_IP_MISMATCH", "PUBLIC_IPV4_REQUIRED", "IP_APPROVAL_UNAVAILABLE"].includes(code)) {
+            if (code && ["NO_USABLE_SUBSCRIPTION", "CLIENT_IP_IN_USE", "INVALID_CLIENT_IP", "CLIENT_IP_MISMATCH", "PUBLIC_IP_REQUIRED", "PUBLIC_IPV4_REQUIRED", "IP_APPROVAL_UNAVAILABLE"].includes(code)) {
                 throw new ConnectionActivationError(code);
             }
         }

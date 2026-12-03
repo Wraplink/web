@@ -356,12 +356,12 @@
       "approvalCheckFailed": "Could not verify the connection. Try checking again.",
       "approvalFailed": "Could not complete IP approval. Try again.",
       "approveTitle": "Approve connection for this network",
-      "approveDescription": "Approving will connect this network’s public IPv4 to your account and add it to your saved IPs.",
+      "approveDescription": "Approving will connect this network’s public IP to your account and add it to your saved IPs.",
       "approve": "Approve and connect",
       "title": "Connect to WrapLink",
-      "description": "Use the detected public IPv4 address or enter another address. To connect a different network, approve the request from that network.",
+      "description": "Use the detected public IP address or enter another address. To connect a different network, approve the request from that network.",
       "automatic": "Use detected IP",
-      "manual": "Public IPv4 address",
+      "manual": "Public IP address",
       "connect": "Connect with this IP",
       "connecting": "Connecting…",
       "saved": "Saved IP addresses",
@@ -374,9 +374,9 @@
       "deleting": "Deleting…",
       "deleteFailed": "Could not delete the saved address.",
       "cancel": "Cancel",
-      "invalidIp": "Enter a valid IPv4 address.",
+      "invalidIp": "Enter a valid IP address.",
       "ipMismatch": "This address does not match your current network. Switch to that network or use the detected IP.",
-      "publicIpv4Required": "Your current network needs a public IPv4 address to connect."
+      "publicIpRequired": "Your current network needs a public IP address to connect."
     },
     "readiness": {
       "edgeAgent": "Edge Agent",

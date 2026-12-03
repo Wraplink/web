@@ -47,8 +47,9 @@ export default function ConfirmConnectionIpDialog({
                 case "CLIENT_IP_MISMATCH":
                     setError(t("ipDialog.ipMismatch"));
                     break;
+                case "PUBLIC_IP_REQUIRED":
                 case "PUBLIC_IPV4_REQUIRED":
-                    setError(t("ipDialog.publicIpv4Required"));
+                    setError(t("ipDialog.publicIpRequired"));
                     break;
                 case "NO_USABLE_SUBSCRIPTION":
                     setError(t("errors.noUsableSubscription"));

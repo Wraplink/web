@@ -84,7 +84,7 @@ export default function AdminDomainPoliciesContent(){
   {error&&<p role="alert" className="mt-4 text-red-400">{error}</p>}
   <section className="mt-8 rounded-xl border border-white/15 p-5">
   <h2 className="text-xl font-semibold">Domain resolution policies</h2>
-  <p className="mt-2 text-sm text-gray-400">Revision {revision}. Normal uses public DNS, SNI hijack uses a ready edge agent, full route requires a destination IPv4, and specific IP returns your configured DNS address.</p>
+  <p className="mt-2 text-sm text-gray-400">Revision {revision}</p>
   <form onSubmit={e=>{e.preventDefault();void save()}} className="mt-4 grid gap-3 md:grid-cols-2">
    <label className="text-sm">Domain<input required value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
    <label className="text-sm">Resolution mode<select value={mode} onChange={e=>setMode(e.target.value as DomainPolicy["mode"])} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="normal">Normal DNS</option><option value="hijack">SNI hijack</option><option value="route">Full route</option><option value="specific_ip">Specific IP</option><option value="block">Block (DNS REFUSED)</option></select></label>
@@ -112,10 +112,10 @@ export default function AdminDomainPoliciesContent(){
      ))}
     </div>
    </fieldset>
-   {(mode==="specific_ip"||mode==="route")&&<label className="text-sm"> {mode==="route"?"Destination IPv4 (optional override)":"DNS response IP"}<input required={mode==="specific_ip"} value={ip} onChange={e=>setIp(e.target.value)} placeholder="192.0.2.10" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>}
+   {(mode==="specific_ip"||mode==="route")&&<label className="text-sm"> {mode==="route"?"Destination IPv4 or IPv6 (optional override)":"DNS response IP"}<input required={mode==="specific_ip"} value={ip} onChange={e=>setIp(e.target.value)} placeholder="192.0.2.10" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>}
    {mode==="route"&&<label className="text-sm">Protocol<select value={protocol} onChange={e=>setProtocol(e.target.value as "tcp"|"udp"|"tcp_udp")} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP/UDP</option></select></label>}
    {mode==="route"&&<div className="md:col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-   Full Route uses public DNS to discover the destination when no override is provided. It requires a dedicated public IP from a connected edge agent. Saving this policy does not immediately activate DNS routing. The domain remains awaiting allocation and agent confirmation until forwarding is ready.
+   Full Route uses public DNS to discover the destination when no override is provided. It requires a dedicated IPv4 or IPv6 address from a connected edge agent in the same family as the destination. DNS publishes the assigned address after the agent confirms forwarding.
   </div>}
    <div className="md:col-span-2"><button disabled={saving} className="rounded-lg bg-cyan-600 px-5 py-2 text-white disabled:opacity-50">{saving?"Saving…":"Save domain policy"}</button></div>
   </form>
