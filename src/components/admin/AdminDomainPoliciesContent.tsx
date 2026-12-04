@@ -12,11 +12,20 @@ const connectionModeOptions: {value: ConnectionMode; en: string; fa: string}[] =
  {value: "gaming", en: "Gaming", fa: "گیمینگ"},
  {value: "streaming", en: "Streaming", fa: "استریم"},
 ];
+type ConnectionModeFilter = ConnectionMode | "all" | "";
 type RouteIP={agentId:string;publicIp:string;enabled:boolean;lastSeenAt:string|null;domain:string;state:string};
 
+function configuredConnectionModes(policy: DomainPolicy) {
+ const savedModes = policy.connection_modes ?? [];
+ const specializedModes = savedModes.filter(value => value !== "smart");
+ return specializedModes.length ? specializedModes : savedModes;
+}
 
 export default function AdminDomainPoliciesContent(){
  const locale=useLocale();
+ const isPersian = locale === "fa";
+ const connectionModesLabel = isPersian ? "حالت‌های اتصال" : "Connection modes";
+ const allConnectionModesLabel = isPersian ? "همهٔ حالت‌ها" : "All connection modes";
  const searchParams=useSearchParams();
  const suggestedDomain=searchParams.get("domain")?.trim().toLowerCase()??"";
  const [routeIPs,setRouteIPs]=useState<RouteIP[]>([]);
@@ -24,6 +33,8 @@ export default function AdminDomainPoliciesContent(){
  const [revision,setRevision]=useState(0);
  const [search,setSearch]=useState("");
  const [modeFilter,setModeFilter]=useState<DomainPolicy["mode"]|"">("");
+ const [connectionModeFilter, setConnectionModeFilter] = useState<ConnectionModeFilter>("");
+ const [policyRefresh, setPolicyRefresh] = useState(0);
  const [page,setPage]=useState(1);
  const [pageSize,setPageSize]=useState(25);
  const [total,setTotal]=useState(0);
@@ -39,19 +50,48 @@ export default function AdminDomainPoliciesContent(){
  const [error,setError]=useState("");
  const [deleteTarget,setDeleteTarget]=useState<string|null>(null);
  const [deleting,setDeleting]=useState(false);
- async function loadRouteIPs(){
-  try {const {data}=await apiClient.get<{addresses:RouteIP[]}>("/api/v1/admin/network/route-agent-ips");setRouteIPs(data.addresses)}
-  catch {setError("Unable to load route agent IP inventory")}
- }
- async function loadPolicies(query:string,currentPage:number,size:number,selectedMode:DomainPolicy["mode"]|""){
-  setPoliciesLoading(true);
-  try{
-   const {data}=await apiClient.get<{revision:number;domains:DomainPolicy[];total?:number;page?:number;pageSize?:number}>("/api/v1/admin/network/domains",{params:{search:query,mode:selectedMode,page:currentPage,pageSize:size}});
-   setDomains(data.domains);setRevision(data.revision);setTotal(data.total??data.domains.length);
-  }catch{setError("Unable to load domain policies")}finally{setPoliciesLoading(false)}
+ function loadRouteIPs() {
+  return apiClient.get<{addresses: RouteIP[]}>("/api/v1/admin/network/route-agent-ips")
+   .then(({data}) => setRouteIPs(data.addresses))
+   .catch(() => setError("Unable to load route agent IP inventory"));
  }
  useEffect(()=>{void loadRouteIPs()},[]);
- useEffect(()=>{void loadPolicies(search,page,pageSize,modeFilter)},[search,page,pageSize,modeFilter]);
+ useEffect(() => {
+  const request = new AbortController();
+  async function loadPolicies() {
+   setPoliciesLoading(true);
+   try {
+    const {data} = await apiClient.get<{revision: number; domains: DomainPolicy[]; total?: number}>(
+     "/api/v1/admin/network/domains",
+     {signal: request.signal, params: {search, mode: modeFilter, connectionMode: connectionModeFilter, page, pageSize}},
+    );
+    if (request.signal.aborted) return;
+    const total = data.total ?? data.domains.length;
+    const lastPage = Math.max(1, Math.ceil(total / pageSize));
+    if (page > lastPage) {
+     setPage(lastPage);
+     return;
+    }
+    setDomains(data.domains);
+    setRevision(data.revision);
+    setTotal(total);
+   } catch {
+    if (!request.signal.aborted) setError("Unable to load domain policies");
+   } finally {
+    if (!request.signal.aborted) setPoliciesLoading(false);
+   }
+  }
+  void loadPolicies();
+  return () => request.abort();
+ }, [search, page, pageSize, modeFilter, connectionModeFilter, policyRefresh]);
+
+ function describeConnectionModes(policy: DomainPolicy) {
+  const savedModes = configuredConnectionModes(policy);
+  if (!savedModes.length) return allConnectionModesLabel;
+  return connectionModeOptions.filter(({value}) => savedModes.includes(value))
+   .map(({en, fa}) => isPersian ? fa : en).join(isPersian ? "، " : ", ");
+ }
+
  async function save(){setSaving(true);setError("");setMessage("");try{
  const policy:DomainPolicy={domain:domain.trim().toLowerCase(),mode,connection_modes:connectionModes};
  if(mode==="specific_ip")policy.specific_ip=ip.trim();
@@ -65,14 +105,12 @@ export default function AdminDomainPoliciesContent(){
   };
  }
  await apiClient.put("/api/v1/admin/network/domains",policy);
- setDomain("");setIp("");setConnectionModes([]);setEditedPolicy(undefined);setMessage(mode==="route"?"Full Route policy saved. An agent public IP must be allocated and forwarding acknowledged before DNS can activate this domain.":"Policy saved. DNS Control will apply it after synchronization.");await Promise.all([loadPolicies(search,page,pageSize,modeFilter),loadRouteIPs()]);
+ setDomain("");setIp("");setConnectionModes([]);setEditedPolicy(undefined);setMessage(mode==="route"?"Full Route policy saved. An agent public IP must be allocated and forwarding acknowledged before DNS can activate this domain.":"Policy saved. DNS Control will apply it after synchronization.");setPolicyRefresh(current => current + 1);await loadRouteIPs();
  }catch(e){setError((e as {response?:{data?:{error?:string}}}).response?.data?.error||"Unable to save policy")}finally{setSaving(false)}}
- async function remove(name:string){setDeleting(true);setError("");try{await apiClient.delete("/api/v1/admin/network/domains/"+encodeURIComponent(name));if(domains.length===1&&page>1)setPage(page-1);else await Promise.all([loadPolicies(search,page,pageSize,modeFilter),loadRouteIPs()]);setDeleteTarget(null)}catch{setError("Unable to delete policy")}finally{setDeleting(false)}}
+ async function remove(name:string){setDeleting(true);setError("");try{await apiClient.delete("/api/v1/admin/network/domains/"+encodeURIComponent(name));setPolicyRefresh(current => current + 1);await loadRouteIPs();setDeleteTarget(null)}catch{setError("Unable to delete policy")}finally{setDeleting(false)}}
  function edit(policy: DomainPolicy) {
-  const savedModes = policy.connection_modes ?? [];
-  const specializedModes = savedModes.filter(value => value !== "smart");
   setEditedPolicy(policy);
-  setConnectionModes(specializedModes.length ? specializedModes : savedModes);
+  setConnectionModes(configuredConnectionModes(policy));
   setDomain(policy.domain);
   setMode(policy.mode);
   setIp((policy.mode === "specific_ip" ? policy.specific_ip : policy.route?.destination_ip) ?? "");
@@ -89,7 +127,7 @@ export default function AdminDomainPoliciesContent(){
    <label className="text-sm">Domain<input required value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
    <label className="text-sm">Resolution mode<select value={mode} onChange={e=>setMode(e.target.value as DomainPolicy["mode"])} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="normal">Normal DNS</option><option value="hijack">SNI hijack</option><option value="route">Full route</option><option value="specific_ip">Specific IP</option><option value="block">Block (DNS REFUSED)</option></select></label>
    <fieldset className="md:col-span-2 rounded-lg border border-white/15 p-3">
-    <legend className="px-1 text-sm">{locale === "fa" ? "حالت‌های اتصال" : "Connection modes"}</legend>
+    <legend className="px-1 text-sm">{connectionModesLabel}</legend>
     <p className="mb-2 text-sm text-gray-400">
      {locale === "fa" ? "اگر گزینه‌ای انتخاب نشود، قانون در همهٔ حالت‌ها اعمال می‌شود. حالت هوشمند همیشه همهٔ قوانین را اعمال می‌کند." : "Leave all options clear to apply this rule in every mode. Smart always applies every rule."}
     </p>
@@ -123,11 +161,24 @@ export default function AdminDomainPoliciesContent(){
   <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
    <label className="text-sm">Search domains<input type="search" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} placeholder="Search by domain" className="mt-1 block rounded-lg border bg-transparent p-2"/></label>
    <label className="text-sm">Resolution mode filter<select aria-label="Filter by resolution mode" value={modeFilter} onChange={e=>{setModeFilter(e.target.value as DomainPolicy["mode"]|"");setPage(1)}} className="mt-1 block rounded-lg border bg-gray-900 p-2"><option value="">All modes</option><option value="normal">Normal DNS</option><option value="hijack">SNI hijack</option><option value="route">Full route</option><option value="specific_ip">Specific IP</option><option value="block">Block</option></select></label>
+   <label className="text-sm">
+    {isPersian ? "فیلتر حالت‌های اتصال" : "Connection mode filter"}
+    <select value={connectionModeFilter} onChange={event => {
+     setConnectionModeFilter(event.target.value as ConnectionModeFilter);
+     setPage(1);
+    }} className="mt-1 block rounded-lg border bg-gray-900 p-2">
+     <option value="">{isPersian ? "بدون فیلتر" : "Any scope"}</option>
+     <option value="all">{allConnectionModesLabel}</option>
+     {connectionModeOptions.map(({value, en, fa}) => (
+      <option key={value} value={value}>{isPersian ? fa : en}</option>
+     ))}
+    </select>
+   </label>
    <label className="text-sm">Per page<select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1)}} className="mt-1 block rounded-lg border bg-gray-900 p-2">{[10,25,50,100].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
   </div>
   {policiesLoading&&<p role="status" className="mt-3 text-sm text-gray-400">Loading policies…</p>}
   {!policiesLoading&&domains.length===0&&<p className="mt-3 text-sm text-gray-400">No matching domains found.</p>}
-  <div className="mt-5 space-y-2">{domains.map(p=><div key={p.domain} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3"><div><strong>{p.domain}</strong><p className="text-sm text-gray-400">{p.mode}{p.specific_ip?" · "+p.specific_ip:""}{p.route?" · "+(p.route.destination_ip||"Automatic DNS")+" / "+p.route.protocol:""}</p>{p.mode==="route"&&(()=>{const assigned=routeIPs.find(i=>i.domain===p.domain);return <p className={assigned?.state==="active"&&assigned.enabled?"text-sm text-green-400":"text-sm text-amber-300"}>Allocated IP: {assigned?.publicIp||"Not assigned"} · Routing: {assigned?(assigned.enabled?assigned.state||"Pending":"Disabled"):"Waiting for an available agent IP"}{assigned?" · Agent: "+assigned.agentId:""}</p>})()}</div><div className="flex gap-2"><button type="button" onClick={()=>edit(p)} className="rounded border px-3 py-1">Edit</button><button type="button" onClick={()=>setDeleteTarget(p.domain)} className="rounded border border-red-400/40 px-3 py-1 text-red-300">Delete</button></div></div>)}</div>
+  <div className="mt-5 space-y-2">{domains.map(p=><div key={p.domain} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3"><div><strong>{p.domain}</strong><p className="text-sm text-gray-400">{p.mode}{p.specific_ip?" · "+p.specific_ip:""}{p.route?" · "+(p.route.destination_ip||"Automatic DNS")+" / "+p.route.protocol:""}</p><p className="text-sm text-gray-400">{connectionModesLabel}: {describeConnectionModes(p)}</p>{p.mode==="route"&&(()=>{const assigned=routeIPs.find(i=>i.domain===p.domain);return <p className={assigned?.state==="active"&&assigned.enabled?"text-sm text-green-400":"text-sm text-amber-300"}>Allocated IP: {assigned?.publicIp||"Not assigned"} · Routing: {assigned?(assigned.enabled?assigned.state||"Pending":"Disabled"):"Waiting for an available agent IP"}{assigned?" · Agent: "+assigned.agentId:""}</p>})()}</div><div className="flex gap-2"><button type="button" onClick={()=>edit(p)} className="rounded border px-3 py-1">Edit</button><button type="button" onClick={()=>setDeleteTarget(p.domain)} className="rounded border border-red-400/40 px-3 py-1 text-red-300">Delete</button></div></div>)}</div>
   <nav aria-label="Domain policy pages" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
    <span>{total===0?"0 results":`${(page-1)*pageSize+1}–${Math.min(page*pageSize,total)} of ${total}`}</span>
    <div className="flex items-center gap-3"><button type="button" disabled={page<=1||policiesLoading} onClick={()=>setPage(p=>Math.max(1,p-1))} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/pageSize))}</span><button type="button" disabled={page>=Math.ceil(total/pageSize)||policiesLoading} onClick={()=>setPage(p=>p+1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div>
