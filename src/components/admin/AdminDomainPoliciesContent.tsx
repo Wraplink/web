@@ -10,7 +10,7 @@ type DomainPolicy={domain:string;mode:"normal"|"hijack"|"route"|"specific_ip"|"b
 const connectionModeOptions: {value: ConnectionMode; en: string; fa: string}[] = [
  {value: "smart", en: "Smart only", fa: "فقط هوشمند"},
  {value: "gaming", en: "Gaming", fa: "گیمینگ"},
- {value: "streaming", en: "Streaming", fa: "استریم"},
+ {value: "streaming", en: "Programmer", fa: "برنامه‌نویس"},
 ];
 type ConnectionModeFilter = ConnectionMode | "all" | "";
 type RouteIP={agentId:string;publicIp:string;enabled:boolean;lastSeenAt:string|null;domain:string;state:string};
