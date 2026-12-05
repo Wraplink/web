@@ -406,7 +406,7 @@
       "description": "Choose the routing profile that best matches your activity.",
       "smart": "Smart",
       "gaming": "Gaming",
-      "streaming": "Streaming"
+      "streaming": "Programmer"
     },
     "edge": {
       "title": "Connected Edge",
@@ -519,8 +519,8 @@
         "description": "Apply gaming DNS rules where configured."
       },
       "streaming": {
-        "title": "Streaming",
-        "description": "Apply streaming DNS rules where configured."
+        "title": "Programmer",
+        "description": "Apply DNS rules for programmers where configured."
       }
     }
   },
