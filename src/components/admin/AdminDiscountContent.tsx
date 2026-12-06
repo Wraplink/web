@@ -46,7 +46,7 @@ export default function AdminDiscountContent(){
  async function sendEmail(id:string){
   if(!window.confirm("Send this discount to the assigned customer's verified email?"))return;
   setBusy(true);setError("");setNotice("");
-  try{await sendAdminDiscountEmail(id);setNotice("Discount email submitted to the mail server.")}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?"Please wait 60 seconds before resending.":"Unable to send discount email")}finally{setBusy(false)}
+  try{await sendAdminDiscountEmail(id);setNotice("Discount email submitted to the mail server.");await refresh()}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?"Please wait 60 seconds before resending.":"Unable to send discount email");await refresh()}finally{setBusy(false)}
  }
  async function disable(id:string){
   if(!window.confirm("Disable this discount code?"))return;
@@ -71,8 +71,8 @@ export default function AdminDiscountContent(){
     <button disabled={busy} className="rounded bg-cyan-600 p-3 disabled:opacity-50">Create discount</button>
    </form>
    <div className="space-y-3">{items.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/20 p-4">
-    <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?"Private · "+item.assignedUserId:"Public"} · {item.redemptions} uses · {item.active?"Active":"Disabled"}</p></div>
-    {item.active&&item.assignedUserId&&<button disabled={busy} onClick={()=>void sendEmail(item.id)} className="rounded border px-3 py-2">Send email</button>}
+    <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?"Private · "+(item.assignedUserEmail??item.assignedUserId):"Public"} · {item.redemptions} uses · {item.active?"Active":"Disabled"}</p>{item.assignedUserId&&<p className="text-sm text-gray-400">Email: {item.emailStatus==="sent"?"Submitted to mail server":item.emailStatus==="failed"?"Failed":item.emailStatus==="pending"?"Pending":"Not sent"} · {item.emailAttempts} attempts {item.lastEmailAt&&" · "+new Date(item.lastEmailAt).toLocaleString()}</p>}</div>
+    {item.active&&item.assignedUserId&&<button disabled={busy} onClick={()=>void sendEmail(item.id)} className="rounded border px-3 py-2">{item.emailAttempts?"Resend email":"Send email"}</button>}
     {item.active&&<button disabled={busy} onClick={()=>void disable(item.id)} className="rounded border border-red-500 px-3 py-2 text-red-300">Disable</button>}
    </article>)}</div>
   </>}
