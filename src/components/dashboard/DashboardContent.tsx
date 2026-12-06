@@ -12,9 +12,10 @@ import {
 } from "lucide-react";
 
 import {useTranslations} from "next-intl";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useState} from "react";
 import {getDashboardSummary, getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
 
+import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import {Link} from "@/i18n/navigation";
 import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
 import ConnectionIpDialog from "@/components/connection/ConnectionIpDialog";
@@ -32,7 +33,6 @@ export default function DashboardContent({locale}: Props) {
     const [reloadKey, setReloadKey] = useState(0);
     const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
     const [disconnectNotice, setDisconnectNotice] = useState(false);
-    const lastDisconnect = useRef<string | null | undefined>(undefined);
     const fa = locale === "fa";
     const ct = useTranslations("ConnectionPage");
     const [ipOpen, setIpOpen] = useState(false);
@@ -89,46 +89,15 @@ export default function DashboardContent({locale}: Props) {
         finally { setDisconnecting(false); }
     };
 
-    useEffect(() => {
-        let active = true;
-        let timer: ReturnType<typeof setTimeout>;
-        let controller: AbortController | undefined;
-        let retryStreamAt = 0;
-        const accept = (status: UserSessionStatus) => {
-            if (!active) return;
-            if (lastDisconnect.current !== undefined && status.lastAdminDisconnectAt &&
-                status.lastAdminDisconnectAt !== lastDisconnect.current) {
-                setDisconnectNotice(true);
-                setReloadKey(key => key + 1);
-            }
-            lastDisconnect.current = status.lastAdminDisconnectAt;
-            setSessionStatus(status);
-        };
-        const refresh = async () => {
-            if (!active) return;
-            if (Date.now() >= retryStreamAt) {
-                controller = new AbortController();
-                const timeout = setTimeout(() => controller?.abort(), 25000);
-                let received = false;
-                try {
-                    await streamUserSessionStatus(controller.signal, status => {received = true; accept(status);});
-                    if (received && active) {
-                        timer = setTimeout(refresh, 250);
-                        return;
-                    }
-                } catch {
-                    // The authenticated Axios fallback handles expired tokens.
-                } finally { clearTimeout(timeout); }
-                retryStreamAt = Date.now() + 30000;
-            }
-            if (!active) return;
-            try { accept(await getUserSessionStatus()); }
-            catch { if (active) setSessionStatus(null); }
-            finally { if (active) timer = setTimeout(refresh, 3000); }
-        };
-        void refresh();
-        return () => {active = false; controller?.abort(); clearTimeout(timer);};
-    }, []);
+    useEffect(() => startSessionLifecycle({
+        stream: streamUserSessionStatus,
+        poll: getUserSessionStatus,
+        onStatus: setSessionStatus,
+        onDisconnect: () => {
+            setDisconnectNotice(true);
+            setReloadKey(key => key + 1);
+        },
+    }), []);
 
     useEffect(() => {
         let active = true;
