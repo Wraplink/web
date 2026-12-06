@@ -40,3 +40,7 @@ export async function submitGroupedCardReceipt(subscriptionIds:string[],file:Fil
  const {data}=await apiClient.post<CardReceiptResult>("/api/v1/me/checkout/card-receipt",form);
  return data;
 }
+
+export async function quoteBasketDiscount(planCode:string,code:string):Promise<DiscountQuote>{
+ const {data}=await apiClient.post<DiscountQuote>("/api/v1/me/checkout/discount-quote",{planCode,code});return data;
+}
