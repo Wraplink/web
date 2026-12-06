@@ -11,6 +11,7 @@ import {
     CreditCard,
 } from "lucide-react";
 
+import {quoteBasketDiscount,type DiscountQuote} from "@/lib/api/checkout";
 import {useTranslations} from "next-intl";
 
 import {Link, usePathname} from "@/i18n/navigation";
@@ -37,6 +38,11 @@ export default function BasketContent({
     const [items, setItems] =
         useState<BasketItem[]>([]);
 
+    const [discountCode,setDiscountCode]=useState("");
+    const [discount,setDiscount]=useState<DiscountQuote|null>(null);
+    const [discountError,setDiscountError]=useState("");
+    const [applying,setApplying]=useState(false);
+    const tr=(en:string,fa:string)=>locale==="fa"?fa:en;
     const [loaded, setLoaded] = useState(false);
     const [plans, setPlans] = useState<MarketPlan[]>([]);
     const [error, setError] = useState("");
@@ -49,7 +55,7 @@ export default function BasketContent({
     }, []);
 
     const refreshBasket = () => {
-        setItems(getBasket());
+        setItems(getBasket());setDiscount(null);setDiscountError("");sessionStorage.removeItem("wraplink_basket_discount");
     };
 
     const verifiedItems = useMemo(() => items.map(item => {
@@ -83,6 +89,13 @@ export default function BasketContent({
         [items]
     );
 
+    const applyDiscount=async()=>{
+      if(applying||!valid||totalItems!==1||!discountCode.trim())return;
+      setApplying(true);setDiscountError("");setDiscount(null);sessionStorage.removeItem("wraplink_basket_discount");
+      try{const q=await quoteBasketDiscount(verifiedItems[0].id,discountCode.trim());setDiscount(q);sessionStorage.setItem("wraplink_basket_discount",JSON.stringify({planCode:verifiedItems[0].id,code:q.code}));}
+      catch(e){setDiscountError((e as {response?:{status?:number}}).response?.status===401?tr("Sign in to apply a discount.","برای اعمال تخفیف وارد حساب شوید."):tr("Discount unavailable or invalid.","کد تخفیف نامعتبر یا غیرقابل استفاده است."));}
+      finally{setApplying(false)}
+    };
     if (!loaded) {
         return (
             <section className="min-h-screen px-6 py-12">
@@ -172,6 +185,7 @@ export default function BasketContent({
 
                                 <button
                                     type="button"
+                                    disabled={applying}
                                     onClick={() => {
                                         clearBasket();
                                         refreshBasket();
@@ -225,6 +239,7 @@ export default function BasketContent({
 
                                                 <button
                                                     type="button"
+                                                    disabled={applying}
                                                     onClick={() => {
                                                         updateBasketQuantity(
                                                             item.id,
@@ -243,6 +258,7 @@ export default function BasketContent({
 
                                                 <button
                                                     type="button"
+                                                    disabled={applying}
                                                     onClick={() => {
                                                         updateBasketQuantity(
                                                             item.id,
@@ -258,15 +274,12 @@ export default function BasketContent({
                                             </div>
 
                                             <div className="min-w-20 text-right font-bold">
-                                                $
-                                                {(
-                                                    item.price *
-                                                    item.quantity
-                                                ).toFixed(2)}
+                                                {money(item.price * item.quantity)}
                                             </div>
 
                                             <button
                                                 type="button"
+                                                disabled={applying}
                                                 onClick={() => {
                                                     removeBasketItem(item.id);
                                                     refreshBasket();
@@ -304,10 +317,17 @@ export default function BasketContent({
                                     </span>
                                 </div>
 
+                                <div className="space-y-2">
+                                  <label htmlFor="basket-discount" className="text-sm">{tr("Discount code","کد تخفیف")}</label>
+                                  <div className="flex gap-2"><input id="basket-discount" dir="ltr" disabled={applying||!!discount} value={discountCode} onChange={e=>setDiscountCode(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-white/20 bg-black/20 p-2" placeholder={tr("Enter code","کد تخفیف")}/><button type="button" disabled={applying||!valid||totalItems!==1||!discountCode.trim()} onClick={()=>{if(discount){setDiscount(null);setDiscountCode("");sessionStorage.removeItem("wraplink_basket_discount")}else void applyDiscount()}} className="rounded-lg border border-cyan-400/40 px-3 text-cyan-400 disabled:opacity-40">{discount?tr("Remove","حذف"):applying?tr("Checking…","بررسی…"):tr("Apply","اعمال")}</button></div>
+                                  {totalItems!==1&&<p className="text-xs text-gray-400">{tr("Discounts currently support one plan per checkout.","تخفیف فعلاً برای خرید تک‌پلن قابل استفاده است.")}</p>}
+                                  {discountError&&<p role="alert" className="text-sm text-red-300">{discountError}</p>}
+                                  {discount&&<p role="status" className="text-sm text-green-300">{tr("Discount applied — card payment only.","تخفیف اعمال شد — فقط پرداخت کارت به کارت.")}</p>}
+                                </div>
                                 <div className="flex justify-between text-gray-400">
                                     <span>{t("summary.discount")}</span>
 
-                                    <span>$0.00</span>
+                                    <span>{money(discount?.discountMinor??0)}</span>
                                 </div>
 
                                 <div className="border-t border-white/10 pt-4">
@@ -319,7 +339,7 @@ export default function BasketContent({
                                         </span>
 
                                         <span className="text-2xl font-black text-cyan-400">
-                                            {money(subtotal)}
+                                            {money(discount?.payableMinor??subtotal)}
                                         </span>
 
                                     </div>
@@ -330,8 +350,8 @@ export default function BasketContent({
 
                             {(!valid || !sameCurrency) && <p role="status" className="mt-4 text-sm text-amber-300">{validating ? "Verifying prices…" : "Checkout unavailable: invalid plans or mixed currencies."}</p>}
                             <Link
-                                aria-disabled={!valid || !sameCurrency}
-                                onClick={(event) => {if (!valid || !sameCurrency) event.preventDefault();}}
+                                aria-disabled={applying || !valid || !sameCurrency}
+                                onClick={(event) => {if (applying || !valid || !sameCurrency) event.preventDefault();}}
                                 href="/checkout"
                                 className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 py-3 font-bold text-black transition hover:scale-[1.02]"
                             >
