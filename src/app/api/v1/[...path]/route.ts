@@ -45,6 +45,7 @@ async function forward(request: NextRequest, context: {params: Promise<{path: st
         body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(),
         redirect: "manual",
         cache: "no-store",
+        signal: request.signal,
     });
 
     const outgoing = new Headers(response.headers);
