@@ -17,6 +17,7 @@ import {useEffect, useRef, useState} from "react";
 import {getDashboardSummary, getUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
 
 import {Link} from "@/i18n/navigation";
+import {disconnect} from "@/lib/api/connection";
 import StarterTrialCard from "@/components/dashboard/StarterTrialCard";
 
 type Props = {
@@ -33,6 +34,20 @@ export default function DashboardContent({locale}: Props) {
     const [disconnectNotice, setDisconnectNotice] = useState(false);
     const lastDisconnect = useRef<string | null | undefined>(undefined);
     const fa = locale === "fa";
+    const [disconnecting, setDisconnecting] = useState(false);
+    const [actionError, setActionError] = useState(false);
+    const deactivate = async () => {
+        if (disconnecting) return;
+        setDisconnecting(true);
+        setActionError(false);
+        try {
+            await disconnect();
+            setData(null);
+            setLoading(true);
+            setReloadKey(key => key + 1);
+        } catch { setActionError(true); }
+        finally { setDisconnecting(false); }
+    };
 
     useEffect(() => {
         let active = true;
@@ -154,6 +169,20 @@ export default function DashboardContent({locale}: Props) {
                 </div>
             </div>
 
+            {actionError && <p role="alert" className="mb-4 text-red-300">{fa ? "قطع اتصال ناموفق بود. دوباره تلاش کنید." : "Disconnect failed. Please try again."}</p>}
+            {connected && <button type="button" disabled={disconnecting} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (fa ? "در حال قطع اتصال…" : "Disconnecting…") : (fa ? "قطع اتصال سرویس" : "Disconnect service")}</button>}
+            <div className="mb-5 rounded-3xl border border-white/10 bg-white/5 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><p className="text-sm text-gray-300">{t("currentPlan")}</p><h2 className="mt-1 text-xl font-bold">{summary.plan}</h2></div>
+                    <Link href="/user/market" locale={locale} className="rounded-xl border border-violet-400/40 px-4 py-3 text-violet-200">{fa ? "مشاهده پلن‌ها" : "View plans"}</Link>
+                </div>
+                {data.access && <div className="mt-4 space-y-2">
+                    <p className="text-sm">{fa ? "تاریخ انقضا: " : "Expires: "}{data.access.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
+                    <p className="text-sm">{fa ? "ترافیک باقی‌مانده: " : "Remaining traffic: "}{data.access.unlimitedBandwidth ? (fa ? "نامحدود" : "Unlimited") : formatBytes(data.access.remainingBytes, locale)}</p>
+                    {!data.access.unlimitedBandwidth && data.access.dataLimitBytes > 0 && <progress className="h-2 w-full accent-violet-500" aria-label={t("bandwidth")} max={data.access.dataLimitBytes} value={Math.min(data.access.dataLimitBytes, Math.max(0,data.access.usedBytes))}/>}
+                </div>}
+            </div>
+
             {/* Welcome */}
 
             <div className="rounded-3xl border border-cyan-400/20 bg-white/5 p-8 backdrop-blur-xl">
@@ -228,7 +257,7 @@ export default function DashboardContent({locale}: Props) {
                         icon={<ShoppingCart/>}
                         title={t("actions.buy")}
                         locale={locale}
-                        href="/market"
+                        href="/user/market"
                     />
 
                     {/* Wallet */}
