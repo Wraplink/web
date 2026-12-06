@@ -1,8 +1,8 @@
 "use client";
 
-import {useCallback, useMemo, useState} from "react";
+import {Suspense, useCallback, useMemo, useState} from "react";
 import GoogleAuthButton from "./GoogleAuthButton";
-import {useRouter} from "next/navigation";
+import {useRouter, useSearchParams} from "next/navigation";
 import {Turnstile, captchaEnabled} from "@/components/security/Turnstile";
 import {apiClient} from "@/lib/api/client";
 
@@ -36,10 +36,14 @@ type FormErrors = {
 const TERMS_VERSION = "2026-09-26";
 const PRIVACY_VERSION = "2026-09-26";
 
-export default function RegisterContent({
-    locale,
-}: Props) {
+export default function RegisterContent(props: Props) {
+    return <Suspense fallback={null}><RegisterForm {...props}/></Suspense>;
+}
+
+function RegisterForm({locale}: Props) {
     const t = useTranslations("RegisterPage");
+    const searchParams = useSearchParams();
+    const googleSignup = searchParams.get("googleSignup") === "1";
 
     const isFa = locale === "fa";
 
@@ -75,12 +79,12 @@ export default function RegisterContent({
         useState(false);
 
     const router = useRouter();
-    const returnUrl = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("returnUrl") : null;
+    const returnUrl = searchParams.get("returnUrl");
     const checkoutReturn = returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") ? returnUrl : null;
     const loginTarget = (locale === "fa" ? "/fa/auth/login" : "/auth/login") + (checkoutReturn ? `?returnUrl=${encodeURIComponent(checkoutReturn)}` : "");
 
     const passwordStrength = useMemo(() => {
-        if (!password) {
+        if (!googleSignup && !password) {
             return "none";
         }
 
@@ -189,7 +193,7 @@ export default function RegisterContent({
     ) {
         event.preventDefault();
 
-        if (!validate()) {
+        if (googleSignup || !validate()) {
             return;
         }
 
@@ -287,6 +291,7 @@ export default function RegisterContent({
                         noValidate
                     >
 
+                        {!googleSignup && (<>
                         {/* Name */}
 
                         <Field
@@ -479,6 +484,8 @@ export default function RegisterContent({
                             </button>
                         </Field>
 
+                        </>)}
+                        {googleSignup && <div role="status" className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-4 text-sm leading-6 text-gray-200">{isFa ? "برای ادامه ثبت‌نام با گوگل، قوانین و حریم خصوصی را بپذیرید." : "Accept the agreements below to continue registration with Google."}</div>}
                         {/* Legal Acceptance */}
 
                         <div id="agreements" className="space-y-4 rounded-2xl border border-white/10 bg-black/20 p-5">
@@ -633,7 +640,7 @@ export default function RegisterContent({
 
                         {/* Submit */}
 
-                        <button
+                        {!googleSignup && <button
                             type="submit"
                             disabled={
                                 isSubmitting ||
@@ -646,11 +653,12 @@ export default function RegisterContent({
                             {isSubmitting
                                 ? t("creating")
                                 : t("register")}
-                        </button>
+                        </button>}
 
                     </form>
 
                     <GoogleAuthButton
+                        completionMode={googleSignup}
                         locale={locale}
                         disabled={isSubmitting || !acceptedTerms || !acceptedPrivacy || (captchaEnabled && !captchaToken)}
                         registration={{
