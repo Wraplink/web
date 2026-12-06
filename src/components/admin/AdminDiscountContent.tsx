@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {createAdminDiscount,disableAdminDiscount,listAdminDiscounts,type AdminDiscount} from "@/lib/api/adminDiscounts";
+import {createAdminDiscount,disableAdminDiscount,listAdminDiscounts,sendAdminDiscountEmail,type AdminDiscount} from "@/lib/api/adminDiscounts";
 
 export default function AdminDiscountContent(){
  const [items,setItems]=useState<AdminDiscount[]>([]);
@@ -11,6 +11,7 @@ export default function AdminDiscountContent(){
  const [scope,setScope]=useState<"public"|"private">("public");
  const [assignedUserId,setAssignedUserId]=useState("");
  const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
  const [denied,setDenied]=useState(false);
  async function refresh(){
@@ -28,6 +29,11 @@ export default function AdminDiscountContent(){
   }catch(e){setError(e instanceof Error?e.message:"Failed to create discount")}
   finally{setBusy(false)}
  }
+ async function sendEmail(id:string){
+  if(!window.confirm("Send this discount to the assigned customer's verified email?"))return;
+  setBusy(true);setError("");setNotice("");
+  try{await sendAdminDiscountEmail(id);setNotice("Discount email submitted to the mail server.")}catch{setError("Unable to send discount email")}finally{setBusy(false)}
+ }
  async function disable(id:string){
   if(!window.confirm("Disable this discount code?"))return;
   setBusy(true);setError("");
@@ -36,6 +42,7 @@ export default function AdminDiscountContent(){
  return <main className="mx-auto max-w-5xl px-6 py-12">
   <h1 className="mb-4 text-3xl font-bold">Discount management</h1>
   {denied?<p role="alert">You do not have permission to manage discounts.</p>:<>
+   {notice&&<p role="status" className="mb-4 text-green-500">{notice}</p>}
    {error&&<p role="alert" className="mb-4 text-red-400">{error}</p>}
    <form onSubmit={submit} className="mb-8 grid gap-4 rounded-xl border border-white/20 p-5 sm:grid-cols-2">
     <label>Audience<select value={scope} onChange={e=>setScope(e.target.value as "public"|"private")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">All customers</option><option value="private">Specific customer</option></select></label>
@@ -48,6 +55,7 @@ export default function AdminDiscountContent(){
    </form>
    <div className="space-y-3">{items.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/20 p-4">
     <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?"Private · "+item.assignedUserId:"Public"} · {item.redemptions} uses · {item.active?"Active":"Disabled"}</p></div>
+    {item.active&&item.assignedUserId&&<button disabled={busy} onClick={()=>void sendEmail(item.id)} className="rounded border px-3 py-2">Send email</button>}
     {item.active&&<button disabled={busy} onClick={()=>void disable(item.id)} className="rounded border border-red-500 px-3 py-2 text-red-300">Disable</button>}
    </article>)}</div>
   </>}
