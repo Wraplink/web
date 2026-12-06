@@ -8,6 +8,8 @@ export default function AdminDiscountContent(){
  const [kind,setKind]=useState<"percent"|"fixed">("percent");
  const [value,setValue]=useState("");
  const [currency,setCurrency]=useState("USD");
+ const [expiry,setExpiry]=useState("");
+ const [limit,setLimit]=useState("");
  const [scope,setScope]=useState<"public"|"private">("public");
  const [assignedUserId,setAssignedUserId]=useState("");
  const [customerQuery,setCustomerQuery]=useState("");
@@ -36,7 +38,7 @@ export default function AdminDiscountContent(){
    if(scope==="private"&&!assignedUserId)throw new Error("Select a customer");
    const amount=Number(value);
    if(!Number.isSafeInteger(amount)||amount<=0||(kind==="percent"&&amount>10000))throw new Error("Invalid discount value");
-   await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:null,maxRedemptions:scope==="private"?1:null,assignedUserId:scope==="private"?assignedUserId.trim():null});
+   await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:expiry?new Date(expiry).toISOString():null,maxRedemptions:limit?Number(limit):scope==="private"?1:null,assignedUserId:scope==="private"?assignedUserId.trim():null});
    setCode("");setValue("");setAssignedUserId("");setSelectedCustomer(null);setCustomerQuery("");await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Failed to create discount")}
   finally{setBusy(false)}
@@ -44,7 +46,7 @@ export default function AdminDiscountContent(){
  async function sendEmail(id:string){
   if(!window.confirm("Send this discount to the assigned customer's verified email?"))return;
   setBusy(true);setError("");setNotice("");
-  try{await sendAdminDiscountEmail(id);setNotice("Discount email submitted to the mail server.")}catch{setError("Unable to send discount email")}finally{setBusy(false)}
+  try{await sendAdminDiscountEmail(id);setNotice("Discount email submitted to the mail server.")}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?"Please wait 60 seconds before resending.":"Unable to send discount email")}finally{setBusy(false)}
  }
  async function disable(id:string){
   if(!window.confirm("Disable this discount code?"))return;
@@ -60,10 +62,12 @@ export default function AdminDiscountContent(){
     <label>Audience<select value={scope} onChange={e=>setScope(e.target.value as "public"|"private")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">All customers</option><option value="private">Specific customer</option></select></label>
     {scope==="private"&&<div className="space-y-2"><label>Customer email or name<input value={customerQuery} onChange={e=>{setCustomerQuery(e.target.value);setAssignedUserId("");setSelectedCustomer(null)}} placeholder="Search customers" className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     {selectedCustomer?<p role="status">{selectedCustomer.name} · {selectedCustomer.email} {selectedCustomer.emailVerified?"":"(Unverified email)"}</p>:<div className="space-y-1">{searchError&&<p role="alert">Customer search failed</p>}{customers.map(customer=><button type="button" key={customer.id} onClick={()=>{setSelectedCustomer(customer);setAssignedUserId(customer.id);setCustomerQuery(customer.email);setCustomers([])}} className="block w-full rounded border p-2 text-start">{customer.name} · {customer.email}</button>)}</div>}</div>}
-    <label>Code<input required minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    <label>Code (optional — generated automatically if blank)<input placeholder="Automatic code" minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <label>Type<select value={kind} onChange={e=>setKind(e.target.value as "percent"|"fixed")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="percent">Percentage (basis points)</option><option value="fixed">Fixed amount (minor units)</option></select></label>
     <label>Value<input required type="number" min={1} step={1} value={value} onChange={e=>setValue(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     {kind==="fixed"&&<label>Currency<input required maxLength={3} value={currency} onChange={e=>setCurrency(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>}
+    <label>Expiration (optional)<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    <label>Maximum uses<input type="number" min={1} step={1} value={limit} placeholder={scope==="private"?"1":"Unlimited"} onChange={e=>setLimit(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <button disabled={busy} className="rounded bg-cyan-600 p-3 disabled:opacity-50">Create discount</button>
    </form>
    <div className="space-y-3">{items.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/20 p-4">
