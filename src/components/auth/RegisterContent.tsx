@@ -2,7 +2,7 @@
 
 import {useCallback, useMemo, useState} from "react";
 import GoogleAuthButton from "./GoogleAuthButton";
-import {useRouter, useSearchParams} from "next/navigation";
+import {useRouter} from "next/navigation";
 import {Turnstile, captchaEnabled} from "@/components/security/Turnstile";
 import {apiClient} from "@/lib/api/client";
 
@@ -40,8 +40,7 @@ export default function RegisterContent({
     locale,
 }: Props) {
     const t = useTranslations("RegisterPage");
-    const searchParams = useSearchParams();
-    const googleSignup = searchParams.get("googleSignup") === "1";
+    const googleSignup = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("googleSignup") === "1";
 
     const isFa = locale === "fa";
 
