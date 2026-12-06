@@ -75,7 +75,7 @@ export default function CheckoutContent({locale}: Props) {
     const total = valid ? lines.reduce((sum, {item, plan}) => sum + item.quantity * plan!.priceMinor, 0) : 0;
 
     const units = useMemo(() => lines.flatMap(({item, plan}) => Array.from({length: Math.min(item.quantity, 100)}, () => plan)), [lines]);
-    const canSubmit = !loading && (!discountCode.trim() || !!quote) && valid && units.length > 0 && units.length <= 100 && (method === "wallet" ? wallet !== null && wallet.currency === currency && wallet.balanceMinor >= total && !quote : method === "card" && enabledMethods.card && receipt !== null && !!selectedCardId && !receiptError);
+    const canSubmit = !checking && !loading && (!discountCode.trim() || !!quote) && valid && units.length > 0 && units.length <= 100 && (method === "wallet" ? wallet !== null && wallet.currency === currency && wallet.balanceMinor >= total && !quote : method === "card" && enabledMethods.card && receipt !== null && !!selectedCardId && !receiptError);
     const onReceiptChange = (files: FileList | null) => {
         setReceipt(null);
         setReceiptError("");
@@ -104,7 +104,8 @@ export default function CheckoutContent({locale}: Props) {
         }
         setLoading(true);
         try {
-            setQuote(await quoteBasketDiscount(units[0]!.code, discountCode));
+            const updated=await quoteBasketDiscount(units[0]!.code, discountCode);
+            setQuote(updated);sessionStorage.setItem("wraplink_basket_discount",JSON.stringify({planCode:units[0]!.code,code:updated.code}));
         } catch (e) { setQuote(null); setError(e instanceof Error ? e.message : "Invalid discount"); }
         finally { setLoading(false); }
     };
@@ -119,6 +120,7 @@ export default function CheckoutContent({locale}: Props) {
         setLoading(true);
         setError("");
         try {
+            if(quote){const fresh=await quoteBasketDiscount(units[0]!.code,quote.code);if(fresh.payableMinor!==quote.payableMinor||fresh.currency!==quote.currency){setQuote(fresh);throw new Error(locale==="fa"?"مبلغ تخفیف تغییر کرده است؛ مبلغ جدید را بررسی کنید.":"Discount amount changed; review the new total.");}}
             const ids: string[] = [];
             for (let i = 0; i < units.length; i++) ids.push(await prepareSubscription(i));
             if (method === "wallet") {
@@ -172,12 +174,13 @@ export default function CheckoutContent({locale}: Props) {
                             <div className="mt-4 space-y-2">
                                 {(["wallet", "card", "isp", "crypto"] as const).filter(value => value === "wallet" || enabledMethods[value]).map(value => (
                                     <label key={value} className="flex items-center gap-2 text-sm">
-                                        <input type="radio" name="paymentMethod" checked={method === value} onChange={() => setMethod(value)} />
+                                        <input type="radio" name="paymentMethod" checked={method === value} disabled={loading || (!!discountCode.trim() && value !== "card")} onChange={() => setMethod(value)} />
                                         {value === "wallet" ? (locale === "fa" ? "کیف پول" : "Wallet") : value === "card" ? t("methods.card") : value === "isp" ? t("methods.isp") : t("methods.crypto")}
                                         {value !== "card" && value !== "wallet" && <span className="text-amber-300">(Coming soon)</span>}
                                     </label>
                                 ))}
                             </div>
+                            {discountCode.trim()&&<p className="mt-2 text-sm text-amber-300">{locale==="fa"?"کد تخفیف فقط برای پرداخت کارت به کارت قابل استفاده است.":"Discount codes require card payment."} <button type="button" disabled={loading} onClick={()=>{setDiscountCode("");setQuote(null);sessionStorage.removeItem("wraplink_basket_discount")}} className="underline">{locale==="fa"?"حذف کد":"Remove code"}</button></p>}
                             {method === "wallet" && <div className="mt-5 rounded-xl border border-white/10 p-4 text-sm">
                                 <p>{locale === "fa" ? "موجودی کیف پول:" : "Wallet balance:"} {wallet && wallet.currency === currency ? formatMoney(wallet.balanceMinor, currency, locale) : "—"}</p>
                                 {wallet && wallet.currency === currency && wallet.balanceMinor < total && <p role="alert" className="mt-2 text-amber-300">{locale === "fa" ? "موجودی کافی نیست." : "Insufficient balance."} <Link href="/wallet" className="underline">{locale === "fa" ? "شارژ کیف پول" : "Add funds"}</Link></p>}
@@ -213,7 +216,7 @@ export default function CheckoutContent({locale}: Props) {
                                     {!receipt && !receiptError && <p className="mt-3 text-xs text-amber-300">{locale === "fa" ? "پیوست رسید برای ثبت پرداخت الزامی است." : "A receipt is required before submitting payment."}</p>}
                                 </div>
                                 <label className="mt-4 block text-sm">{locale === "fa" ? "کد تخفیف (اختیاری)" : "Discount code (optional)"}</label>
-                                <input className="mt-2 w-full rounded-lg border border-white/20 bg-black/30 p-2" value={discountCode} onChange={event => {setDiscountCode(event.target.value);setQuote(null);sessionStorage.removeItem("wraplink_basket_discount");}} placeholder={locale === "fa" ? "کد تخفیف" : "Discount code"} />
+                                <input className="mt-2 w-full rounded-lg border border-white/20 bg-black/30 p-2" disabled={loading} value={discountCode} onChange={event => {setDiscountCode(event.target.value);setQuote(null);sessionStorage.removeItem("wraplink_basket_discount");}} placeholder={locale === "fa" ? "کد تخفیف" : "Discount code"} />
                                 <button type="button" disabled={loading || !valid || units.length !== 1} onClick={() => void applyDiscount()} className="mt-2 text-sm text-cyan-400">{locale === "fa" ? "اعمال تخفیف" : "Apply discount"}</button>
                                 {discountCode&&<button type="button" disabled={loading} onClick={()=>{setDiscountCode("");setQuote(null);sessionStorage.removeItem("wraplink_basket_discount")}} className="ms-3 text-sm text-gray-400">{locale==="fa"?"حذف کد":"Remove code"}</button>}
                                 {quote && <p className="mt-2 text-sm text-green-300">{locale === "fa" ? "تخفیف:" : "Discount:"} {formatMoney(quote.discountMinor, quote.currency, locale)} — {locale === "fa" ? "مبلغ قابل پرداخت:" : "Payable:"} {formatMoney(quote.payableMinor, quote.currency, locale)}</p>}
