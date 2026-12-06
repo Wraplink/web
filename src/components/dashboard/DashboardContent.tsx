@@ -9,12 +9,11 @@ import {
     LifeBuoy,
     CreditCard,
     ArrowRight,
-    Globe
 } from "lucide-react";
 
 import {useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
-import {getDashboardSummary, getUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
+import {getDashboardSummary, getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
 
 import {Link} from "@/i18n/navigation";
 import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
@@ -93,24 +92,42 @@ export default function DashboardContent({locale}: Props) {
     useEffect(() => {
         let active = true;
         let timer: ReturnType<typeof setTimeout>;
-        const refresh = async () => {
-            try {
-                const status = await getUserSessionStatus();
-                if (!active) return;
-                if (lastDisconnect.current !== undefined && status.lastAdminDisconnectAt &&
-                    status.lastAdminDisconnectAt !== lastDisconnect.current) {
-                    setDisconnectNotice(true);
-                }
-                lastDisconnect.current = status.lastAdminDisconnectAt;
-                setSessionStatus(status);
-            } catch {
-                if (active) setSessionStatus(null);
-            } finally {
-                if (active) timer = setTimeout(refresh, 3000);
+        let controller: AbortController | undefined;
+        let retryStreamAt = 0;
+        const accept = (status: UserSessionStatus) => {
+            if (!active) return;
+            if (lastDisconnect.current !== undefined && status.lastAdminDisconnectAt &&
+                status.lastAdminDisconnectAt !== lastDisconnect.current) {
+                setDisconnectNotice(true);
+                setReloadKey(key => key + 1);
             }
+            lastDisconnect.current = status.lastAdminDisconnectAt;
+            setSessionStatus(status);
+        };
+        const refresh = async () => {
+            if (!active) return;
+            if (Date.now() >= retryStreamAt) {
+                controller = new AbortController();
+                const timeout = setTimeout(() => controller?.abort(), 25000);
+                let received = false;
+                try {
+                    await streamUserSessionStatus(controller.signal, status => {received = true; accept(status);});
+                    if (received && active) {
+                        timer = setTimeout(refresh, 250);
+                        return;
+                    }
+                } catch {
+                    // The authenticated Axios fallback handles expired tokens.
+                } finally { clearTimeout(timeout); }
+                retryStreamAt = Date.now() + 30000;
+            }
+            if (!active) return;
+            try { accept(await getUserSessionStatus()); }
+            catch { if (active) setSessionStatus(null); }
+            finally { if (active) timer = setTimeout(refresh, 3000); }
         };
         void refresh();
-        return () => { active = false; clearTimeout(timer); };
+        return () => {active = false; controller?.abort(); clearTimeout(timer);};
     }, []);
 
     useEffect(() => {
@@ -184,7 +201,7 @@ export default function DashboardContent({locale}: Props) {
     const payments = data.recentPayments;
 
     return (
-        <section className="mx-auto max-w-7xl px-6 py-12">
+        <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
 
             {error && <p role="status" className="mb-4 text-amber-300">{fa ? "به‌روزرسانی اطلاعات ناموفق بود؛ اطلاعات قبلی نمایش داده می‌شود." : "Refresh failed; showing previous account information."}</p>}
             {ipOpen && <ConnectionIpDialog locale={locale} connecting={connecting} error={ipError} approval={approval} onCheckApproval={checkApproval} onClearError={() => {setIpError(null);setApproval(null);}} onClose={() => setIpOpen(false)} onConnect={activate}/>}
