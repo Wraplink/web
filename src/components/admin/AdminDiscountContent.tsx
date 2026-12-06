@@ -1,11 +1,13 @@
 "use client";
 import {useEffect,useState} from "react";
-import {usePathname} from "next/navigation";
+import {useLocale} from "next-intl";
+import {Button} from "@/components/ui/button";
+import {Dialog,DialogContent,DialogTitle,DialogDescription,DialogFooter} from "@/components/ui/dialog";
+import {Mail,AlertTriangle} from "lucide-react";
 import {createAdminDiscount,disableAdminDiscount,listAdminDiscounts,sendAdminDiscountEmail,searchDiscountCustomers,type DiscountCustomer,type AdminDiscount} from "@/lib/api/adminDiscounts";
 
 export default function AdminDiscountContent(){
- const pathname=usePathname();
- const fa=pathname?.split("/")[1]==="fa";
+ const fa=useLocale()==="fa";
  const t=(en:string, persian:string)=>fa?persian:en;
  const [items,setItems]=useState<AdminDiscount[]>([]);
  const [code,setCode]=useState("");
@@ -30,6 +32,7 @@ export default function AdminDiscountContent(){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
+ const [confirmation,setConfirmation]=useState<{action:"email"|"disable";item:AdminDiscount}|null>(null);
  const [denied,setDenied]=useState(false);
  async function refresh(){
   try{setItems(await listAdminDiscounts());setDenied(false)}
@@ -48,12 +51,10 @@ export default function AdminDiscountContent(){
   finally{setBusy(false)}
  }
  async function sendEmail(id:string){
-  if(!window.confirm(t("Send this discount to the assigned customer's verified email?","تخفیف به ایمیل تأییدشده مشتری ارسال شود؟")))return;
   setBusy(true);setError("");setNotice("");
   try{await sendAdminDiscountEmail(id);setNotice(t("Discount email submitted to the mail server.","ایمیل تخفیف به سرور ایمیل تحویل داده شد."));await refresh()}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?t("Please wait 60 seconds before resending.","برای ارسال مجدد ۶۰ ثانیه صبر کنید."):t("Unable to send discount email","ارسال ایمیل تخفیف ناموفق بود"));await refresh()}finally{setBusy(false)}
  }
  async function disable(id:string){
-  if(!window.confirm(t("Disable this discount code?","این کد تخفیف غیرفعال شود؟")))return;
   setBusy(true);setError("");
   try{await disableAdminDiscount(id);await refresh()}catch{setError(t("Failed to disable discount","غیرفعال‌سازی تخفیف ناموفق بود"))}finally{setBusy(false)}
  }
@@ -76,9 +77,23 @@ export default function AdminDiscountContent(){
    </form>
    <div className="space-y-3">{items.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/20 p-4">
     <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?t("Private · ","اختصاصی · ")+(item.assignedUserEmail??item.assignedUserId):t("Public","عمومی")} · {item.redemptions} {t("uses","بار استفاده")} · {item.active?t("Active","فعال"):t("Disabled","غیرفعال")}</p>{item.assignedUserId&&<p className="text-sm text-gray-400">{t("Email:","ایمیل:")} {item.emailStatus==="sent"?t("Submitted to mail server","تحویل به سرور ایمیل"):item.emailStatus==="failed"?t("Failed","ناموفق"):item.emailStatus==="pending"?t("Pending","در انتظار"):t("Not sent","ارسال نشده")} · {item.emailAttempts} {t("attempts","تلاش")} {item.lastEmailAt&&" · "+new Date(item.lastEmailAt).toLocaleString()}</p>}</div>
-    {item.active&&item.assignedUserId&&<button disabled={busy} onClick={()=>void sendEmail(item.id)} className="rounded border px-3 py-2">{item.emailAttempts?t("Resend email","ارسال مجدد ایمیل"):t("Send email","ارسال ایمیل")}</button>}
-    {item.active&&<button disabled={busy} onClick={()=>void disable(item.id)} className="rounded border border-red-500 px-3 py-2 text-red-300">{t("Disable","غیرفعال‌سازی")}</button>}
+    {item.active&&item.assignedUserId&&<button disabled={busy} onClick={()=>setConfirmation({action:"email",item})} className="rounded border px-3 py-2">{item.emailAttempts?t("Resend email","ارسال مجدد ایمیل"):t("Send email","ارسال ایمیل")}</button>}
+    {item.active&&<button disabled={busy} onClick={()=>setConfirmation({action:"disable",item})} className="rounded border border-red-500 px-3 py-2 text-red-300">{t("Disable","غیرفعال‌سازی")}</button>}
    </article>)}</div>
   </>}
+  <Dialog open={confirmation!==null} onOpenChange={open=>{if(!open&&!busy)setConfirmation(null)}}>
+   <DialogContent dir={fa?"rtl":"ltr"} showCloseButton={false} className="sm:max-w-md">
+    {confirmation&&<>
+     <div className={confirmation.action==="email"?"text-cyan-500":"text-destructive"}>{confirmation.action==="email"?<Mail size={28}/>:<AlertTriangle size={28}/>}</div>
+     <DialogTitle>{confirmation.action==="email"?t("Send discount email","ارسال ایمیل تخفیف"):t("Disable discount","غیرفعال‌سازی تخفیف")}</DialogTitle>
+     <DialogDescription>{confirmation.action==="email"?t("Send this discount to the assigned customer's verified email?","تخفیف به ایمیل تأییدشده مشتری ارسال شود؟"):t("This code will no longer be available for new redemptions.","این کد دیگر برای استفاده جدید در دسترس نخواهد بود.")}</DialogDescription>
+     <div className="rounded-lg border p-3 space-y-1"><strong dir="ltr">{confirmation.item.code}</strong>{confirmation.action==="email"&&<p dir="ltr" className="break-all text-muted-foreground">{confirmation.item.assignedUserEmail}</p>}</div>
+     <DialogFooter>
+      <Button type="button" variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>{t("Cancel","انصراف")}</Button>
+      <Button type="button" variant={confirmation.action==="disable"?"destructive":"default"} disabled={busy} onClick={async()=>{if(busy)return; if(confirmation.action==="email")await sendEmail(confirmation.item.id);else await disable(confirmation.item.id);setConfirmation(null)}}>{busy?t("Please wait…","لطفاً صبر کنید…"):confirmation.action==="email"?t("Send email","ارسال ایمیل"):t("Disable","غیرفعال‌سازی")}</Button>
+     </DialogFooter>
+    </>}
+   </DialogContent>
+  </Dialog>
  </main>;
 }
