@@ -8,6 +8,8 @@ export default function AdminDiscountContent(){
  const [kind,setKind]=useState<"percent"|"fixed">("percent");
  const [value,setValue]=useState("");
  const [currency,setCurrency]=useState("USD");
+ const [scope,setScope]=useState<"public"|"private">("public");
+ const [assignedUserId,setAssignedUserId]=useState("");
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
  const [denied,setDenied]=useState(false);
@@ -21,8 +23,8 @@ export default function AdminDiscountContent(){
   try{
    const amount=Number(value);
    if(!Number.isSafeInteger(amount)||amount<=0||(kind==="percent"&&amount>10000))throw new Error("Invalid discount value");
-   await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:null,maxRedemptions:null});
-   setCode("");setValue("");await refresh();
+   await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:null,maxRedemptions:scope==="private"?1:null,assignedUserId:scope==="private"?assignedUserId.trim():null});
+   setCode("");setValue("");setAssignedUserId("");await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Failed to create discount")}
   finally{setBusy(false)}
  }
@@ -36,6 +38,8 @@ export default function AdminDiscountContent(){
   {denied?<p role="alert">You do not have permission to manage discounts.</p>:<>
    {error&&<p role="alert" className="mb-4 text-red-400">{error}</p>}
    <form onSubmit={submit} className="mb-8 grid gap-4 rounded-xl border border-white/20 p-5 sm:grid-cols-2">
+    <label>Audience<select value={scope} onChange={e=>setScope(e.target.value as "public"|"private")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">All customers</option><option value="private">Specific customer</option></select></label>
+    {scope==="private"&&<label>Customer ID (UUID)<input required type="text" pattern="[0-9a-fA-F-]{36}" value={assignedUserId} onChange={e=>setAssignedUserId(e.target.value)} placeholder="Customer UUID" className="mt-2 w-full rounded border bg-transparent p-2"/></label>}
     <label>Code<input required minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <label>Type<select value={kind} onChange={e=>setKind(e.target.value as "percent"|"fixed")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="percent">Percentage (basis points)</option><option value="fixed">Fixed amount (minor units)</option></select></label>
     <label>Value<input required type="number" min={1} step={1} value={value} onChange={e=>setValue(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
@@ -43,7 +47,7 @@ export default function AdminDiscountContent(){
     <button disabled={busy} className="rounded bg-cyan-600 p-3 disabled:opacity-50">Create discount</button>
    </form>
    <div className="space-y-3">{items.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/20 p-4">
-    <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.redemptions} uses · {item.active?"Active":"Disabled"}</p></div>
+    <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?"Private · "+item.assignedUserId:"Public"} · {item.redemptions} uses · {item.active?"Active":"Disabled"}</p></div>
     {item.active&&<button disabled={busy} onClick={()=>void disable(item.id)} className="rounded border border-red-500 px-3 py-2 text-red-300">Disable</button>}
    </article>)}</div>
   </>}
