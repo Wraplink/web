@@ -156,7 +156,7 @@ export default function DashboardContent({locale}: Props) {
     }
     if (error || !data) {
         return (
-            <section className="mx-auto max-w-7xl px-6 py-12">
+            <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
                 <p className="text-red-300">{t("loadError")}</p>
                 <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-4 rounded-xl bg-cyan-400 px-5 py-2 font-semibold text-black">
                     {t("retry")}
@@ -169,7 +169,6 @@ export default function DashboardContent({locale}: Props) {
     const summary = {
         wallet: formatMoney(data.wallet.balanceMinor, data.wallet.currency, locale),
         plan: data.access?.planCode ?? t("noPlan"),
-        connection: connected ? t("active") : t("inactive"),
         bandwidth: data.access
             ? `${formatBytes(data.access.usedBytes, locale)} / ${data.access.unlimitedBandwidth ? (fa ? "نامحدود" : "Unlimited") : formatBytes(data.access.dataLimitBytes, locale)}`
             : "-",
@@ -223,50 +222,10 @@ export default function DashboardContent({locale}: Props) {
                 </div>}
             </div>
 
-            {/* Welcome */}
-
-            <div className="rounded-3xl border border-cyan-400/20 bg-white/5 p-8 backdrop-blur-xl">
-
-                <h1 className="text-4xl font-black">
-                    {t("welcome")}
-                </h1>
-
-                <p className="mt-3 text-gray-300">
-                    {t("subtitle")}
-                </p>
-
-            </div>
-
             <StarterTrialCard locale={locale}/>
-
-            {/* Summary */}
-
-            <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-
-                <SummaryCard
-                    icon={<Wallet className="text-cyan-400"/>}
-                    title={t("wallet")}
-                    value={summary.wallet}
-                />
-
-                <SummaryCard
-                    icon={<Server className="text-cyan-400"/>}
-                    title={t("currentPlan")}
-                    value={summary.plan}
-                />
-
-                <SummaryCard
-                    icon={<Wifi className="text-cyan-400"/>}
-                    title={t("connection")}
-                    value={summary.connection}
-                />
-
-                <SummaryCard
-                    icon={<Activity className="text-cyan-400"/>}
-                    title={t("bandwidth")}
-                    value={summary.bandwidth}
-                />
-
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <SummaryCard icon={<Wallet className="text-cyan-400"/>} title={t("wallet")} value={summary.wallet}/>
+                <SummaryCard icon={<Activity className="text-cyan-400"/>} title={t("bandwidth")} value={summary.bandwidth}/>
             </div>
 
             {/* Quick Actions */}
@@ -277,7 +236,7 @@ export default function DashboardContent({locale}: Props) {
                     {t("quickActions")}
                 </h2>
 
-                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 
                     {/* Connect */}
 
@@ -324,7 +283,7 @@ export default function DashboardContent({locale}: Props) {
 
             {/* Connection */}
 
-            <div className="mt-10 grid gap-8 lg:grid-cols-2">
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
 
                 <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
 
@@ -427,7 +386,7 @@ function SummaryCard({
 
             </div>
 
-            <div className="mt-5 text-3xl font-black text-cyan-400">
+            <div className="mt-3 break-words text-xl font-bold text-cyan-400 sm:text-2xl">
                 {value}
             </div>
 
