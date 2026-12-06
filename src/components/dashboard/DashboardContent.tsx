@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 
 import {useTranslations} from "next-intl";
-import {useEffect, useState} from "react";
-import {getDashboardSummary, type DashboardSummary} from "@/lib/api/dashboard";
+import {useEffect, useRef, useState} from "react";
+import {getDashboardSummary, getUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
 
 import {Link} from "@/i18n/navigation";
 import StarterTrialCard from "@/components/dashboard/StarterTrialCard";
@@ -29,6 +29,33 @@ export default function DashboardContent({locale}: Props) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
+    const [disconnectNotice, setDisconnectNotice] = useState(false);
+    const lastDisconnect = useRef<string | null | undefined>(undefined);
+    const fa = locale === "fa";
+
+    useEffect(() => {
+        let active = true;
+        let timer: ReturnType<typeof setTimeout>;
+        const refresh = async () => {
+            try {
+                const status = await getUserSessionStatus();
+                if (!active) return;
+                if (lastDisconnect.current !== undefined && status.lastAdminDisconnectAt &&
+                    status.lastAdminDisconnectAt !== lastDisconnect.current) {
+                    setDisconnectNotice(true);
+                }
+                lastDisconnect.current = status.lastAdminDisconnectAt;
+                setSessionStatus(status);
+            } catch {
+                if (active) setSessionStatus(null);
+            } finally {
+                if (active) timer = setTimeout(refresh, 3000);
+            }
+        };
+        void refresh();
+        return () => { active = false; clearTimeout(timer); };
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -88,7 +115,7 @@ export default function DashboardContent({locale}: Props) {
         plan: data.access?.planCode ?? t("noPlan"),
         connection: connected ? t("active") : t("inactive"),
         bandwidth: data.access
-            ? `${formatBytes(data.access.usedBytes, locale)} / ${formatBytes(data.access.dataLimitBytes, locale)}`
+            ? `${formatBytes(data.access.usedBytes, locale)} / ${data.access.unlimitedBandwidth ? (fa ? "نامحدود" : "Unlimited") : formatBytes(data.access.dataLimitBytes, locale)}`
             : "-",
     };
     const connection = {
@@ -103,6 +130,29 @@ export default function DashboardContent({locale}: Props) {
 
     return (
         <section className="mx-auto max-w-7xl px-6 py-12">
+
+            {disconnectNotice && (
+                <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-red-200">
+                    <span>{fa ? "یک نشست شما توسط سرور قطع شد." : "One of your sessions was disconnected by the server."}</span>
+                    <button type="button" className="min-h-11 px-3 underline" onClick={() => setDisconnectNotice(false)}>
+                        {fa ? "بستن" : "Dismiss"}
+                    </button>
+                </div>
+            )}
+            <div className="mb-5 rounded-3xl border border-violet-400/30 bg-violet-500/10 p-5 sm:p-8">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-4">
+                        <Wifi className={sessionStatus && sessionStatus.onlineSessions > 0 && connected ? "size-10 text-green-400" : "size-10 text-gray-400"}/>
+                        <div role="status" aria-live="polite">
+                            <h2 className="text-xl font-bold">{!sessionStatus ? (fa ? "وضعیت نشست نامشخص" : "Session status unknown") : !connected ? (fa ? "سرویس غیرفعال" : "Service inactive") : sessionStatus.onlineSessions > 0 ? (fa ? "نشست فعال" : "Active session") : (fa ? "سرویس فعال؛ بدون نشست آنلاین" : "Service enabled; no online sessions")}</h2>
+                            <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (fa ? "نشست‌های آنلاین: " : "Online sessions: ") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (fa ? "در انتظار دریافت وضعیت" : "Waiting for status")}</p>
+                        </div>
+                    </div>
+                    <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">
+                        {connected ? (fa ? "مدیریت اتصال" : "Manage connection") : t("actions.connectNow")}
+                    </Link>
+                </div>
+            </div>
 
             {/* Welcome */}
 
