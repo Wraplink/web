@@ -2,7 +2,7 @@
 
 import {useCallback, useMemo, useState} from "react";
 import GoogleAuthButton from "./GoogleAuthButton";
-import {useRouter} from "next/navigation";
+import {useRouter, useSearchParams} from "next/navigation";
 import {Turnstile, captchaEnabled} from "@/components/security/Turnstile";
 import {apiClient} from "@/lib/api/client";
 
@@ -40,6 +40,8 @@ export default function RegisterContent({
     locale,
 }: Props) {
     const t = useTranslations("RegisterPage");
+    const searchParams = useSearchParams();
+    const googleSignup = searchParams.get("googleSignup") === "1";
 
     const isFa = locale === "fa";
 
@@ -80,7 +82,7 @@ export default function RegisterContent({
     const loginTarget = (locale === "fa" ? "/fa/auth/login" : "/auth/login") + (checkoutReturn ? `?returnUrl=${encodeURIComponent(checkoutReturn)}` : "");
 
     const passwordStrength = useMemo(() => {
-        if (!password) {
+        if (!googleSignup && !password) {
             return "none";
         }
 
@@ -120,17 +122,17 @@ export default function RegisterContent({
     function validate(): boolean {
         const nextErrors: FormErrors = {};
 
-        if (!name.trim()) {
+        if (!googleSignup && !name.trim()) {
             nextErrors.name = t(
                 "validation.nameRequired",
             );
         }
 
-        if (!email.trim()) {
+        if (!googleSignup && !email.trim()) {
             nextErrors.email = t(
                 "validation.emailRequired",
             );
-        } else if (
+        } else if (!googleSignup && (
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
         ) {
             nextErrors.email = t(
@@ -142,7 +144,7 @@ export default function RegisterContent({
             nextErrors.password = t(
                 "validation.passwordRequired",
             );
-        } else if (
+        } else if (!googleSignup && (
             new TextEncoder().encode(password).length < 12 ||
             new TextEncoder().encode(password).length > 128 ||
             !/[a-z]/.test(password) ||
@@ -155,11 +157,11 @@ export default function RegisterContent({
             );
         }
 
-        if (!confirmPassword) {
+        if (!googleSignup && !confirmPassword) {
             nextErrors.confirmPassword = t(
                 "validation.confirmRequired",
             );
-        } else if (
+        } else if (!googleSignup && (
             password !== confirmPassword
         ) {
             nextErrors.confirmPassword = t(
@@ -189,7 +191,7 @@ export default function RegisterContent({
     ) {
         event.preventDefault();
 
-        if (!validate()) {
+        if (googleSignup || !validate()) {
             return;
         }
 
@@ -287,6 +289,7 @@ export default function RegisterContent({
                         noValidate
                     >
 
+                        {!googleSignup && (<>
                         {/* Name */}
 
                         <Field
@@ -479,6 +482,8 @@ export default function RegisterContent({
                             </button>
                         </Field>
 
+                        </>)}
+                        {googleSignup && <div role="status" className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-4 text-sm leading-6 text-gray-200">{isFa ? "حساب گوگل شما تأیید شده است. برای تکمیل ثبت‌نام، قوانین و حریم خصوصی را بپذیرید." : "Your Google account is verified. Accept the agreements below to complete registration."}</div>}
                         {/* Legal Acceptance */}
 
                         <div id="agreements" className="space-y-4 rounded-2xl border border-white/10 bg-black/20 p-5">
@@ -633,7 +638,7 @@ export default function RegisterContent({
 
                         {/* Submit */}
 
-                        <button
+                        {!googleSignup && <button
                             type="submit"
                             disabled={
                                 isSubmitting ||
@@ -646,11 +651,12 @@ export default function RegisterContent({
                             {isSubmitting
                                 ? t("creating")
                                 : t("register")}
-                        </button>
+                        </button>}
 
                     </form>
 
                     <GoogleAuthButton
+                        completionMode={googleSignup}
                         locale={locale}
                         disabled={isSubmitting || !acceptedTerms || !acceptedPrivacy || (captchaEnabled && !captchaToken)}
                         registration={{
