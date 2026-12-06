@@ -4,7 +4,7 @@ export type AdminUser={id:string;email:string;name:string;status:string;emailVer
 export type AdminOrder={id:string;userId:string;email:string;status:string;amountMinor:number;currency:string;receiptStatus:string;createdAt:string};
 export type AdminSectionPermission =
  "users" | "orders" | "payment_methods" | "plans" | "starter_plans" |
- "support" | "contact_messages" | "network_monitor" | "network_manage" | "domain_policies" | "authentication";
+ "support" | "contact_messages" | "network_monitor" | "network_manage" | "domain_policies" | "authentication" | "email_notifications";
 export type GrantableAdminPermission = AdminSectionPermission | "payment_review" | "discount_admin";
 export type AdminCapability = GrantableAdminPermission | "access";
 export type AdminPermission={userId:string;email:string;paymentReview:boolean;discountAdmin:boolean;sections:AdminSectionPermission[]};
