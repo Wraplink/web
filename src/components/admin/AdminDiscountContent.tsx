@@ -33,29 +33,29 @@ export default function AdminDiscountContent(){
  const [denied,setDenied]=useState(false);
  async function refresh(){
   try{setItems(await listAdminDiscounts());setDenied(false)}
-  catch(e){if((e as {response?:{status?:number}}).response?.status===403)setDenied(true);else setError("Unable to load discounts")}
+  catch(e){if((e as {response?:{status?:number}}).response?.status===403)setDenied(true);else setError(t("Unable to load discounts","بارگذاری تخفیف‌ها ناموفق بود"))}
  }
  useEffect(()=>{void refresh()},[]);
  async function submit(e:React.FormEvent){
   e.preventDefault();setBusy(true);setError("");
   try{
-   if(scope==="private"&&!assignedUserId)throw new Error("Select a customer");
+   if(scope==="private"&&!assignedUserId)throw new Error(t("Select a customer","یک مشتری انتخاب کنید"));
    const amount=Number(value);
-   if(!Number.isSafeInteger(amount)||amount<=0||(kind==="percent"&&amount>10000))throw new Error("Invalid discount value");
+   if(!Number.isSafeInteger(amount)||amount<=0||(kind==="percent"&&amount>10000))throw new Error(t("Invalid discount value","مقدار تخفیف نامعتبر است"));
    await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:expiry?new Date(expiry).toISOString():null,maxRedemptions:limit?Number(limit):scope==="private"?1:null,assignedUserId:scope==="private"?assignedUserId.trim():null});
    setCode("");setValue("");setAssignedUserId("");setSelectedCustomer(null);setCustomerQuery("");await refresh();
-  }catch(e){setError(e instanceof Error?e.message:"Failed to create discount")}
+  }catch(e){setError(e instanceof Error?e.message:t("Failed to create discount","ایجاد تخفیف ناموفق بود"))}
   finally{setBusy(false)}
  }
  async function sendEmail(id:string){
-  if(!window.confirm("Send this discount to the assigned customer's verified email?"))return;
+  if(!window.confirm(t("Send this discount to the assigned customer's verified email?","تخفیف به ایمیل تأییدشده مشتری ارسال شود؟")))return;
   setBusy(true);setError("");setNotice("");
-  try{await sendAdminDiscountEmail(id);setNotice("Discount email submitted to the mail server.");await refresh()}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?"Please wait 60 seconds before resending.":"Unable to send discount email");await refresh()}finally{setBusy(false)}
+  try{await sendAdminDiscountEmail(id);setNotice(t("Discount email submitted to the mail server.","ایمیل تخفیف به سرور ایمیل تحویل داده شد."));await refresh()}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?t("Please wait 60 seconds before resending.","برای ارسال مجدد ۶۰ ثانیه صبر کنید."):t("Unable to send discount email","ارسال ایمیل تخفیف ناموفق بود"));await refresh()}finally{setBusy(false)}
  }
  async function disable(id:string){
-  if(!window.confirm("Disable this discount code?"))return;
+  if(!window.confirm(t("Disable this discount code?","این کد تخفیف غیرفعال شود؟")))return;
   setBusy(true);setError("");
-  try{await disableAdminDiscount(id);await refresh()}catch{setError("Failed to disable discount")}finally{setBusy(false)}
+  try{await disableAdminDiscount(id);await refresh()}catch{setError(t("Failed to disable discount","غیرفعال‌سازی تخفیف ناموفق بود"))}finally{setBusy(false)}
  }
  return <main dir={fa?"rtl":"ltr"} className="mx-auto max-w-5xl px-6 py-12">
   <h1 className="mb-4 text-3xl font-bold">{t("Discount management","مدیریت تخفیف‌ها")}</h1>
@@ -64,18 +64,18 @@ export default function AdminDiscountContent(){
    {error&&<p role="alert" className="mb-4 text-red-400">{error}</p>}
    <form onSubmit={submit} className="mb-8 grid gap-4 rounded-xl border border-white/20 p-5 sm:grid-cols-2">
     <label>{t("Audience","مخاطبان")}<select value={scope} onChange={e=>setScope(e.target.value as "public"|"private")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">{t("All customers","همه مشتریان")}</option><option value="private">{t("Specific customer","مشتری خاص")}</option></select></label>
-    {scope==="private"&&<div className="space-y-2"><label>{t("Customer email or name","ایمیل یا نام مشتری")}<input value={customerQuery} onChange={e=>{setCustomerQuery(e.target.value);setAssignedUserId("");setSelectedCustomer(null)}} placeholder="Search customers" className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    {scope==="private"&&<div className="space-y-2"><label>{t("Customer email or name","ایمیل یا نام مشتری")}<input value={customerQuery} onChange={e=>{setCustomerQuery(e.target.value);setAssignedUserId("");setSelectedCustomer(null)}} placeholder={t("Search customers","جستجوی مشتریان")} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     {selectedCustomer?<p role="status">{selectedCustomer.name} · {selectedCustomer.email} {selectedCustomer.emailVerified?"":t("(Unverified email)","(ایمیل تأیید نشده)")}</p>:<div className="space-y-1">{searchError&&<p role="alert">{t("Customer search failed","جستجوی مشتری ناموفق بود")}</p>}{customers.map(customer=><button type="button" key={customer.id} onClick={()=>{setSelectedCustomer(customer);setAssignedUserId(customer.id);setCustomerQuery(customer.email);setCustomers([])}} className="block w-full rounded border p-2 text-start">{customer.name} · {customer.email}</button>)}</div>}</div>}
-    <label>{t("Code (optional — generated automatically if blank)","کد تخفیف (اختیاری؛ در صورت خالی بودن خودکار تولید می‌شود)")}<input placeholder="Automatic code" minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    <label>{t("Code (optional — generated automatically if blank)","کد تخفیف (اختیاری؛ در صورت خالی بودن خودکار تولید می‌شود)")}<input placeholder={t("Automatic code","کد خودکار")} minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <label>{t("Type","نوع")}<select value={kind} onChange={e=>setKind(e.target.value as "percent"|"fixed")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="percent">{t("Percentage (basis points)","درصدی (صدم درصد)")}</option><option value="fixed">{t("Fixed amount (minor units)","مبلغ ثابت (کوچک‌ترین واحد پول)")}</option></select></label>
     <label>{t("Value","مقدار")}<input required type="number" min={1} step={1} value={value} onChange={e=>setValue(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     {kind==="fixed"&&<label>{t("Currency","ارز")}<input required maxLength={3} value={currency} onChange={e=>setCurrency(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>}
     <label>{t("Expiration (optional)","تاریخ انقضا (اختیاری)")}<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
-    <label>{t("Maximum uses","حداکثر دفعات استفاده")}<input type="number" min={1} step={1} value={limit} placeholder={scope==="private"?"1":"Unlimited"} onChange={e=>setLimit(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    <label>{t("Maximum uses","حداکثر دفعات استفاده")}<input type="number" min={1} step={1} value={limit} placeholder={scope==="private"?"1":t("Unlimited","نامحدود")} onChange={e=>setLimit(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <button disabled={busy} className="rounded bg-cyan-600 p-3 disabled:opacity-50">{t("Create discount","ایجاد تخفیف")}</button>
    </form>
    <div className="space-y-3">{items.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/20 p-4">
-    <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?"Private · "+(item.assignedUserEmail??item.assignedUserId):t("Public","عمومی")} · {item.redemptions} uses · {item.active?t("Active","فعال"):t("Disabled","غیرفعال")}</p>{item.assignedUserId&&<p className="text-sm text-gray-400">Email: {item.emailStatus==="sent"?t("Submitted to mail server","تحویل به سرور ایمیل"):item.emailStatus==="failed"?t("Failed","ناموفق"):item.emailStatus==="pending"?t("Pending","در انتظار"):t("Not sent","ارسال نشده")} · {item.emailAttempts} attempts {item.lastEmailAt&&" · "+new Date(item.lastEmailAt).toLocaleString()}</p>}</div>
+    <div><strong>{item.code}</strong><p className="text-sm text-gray-400">{item.discountType==="percent"?String(item.discountValue/100)+"%":String(item.discountValue)+" "+item.currency+" minor units"} · {item.assignedUserId?t("Private · ","اختصاصی · ")+(item.assignedUserEmail??item.assignedUserId):t("Public","عمومی")} · {item.redemptions} {t("uses","بار استفاده")} · {item.active?t("Active","فعال"):t("Disabled","غیرفعال")}</p>{item.assignedUserId&&<p className="text-sm text-gray-400">{t("Email:","ایمیل:")} {item.emailStatus==="sent"?t("Submitted to mail server","تحویل به سرور ایمیل"):item.emailStatus==="failed"?t("Failed","ناموفق"):item.emailStatus==="pending"?t("Pending","در انتظار"):t("Not sent","ارسال نشده")} · {item.emailAttempts} {t("attempts","تلاش")} {item.lastEmailAt&&" · "+new Date(item.lastEmailAt).toLocaleString()}</p>}</div>
     {item.active&&item.assignedUserId&&<button disabled={busy} onClick={()=>void sendEmail(item.id)} className="rounded border px-3 py-2">{item.emailAttempts?t("Resend email","ارسال مجدد ایمیل"):t("Send email","ارسال ایمیل")}</button>}
     {item.active&&<button disabled={busy} onClick={()=>void disable(item.id)} className="rounded border border-red-500 px-3 py-2 text-red-300">{t("Disable","غیرفعال‌سازی")}</button>}
    </article>)}</div>
