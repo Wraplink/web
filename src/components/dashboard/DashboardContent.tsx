@@ -17,7 +17,8 @@ import {useEffect, useRef, useState} from "react";
 import {getDashboardSummary, getUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
 
 import {Link} from "@/i18n/navigation";
-import {disconnect} from "@/lib/api/connection";
+import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
+import ConnectionIpDialog from "@/components/connection/ConnectionIpDialog";
 import StarterTrialCard from "@/components/dashboard/StarterTrialCard";
 
 type Props = {
@@ -34,6 +35,46 @@ export default function DashboardContent({locale}: Props) {
     const [disconnectNotice, setDisconnectNotice] = useState(false);
     const lastDisconnect = useRef<string | null | undefined>(undefined);
     const fa = locale === "fa";
+    const ct = useTranslations("ConnectionPage");
+    const [ipOpen, setIpOpen] = useState(false);
+    const [connecting, setConnecting] = useState(false);
+    const [ipError, setIpError] = useState<string | null>(null);
+    const [approval, setApproval] = useState<ConnectionIpApproval | null>(null);
+    const activate = async (ip?: string) => {
+        if (connecting) return;
+        setConnecting(true);
+        setIpError(null);
+        setApproval(null);
+        try {
+            await connect(ip);
+            setIpOpen(false);
+            setReloadKey(key => key + 1);
+        } catch (error) {
+            const code = error instanceof ConnectionActivationError ? error.code : "";
+            if (["CLIENT_IP_MISMATCH","PUBLIC_IP_REQUIRED","PUBLIC_IPV4_REQUIRED"].includes(code)) {
+                if (ip) {
+                    try { setApproval(await createConnectionIpApproval(ip)); }
+                    catch { setIpError(ct("ipDialog.approvalFailed")); }
+                } else setIpError(ct("ipDialog.publicIpRequired"));
+            } else {
+                setIpError(ct(code === "INVALID_CLIENT_IP" ? "ipDialog.invalidIp" : code === "CLIENT_IP_IN_USE" ? "errors.ipInUse" : code === "NO_USABLE_SUBSCRIPTION" ? "errors.noUsableSubscription" : "errors.connectionFailedDetailed"));
+            }
+        } finally { setConnecting(false); }
+    };
+    const checkApproval = async () => {
+        if (!approval || connecting) return;
+        setConnecting(true);
+        setIpError(null);
+        try {
+            const status = await getConnectionStatus();
+            if (status.connected && status.clientIp === approval.clientIp) {
+                setIpOpen(false);
+                setApproval(null);
+                setReloadKey(key => key + 1);
+            } else setIpError(ct(Date.parse(approval.expiresAt) <= Date.now() ? "ipDialog.approvalExpired" : "ipDialog.approvalPending"));
+        } catch { setIpError(ct("ipDialog.approvalCheckFailed")); }
+        finally { setConnecting(false); }
+    };
     const [disconnecting, setDisconnecting] = useState(false);
     const [actionError, setActionError] = useState(false);
     const deactivate = async () => {
@@ -146,6 +187,7 @@ export default function DashboardContent({locale}: Props) {
     return (
         <section className="mx-auto max-w-7xl px-6 py-12">
 
+            {ipOpen && <ConnectionIpDialog locale={locale} connecting={connecting} error={ipError} approval={approval} onCheckApproval={checkApproval} onClearError={() => {setIpError(null);setApproval(null);}} onClose={() => setIpOpen(false)} onConnect={activate}/>}
             {disconnectNotice && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-red-200">
                     <span>{fa ? "یک نشست شما توسط سرور قطع شد." : "One of your sessions was disconnected by the server."}</span>
@@ -163,9 +205,7 @@ export default function DashboardContent({locale}: Props) {
                             <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (fa ? "نشست‌های آنلاین: " : "Online sessions: ") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (fa ? "در انتظار دریافت وضعیت" : "Waiting for status")}</p>
                         </div>
                     </div>
-                    <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">
-                        {connected ? (fa ? "مدیریت اتصال" : "Manage connection") : t("actions.connectNow")}
-                    </Link>
+                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{fa ? "مدیریت اتصال" : "Manage connection"}</Link> : <button type="button" onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
                 </div>
             </div>
 
