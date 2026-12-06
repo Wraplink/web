@@ -41,6 +41,9 @@ jobs:
           src/components/bandwidth/BandwidthContent.tsx
           src/hooks/useConnectionRealtime.ts
 
+      - name: Session stream regression tests
+        run: node --experimental-strip-types --test tests/session-stream.test.mjs
+
       - name: Build
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:7080
