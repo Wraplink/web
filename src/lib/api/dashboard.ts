@@ -10,6 +10,8 @@ export type DashboardSummary = {
         status: "active" | "quota_exhausted" | "expired" | "unavailable";
         dataLimitBytes: number;
         usedBytes: number;
+        unlimitedBandwidth?: boolean;
+        expiresAt?: string;
         remainingBytes: number;
         connection?: {
             dnsServers: string[];
@@ -33,5 +35,15 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     const response = await apiClient.get<DashboardSummary>(
         "/api/v1/me/dashboard"
     );
+    return response.data;
+}
+
+export type UserSessionStatus = {
+    onlineSessions: number;
+    lastAdminDisconnectAt: string | null;
+};
+
+export async function getUserSessionStatus(): Promise<UserSessionStatus> {
+    const response = await apiClient.get<UserSessionStatus>("/api/v1/me/network/session-status");
     return response.data;
 }
