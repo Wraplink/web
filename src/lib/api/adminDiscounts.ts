@@ -41,3 +41,7 @@ export async function createAdminDiscount(input: CreateDiscount): Promise<void> 
 export async function disableAdminDiscount(id: string): Promise<void> {
     await apiClient.post(`${base}/${encodeURIComponent(id)}/disable`);
 }
+
+export async function sendAdminDiscountEmail(id: string): Promise<void> {
+    await apiClient.post(`${base}/${encodeURIComponent(id)}/send-email`);
+}
