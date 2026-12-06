@@ -133,7 +133,7 @@ export default function DashboardContent({locale}: Props) {
                 if (active) {
                     setLoading(false);
                     clearTimeout(timer);
-                    timer = setTimeout(refresh, 5000);
+                    timer = setTimeout(refresh, 30000);
                 }
             }
         };
@@ -154,7 +154,7 @@ export default function DashboardContent({locale}: Props) {
     if (loading) {
         return <section className="mx-auto max-w-7xl px-6 py-12 text-white/60">{t("loading")}</section>;
     }
-    if (error || !data) {
+    if (!data) {
         return (
             <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
                 <p className="text-red-300">{t("loadError")}</p>
@@ -186,6 +186,7 @@ export default function DashboardContent({locale}: Props) {
     return (
         <section className="mx-auto max-w-7xl px-6 py-12">
 
+            {error && <p role="status" className="mb-4 text-amber-300">{fa ? "به‌روزرسانی اطلاعات ناموفق بود؛ اطلاعات قبلی نمایش داده می‌شود." : "Refresh failed; showing previous account information."}</p>}
             {ipOpen && <ConnectionIpDialog locale={locale} connecting={connecting} error={ipError} approval={approval} onCheckApproval={checkApproval} onClearError={() => {setIpError(null);setApproval(null);}} onClose={() => setIpOpen(false)} onConnect={activate}/>}
             {disconnectNotice && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-red-200">
@@ -204,12 +205,12 @@ export default function DashboardContent({locale}: Props) {
                             <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (fa ? "نشست‌های آنلاین: " : "Online sessions: ") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (fa ? "در انتظار دریافت وضعیت" : "Waiting for status")}</p>
                         </div>
                     </div>
-                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{fa ? "مدیریت اتصال" : "Manage connection"}</Link> : <button type="button" onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
+                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{fa ? "مدیریت اتصال" : "Manage connection"}</Link> : <button type="button" disabled={error} onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
                 </div>
             </div>
 
             {actionError && <p role="alert" className="mb-4 text-red-300">{fa ? "قطع اتصال ناموفق بود. دوباره تلاش کنید." : "Disconnect failed. Please try again."}</p>}
-            {connected && <button type="button" disabled={disconnecting} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (fa ? "در حال قطع اتصال…" : "Disconnecting…") : (fa ? "قطع اتصال سرویس" : "Disconnect service")}</button>}
+            {connected && <button type="button" disabled={disconnecting || error} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (fa ? "در حال قطع اتصال…" : "Disconnecting…") : (fa ? "قطع اتصال سرویس" : "Disconnect service")}</button>}
             <div className="mb-5 rounded-3xl border border-white/10 bg-white/5 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-sm text-gray-300">{t("currentPlan")}</p><h2 className="mt-1 text-xl font-bold">{summary.plan}</h2></div>
