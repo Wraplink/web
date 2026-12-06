@@ -11,6 +11,7 @@ export type AdminDiscount = {
     expiresAt: string | null;
     maxRedemptions: number | null;
     redemptions: number;
+    assignedUserId: string | null;
     createdAt: string;
 };
 
@@ -23,6 +24,7 @@ export type CreateDiscount = {
     startsAt: string | null;
     expiresAt: string | null;
     maxRedemptions: number | null;
+    assignedUserId: string | null;
 };
 
 const base = "/api/v1/admin/payment-reviews/discounts";
