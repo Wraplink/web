@@ -187,7 +187,7 @@ export default function DashboardContent({locale}: Props) {
         wallet: formatMoney(data.wallet.balanceMinor, data.wallet.currency, locale),
         plan: data.access?.planCode ?? t("noPlan"),
         bandwidth: data.access
-            ? `${formatBytes(data.access.usedBytes, locale)} / ${data.access.unlimitedBandwidth ? (fa ? "نامحدود" : "Unlimited") : formatBytes(data.access.dataLimitBytes, locale)}`
+            ? `${formatBytes(data.access.usedBytes, locale)} / ${data.access.unlimitedBandwidth ? (t("live.unlimited")) : formatBytes(data.access.dataLimitBytes, locale)}`
             : "-",
     };
     const connection = {
@@ -203,13 +203,13 @@ export default function DashboardContent({locale}: Props) {
     return (
         <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
 
-            {error && <p role="status" className="mb-4 text-amber-300">{fa ? "به‌روزرسانی اطلاعات ناموفق بود؛ اطلاعات قبلی نمایش داده می‌شود." : "Refresh failed; showing previous account information."}</p>}
+            {error && <p role="status" className="mb-4 text-amber-300">{t("live.refreshFailed")}</p>}
             {ipOpen && <ConnectionIpDialog locale={locale} connecting={connecting} error={ipError} approval={approval} onCheckApproval={checkApproval} onClearError={() => {setIpError(null);setApproval(null);}} onClose={() => setIpOpen(false)} onConnect={activate}/>}
             {disconnectNotice && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-red-200">
-                    <span>{fa ? "یک نشست شما توسط سرور قطع شد." : "One of your sessions was disconnected by the server."}</span>
+                    <span>{t("live.adminDisconnected")}</span>
                     <button type="button" className="min-h-11 px-3 underline" onClick={() => setDisconnectNotice(false)}>
-                        {fa ? "بستن" : "Dismiss"}
+                        {t("live.dismiss")}
                     </button>
                 </div>
             )}
@@ -218,24 +218,24 @@ export default function DashboardContent({locale}: Props) {
                     <div className="flex items-center gap-4">
                         <Wifi className={sessionStatus && sessionStatus.onlineSessions > 0 && connected ? "size-10 text-green-400" : "size-10 text-gray-400"}/>
                         <div role="status" aria-live="polite">
-                            <h2 className="text-xl font-bold">{!sessionStatus ? (fa ? "وضعیت نشست نامشخص" : "Session status unknown") : !connected ? (fa ? "سرویس غیرفعال" : "Service inactive") : sessionStatus.onlineSessions > 0 ? (fa ? "نشست فعال" : "Active session") : (fa ? "سرویس فعال؛ بدون نشست آنلاین" : "Service enabled; no online sessions")}</h2>
-                            <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (fa ? "نشست‌های آنلاین: " : "Online sessions: ") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (fa ? "در انتظار دریافت وضعیت" : "Waiting for status")}</p>
+                            <h2 className="text-xl font-bold">{!sessionStatus ? (t("live.sessionUnknown")) : !connected ? (t("live.serviceInactive")) : sessionStatus.onlineSessions > 0 ? (t("live.activeSession")) : (t("live.noOnlineSessions"))}</h2>
+                            <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (t("live.onlineSessions")) + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (t("live.waitingStatus"))}</p>
                         </div>
                     </div>
-                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{fa ? "مدیریت اتصال" : "Manage connection"}</Link> : <button type="button" disabled={error} onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
+                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("live.manageConnection")}</Link> : <button type="button" disabled={error} onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
                 </div>
             </div>
 
-            {actionError && <p role="alert" className="mb-4 text-red-300">{fa ? "قطع اتصال ناموفق بود. دوباره تلاش کنید." : "Disconnect failed. Please try again."}</p>}
-            {connected && <button type="button" disabled={disconnecting || error} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (fa ? "در حال قطع اتصال…" : "Disconnecting…") : (fa ? "قطع اتصال سرویس" : "Disconnect service")}</button>}
+            {actionError && <p role="alert" className="mb-4 text-red-300">{t("live.disconnectFailed")}</p>}
+            {connected && <button type="button" disabled={disconnecting || error} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (t("live.disconnecting")) : (t("live.disconnectService"))}</button>}
             <div className="mb-5 rounded-3xl border border-white/10 bg-white/5 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-sm text-gray-300">{t("currentPlan")}</p><h2 className="mt-1 text-xl font-bold">{summary.plan}</h2></div>
-                    <Link href="/user/market" locale={locale} className="rounded-xl border border-violet-400/40 px-4 py-3 text-violet-200">{fa ? "مشاهده پلن‌ها" : "View plans"}</Link>
+                    <Link href="/user/market" locale={locale} className="rounded-xl border border-violet-400/40 px-4 py-3 text-violet-200">{t("live.viewPlans")}</Link>
                 </div>
                 {data.access && <div className="mt-4 space-y-2">
-                    <p className="text-sm">{fa ? "تاریخ انقضا: " : "Expires: "}{data.access.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
-                    <p className="text-sm">{fa ? "ترافیک باقی‌مانده: " : "Remaining traffic: "}{data.access.unlimitedBandwidth ? (fa ? "نامحدود" : "Unlimited") : formatBytes(data.access.remainingBytes, locale)}</p>
+                    <p className="text-sm">{t("live.expires")}{data.access.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
+                    <p className="text-sm">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? (t("live.unlimited")) : formatBytes(data.access.remainingBytes, locale)}</p>
                     {!data.access.unlimitedBandwidth && data.access.dataLimitBytes > 0 && <progress className="h-2 w-full accent-violet-500" aria-label={t("bandwidth")} max={data.access.dataLimitBytes} value={Math.min(data.access.dataLimitBytes, Math.max(0,data.access.usedBytes))}/>}
                 </div>}
             </div>
