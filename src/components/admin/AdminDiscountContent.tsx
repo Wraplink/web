@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {createAdminDiscount,disableAdminDiscount,listAdminDiscounts,sendAdminDiscountEmail,type AdminDiscount} from "@/lib/api/adminDiscounts";
+import {createAdminDiscount,disableAdminDiscount,listAdminDiscounts,sendAdminDiscountEmail,searchDiscountCustomers,type DiscountCustomer,type AdminDiscount} from "@/lib/api/adminDiscounts";
 
 export default function AdminDiscountContent(){
  const [items,setItems]=useState<AdminDiscount[]>([]);
@@ -10,6 +10,17 @@ export default function AdminDiscountContent(){
  const [currency,setCurrency]=useState("USD");
  const [scope,setScope]=useState<"public"|"private">("public");
  const [assignedUserId,setAssignedUserId]=useState("");
+ const [customerQuery,setCustomerQuery]=useState("");
+ const [customers,setCustomers]=useState<DiscountCustomer[]>([]);
+ const [searchError,setSearchError]=useState(false);
+ const [selectedCustomer,setSelectedCustomer]=useState<DiscountCustomer|null>(null);
+ useEffect(()=>{
+  let cancelled=false;
+  setCustomers([]);setSearchError(false);
+  if(scope!=="private"||selectedCustomer||customerQuery.trim().length<2)return;
+  const timer=setTimeout(()=>{void searchDiscountCustomers(customerQuery.trim()).then(items=>{if(!cancelled)setCustomers(items)}).catch(()=>{if(!cancelled)setSearchError(true)})},300);
+  return ()=>{cancelled=true;clearTimeout(timer)};
+ },[scope,customerQuery,selectedCustomer]);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
@@ -22,10 +33,11 @@ export default function AdminDiscountContent(){
  async function submit(e:React.FormEvent){
   e.preventDefault();setBusy(true);setError("");
   try{
+   if(scope==="private"&&!assignedUserId)throw new Error("Select a customer");
    const amount=Number(value);
    if(!Number.isSafeInteger(amount)||amount<=0||(kind==="percent"&&amount>10000))throw new Error("Invalid discount value");
    await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:null,maxRedemptions:scope==="private"?1:null,assignedUserId:scope==="private"?assignedUserId.trim():null});
-   setCode("");setValue("");setAssignedUserId("");await refresh();
+   setCode("");setValue("");setAssignedUserId("");setSelectedCustomer(null);setCustomerQuery("");await refresh();
   }catch(e){setError(e instanceof Error?e.message:"Failed to create discount")}
   finally{setBusy(false)}
  }
@@ -46,7 +58,8 @@ export default function AdminDiscountContent(){
    {error&&<p role="alert" className="mb-4 text-red-400">{error}</p>}
    <form onSubmit={submit} className="mb-8 grid gap-4 rounded-xl border border-white/20 p-5 sm:grid-cols-2">
     <label>Audience<select value={scope} onChange={e=>setScope(e.target.value as "public"|"private")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">All customers</option><option value="private">Specific customer</option></select></label>
-    {scope==="private"&&<label>Customer ID (UUID)<input required type="text" pattern="[0-9a-fA-F-]{36}" value={assignedUserId} onChange={e=>setAssignedUserId(e.target.value)} placeholder="Customer UUID" className="mt-2 w-full rounded border bg-transparent p-2"/></label>}
+    {scope==="private"&&<div className="space-y-2"><label>Customer email or name<input value={customerQuery} onChange={e=>{setCustomerQuery(e.target.value);setAssignedUserId("");setSelectedCustomer(null)}} placeholder="Search customers" className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    {selectedCustomer?<p role="status">{selectedCustomer.name} · {selectedCustomer.email} {selectedCustomer.emailVerified?"":"(Unverified email)"}</p>:<div className="space-y-1">{searchError&&<p role="alert">Customer search failed</p>}{customers.map(customer=><button type="button" key={customer.id} onClick={()=>{setSelectedCustomer(customer);setAssignedUserId(customer.id);setCustomerQuery(customer.email);setCustomers([])}} className="block w-full rounded border p-2 text-start">{customer.name} · {customer.email}</button>)}</div>}</div>}
     <label>Code<input required minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <label>Type<select value={kind} onChange={e=>setKind(e.target.value as "percent"|"fixed")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="percent">Percentage (basis points)</option><option value="fixed">Fixed amount (minor units)</option></select></label>
     <label>Value<input required type="number" min={1} step={1} value={value} onChange={e=>setValue(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
