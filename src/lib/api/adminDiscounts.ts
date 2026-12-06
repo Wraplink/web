@@ -45,3 +45,9 @@ export async function disableAdminDiscount(id: string): Promise<void> {
 export async function sendAdminDiscountEmail(id: string): Promise<void> {
     await apiClient.post(`${base}/${encodeURIComponent(id)}/send-email`);
 }
+
+export type DiscountCustomer = {id:string;email:string;name:string;emailVerified:boolean};
+export async function searchDiscountCustomers(search:string):Promise<DiscountCustomer[]> {
+ const {data}=await apiClient.get<{users:DiscountCustomer[]}>(base+"/customers",{params:{search}});
+ return data.users;
+}
