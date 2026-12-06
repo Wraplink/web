@@ -122,17 +122,17 @@ export default function RegisterContent({
     function validate(): boolean {
         const nextErrors: FormErrors = {};
 
-        if (!googleSignup && !name.trim()) {
+        if (!name.trim()) {
             nextErrors.name = t(
                 "validation.nameRequired",
             );
         }
 
-        if (!googleSignup && !email.trim()) {
+        if (!email.trim()) {
             nextErrors.email = t(
                 "validation.emailRequired",
             );
-        } else if (!googleSignup && (
+        } else if (
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
         ) {
             nextErrors.email = t(
@@ -144,7 +144,7 @@ export default function RegisterContent({
             nextErrors.password = t(
                 "validation.passwordRequired",
             );
-        } else if (!googleSignup && (
+        } else if (
             new TextEncoder().encode(password).length < 12 ||
             new TextEncoder().encode(password).length > 128 ||
             !/[a-z]/.test(password) ||
@@ -157,11 +157,11 @@ export default function RegisterContent({
             );
         }
 
-        if (!googleSignup && !confirmPassword) {
+        if (!confirmPassword) {
             nextErrors.confirmPassword = t(
                 "validation.confirmRequired",
             );
-        } else if (!googleSignup && (
+        } else if (
             password !== confirmPassword
         ) {
             nextErrors.confirmPassword = t(
