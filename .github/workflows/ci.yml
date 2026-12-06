@@ -42,7 +42,7 @@ jobs:
           src/hooks/useConnectionRealtime.ts
 
       - name: Session stream regression tests
-        run: node --experimental-strip-types --test tests/session-stream.test.mjs
+        run: node --experimental-strip-types --test --test-timeout=10000 tests/session-stream.test.mjs tests/session-lifecycle.test.mjs
 
       - name: Build
         env:
