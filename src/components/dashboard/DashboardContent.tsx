@@ -32,16 +32,40 @@ export default function DashboardContent({locale}: Props) {
 
     useEffect(() => {
         let active = true;
-        setLoading(true);
-        setError(false);
-        getDashboardSummary()
-            .then((response) => { if (active) setData(response); })
-            .catch((err) => {
-                console.error("Dashboard summary failed:", err);
+        let pending = false;
+        let timer: ReturnType<typeof setTimeout>;
+        const refresh = async () => {
+            if (!active || pending) return;
+            pending = true;
+            try {
+                const response = await getDashboardSummary();
+                if (active) {
+                    setData(response);
+                    setError(false);
+                }
+            } catch {
                 if (active) setError(true);
-            })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
+            } finally {
+                pending = false;
+                if (active) {
+                    setLoading(false);
+                    clearTimeout(timer);
+                    timer = setTimeout(refresh, 5000);
+                }
+            }
+        };
+        const onVisible = () => {
+            if (document.visibilityState === "visible") void refresh();
+        };
+        void refresh();
+        window.addEventListener("focus", onVisible);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+            window.removeEventListener("focus", onVisible);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
     }, [reloadKey]);
 
     if (loading) {
