@@ -1,3 +1,4 @@
+import {readSessionStream, type UserSessionStatus} from "./session-stream";
 import {apiClient, API_BASE_URL, getAccessToken} from "@/lib/api/client";
 
 export type DashboardSummary = {
@@ -38,10 +39,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     return response.data;
 }
 
-export type UserSessionStatus = {
-    onlineSessions: number;
-    lastAdminDisconnectAt: string | null;
-};
+export type {UserSessionStatus} from "./session-stream";
 
 export async function getUserSessionStatus(): Promise<UserSessionStatus> {
     const response = await apiClient.get<UserSessionStatus>("/api/v1/me/network/session-status");
@@ -61,29 +59,5 @@ export async function streamUserSessionStatus(signal: AbortSignal, onStatus: (st
         await response.body?.cancel();
         throw new Error("Session stream unavailable");
     }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    try {
-        while (!signal.aborted) {
-            const {done, value} = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, {stream: true});
-            if (buffer.length > 65536) throw new Error("Session stream frame too large");
-            let boundary: number;
-            while ((boundary = buffer.indexOf("\n\n")) >= 0) {
-                const frame = buffer.slice(0, boundary);
-                buffer = buffer.slice(boundary + 2);
-                const payload = frame.split("\n").filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
-                if (!payload) continue;
-                const status = JSON.parse(payload) as UserSessionStatus;
-                if (!Number.isSafeInteger(status.onlineSessions) || status.onlineSessions < 0 ||
-                    !(status.lastAdminDisconnectAt === null || typeof status.lastAdminDisconnectAt === "string")) throw new Error("Invalid session status");
-                onStatus(status);
-            }
-        }
-    } finally {
-        await reader.cancel().catch(() => {});
-        reader.releaseLock();
-    }
+    await readSessionStream(response.body, signal, onStatus);
 }
