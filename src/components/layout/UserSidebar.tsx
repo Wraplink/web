@@ -14,6 +14,8 @@ import {
     Wallet,
     X,
     Shield,
+    Wifi,
+    House,
     Languages,
 } from "lucide-react";
 import {
@@ -137,6 +139,23 @@ export default function UserSidebar({
             >
                 <Menu size={22}/>
             </button>
+
+            {!/^\/admin(?:\/|$)/.test(pathname) && (
+                <nav aria-label={isRtl ? "دسترسی سریع" : "Quick navigation"} className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/15 bg-[#171026]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+                    {[
+                        {href:"/dashboard", icon:House, label:isRtl?"خانه":"Home"},
+                        {href:"/connection", icon:Wifi, label:isRtl?"اتصال":"Connect"},
+                        {href:"/user/market", icon:ShoppingBag, label:isRtl?"پلن‌ها":"Plans"},
+                        {href:"/profile", icon:User, label:isRtl?"حساب":"Account"},
+                    ].map(item => {
+                        const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                        return <Link key={item.href} href={item.href} aria-current={active?"page":undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs ${active?"bg-violet-500/20 text-violet-200":"text-gray-300"}`}>
+                            <item.icon size={22} aria-hidden="true"/>
+                            {item.label}
+                        </Link>;
+                    })}
+                </nav>
+            )}
 
             {mobileOpen && (
                 <button

@@ -9,14 +9,16 @@ import {
     LifeBuoy,
     CreditCard,
     ArrowRight,
-    Globe
 } from "lucide-react";
 
 import {useTranslations} from "next-intl";
 import {useEffect, useState} from "react";
-import {getDashboardSummary, type DashboardSummary} from "@/lib/api/dashboard";
+import {getDashboardSummary, getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
 
+import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import {Link} from "@/i18n/navigation";
+import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
+import ConnectionIpDialog from "@/components/connection/ConnectionIpDialog";
 import StarterTrialCard from "@/components/dashboard/StarterTrialCard";
 
 type Props = {
@@ -29,27 +31,118 @@ export default function DashboardContent({locale}: Props) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
+    const [disconnectNotice, setDisconnectNotice] = useState(false);
+    const fa = locale === "fa";
+    const ct = useTranslations("ConnectionPage");
+    const [ipOpen, setIpOpen] = useState(false);
+    const [connecting, setConnecting] = useState(false);
+    const [ipError, setIpError] = useState<string | null>(null);
+    const [approval, setApproval] = useState<ConnectionIpApproval | null>(null);
+    const activate = async (ip?: string) => {
+        if (connecting) return;
+        setConnecting(true);
+        setIpError(null);
+        setApproval(null);
+        try {
+            await connect(ip);
+            setIpOpen(false);
+            setReloadKey(key => key + 1);
+        } catch (error) {
+            const code = error instanceof ConnectionActivationError ? error.code : "";
+            if (["CLIENT_IP_MISMATCH","PUBLIC_IP_REQUIRED","PUBLIC_IPV4_REQUIRED"].includes(code)) {
+                if (ip) {
+                    try { setApproval(await createConnectionIpApproval(ip)); }
+                    catch { setIpError(ct("ipDialog.approvalFailed")); }
+                } else setIpError(ct("ipDialog.publicIpRequired"));
+            } else {
+                setIpError(ct(code === "INVALID_CLIENT_IP" ? "ipDialog.invalidIp" : code === "CLIENT_IP_IN_USE" ? "errors.ipInUse" : code === "NO_USABLE_SUBSCRIPTION" ? "errors.noUsableSubscription" : "errors.connectionFailedDetailed"));
+            }
+        } finally { setConnecting(false); }
+    };
+    const checkApproval = async () => {
+        if (!approval || connecting) return;
+        setConnecting(true);
+        setIpError(null);
+        try {
+            const status = await getConnectionStatus();
+            if (status.connected && status.clientIp === approval.clientIp) {
+                setIpOpen(false);
+                setApproval(null);
+                setReloadKey(key => key + 1);
+            } else setIpError(ct(Date.parse(approval.expiresAt) <= Date.now() ? "ipDialog.approvalExpired" : "ipDialog.approvalPending"));
+        } catch { setIpError(ct("ipDialog.approvalCheckFailed")); }
+        finally { setConnecting(false); }
+    };
+    const [disconnecting, setDisconnecting] = useState(false);
+    const [actionError, setActionError] = useState(false);
+    const deactivate = async () => {
+        if (disconnecting) return;
+        setDisconnecting(true);
+        setActionError(false);
+        try {
+            await disconnect();
+            setData(null);
+            setLoading(true);
+            setReloadKey(key => key + 1);
+        } catch { setActionError(true); }
+        finally { setDisconnecting(false); }
+    };
+
+    useEffect(() => startSessionLifecycle({
+        stream: streamUserSessionStatus,
+        poll: getUserSessionStatus,
+        onStatus: setSessionStatus,
+        onDisconnect: () => {
+            setDisconnectNotice(true);
+            setReloadKey(key => key + 1);
+        },
+    }), []);
 
     useEffect(() => {
         let active = true;
-        setLoading(true);
-        setError(false);
-        getDashboardSummary()
-            .then((response) => { if (active) setData(response); })
-            .catch((err) => {
-                console.error("Dashboard summary failed:", err);
+        let pending = false;
+        let timer: ReturnType<typeof setTimeout>;
+        const refresh = async () => {
+            if (!active || pending) return;
+            pending = true;
+            try {
+                const response = await getDashboardSummary();
+                if (active) {
+                    setData(response);
+                    setError(false);
+                }
+            } catch {
                 if (active) setError(true);
-            })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
+            } finally {
+                pending = false;
+                if (active) {
+                    setLoading(false);
+                    clearTimeout(timer);
+                    timer = setTimeout(refresh, 30000);
+                }
+            }
+        };
+        const onVisible = () => {
+            if (document.visibilityState === "visible") void refresh();
+        };
+        void refresh();
+        window.addEventListener("focus", onVisible);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+            window.removeEventListener("focus", onVisible);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
     }, [reloadKey]);
 
     if (loading) {
         return <section className="mx-auto max-w-7xl px-6 py-12 text-white/60">{t("loading")}</section>;
     }
-    if (error || !data) {
+    if (!data) {
         return (
-            <section className="mx-auto max-w-7xl px-6 py-12">
+            <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
                 <p className="text-red-300">{t("loadError")}</p>
                 <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-4 rounded-xl bg-cyan-400 px-5 py-2 font-semibold text-black">
                     {t("retry")}
@@ -62,9 +155,8 @@ export default function DashboardContent({locale}: Props) {
     const summary = {
         wallet: formatMoney(data.wallet.balanceMinor, data.wallet.currency, locale),
         plan: data.access?.planCode ?? t("noPlan"),
-        connection: connected ? t("active") : t("inactive"),
         bandwidth: data.access
-            ? `${formatBytes(data.access.usedBytes, locale)} / ${formatBytes(data.access.dataLimitBytes, locale)}`
+            ? `${formatBytes(data.access.usedBytes, locale)} / ${data.access.unlimitedBandwidth ? (t("live.unlimited")) : formatBytes(data.access.dataLimitBytes, locale)}`
             : "-",
     };
     const connection = {
@@ -78,52 +170,49 @@ export default function DashboardContent({locale}: Props) {
     const payments = data.recentPayments;
 
     return (
-        <section className="mx-auto max-w-7xl px-6 py-12">
+        <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
 
-            {/* Welcome */}
+            {error && <p role="status" className="mb-4 text-amber-300">{t("live.refreshFailed")}</p>}
+            {ipOpen && <ConnectionIpDialog locale={locale} connecting={connecting} error={ipError} approval={approval} onCheckApproval={checkApproval} onClearError={() => {setIpError(null);setApproval(null);}} onClose={() => setIpOpen(false)} onConnect={activate}/>}
+            {disconnectNotice && (
+                <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-red-200">
+                    <span>{t("live.adminDisconnected")}</span>
+                    <button type="button" className="min-h-11 px-3 underline" onClick={() => setDisconnectNotice(false)}>
+                        {t("live.dismiss")}
+                    </button>
+                </div>
+            )}
+            <div className="mb-5 rounded-3xl border border-violet-400/30 bg-violet-500/10 p-5 sm:p-8">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-4">
+                        <Wifi className={sessionStatus && sessionStatus.onlineSessions > 0 && connected ? "size-10 text-green-400" : "size-10 text-gray-400"}/>
+                        <div role="status" aria-live="polite">
+                            <h2 className="text-xl font-bold">{!sessionStatus ? (t("live.sessionUnknown")) : !connected ? (t("live.serviceInactive")) : sessionStatus.onlineSessions > 0 ? (t("live.activeSession")) : (t("live.noOnlineSessions"))}</h2>
+                            <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (t("live.onlineSessions")) + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (t("live.waitingStatus"))}</p>
+                        </div>
+                    </div>
+                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("live.manageConnection")}</Link> : <button type="button" disabled={error} onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
+                </div>
+            </div>
 
-            <div className="rounded-3xl border border-cyan-400/20 bg-white/5 p-8 backdrop-blur-xl">
-
-                <h1 className="text-4xl font-black">
-                    {t("welcome")}
-                </h1>
-
-                <p className="mt-3 text-gray-300">
-                    {t("subtitle")}
-                </p>
-
+            {actionError && <p role="alert" className="mb-4 text-red-300">{t("live.disconnectFailed")}</p>}
+            {connected && <button type="button" disabled={disconnecting || error} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (t("live.disconnecting")) : (t("live.disconnectService"))}</button>}
+            <div className="mb-5 rounded-3xl border border-white/10 bg-white/5 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><p className="text-sm text-gray-300">{t("currentPlan")}</p><h2 className="mt-1 text-xl font-bold">{summary.plan}</h2></div>
+                    <Link href="/user/market" locale={locale} className="rounded-xl border border-violet-400/40 px-4 py-3 text-violet-200">{t("live.viewPlans")}</Link>
+                </div>
+                {data.access && <div className="mt-4 space-y-2">
+                    <p className="text-sm">{t("live.expires")}{data.access.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
+                    <p className="text-sm">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? (t("live.unlimited")) : formatBytes(data.access.remainingBytes, locale)}</p>
+                    {!data.access.unlimitedBandwidth && data.access.dataLimitBytes > 0 && <progress className="h-2 w-full accent-violet-500" aria-label={t("bandwidth")} max={data.access.dataLimitBytes} value={Math.min(data.access.dataLimitBytes, Math.max(0,data.access.usedBytes))}/>}
+                </div>}
             </div>
 
             <StarterTrialCard locale={locale}/>
-
-            {/* Summary */}
-
-            <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-
-                <SummaryCard
-                    icon={<Wallet className="text-cyan-400"/>}
-                    title={t("wallet")}
-                    value={summary.wallet}
-                />
-
-                <SummaryCard
-                    icon={<Server className="text-cyan-400"/>}
-                    title={t("currentPlan")}
-                    value={summary.plan}
-                />
-
-                <SummaryCard
-                    icon={<Wifi className="text-cyan-400"/>}
-                    title={t("connection")}
-                    value={summary.connection}
-                />
-
-                <SummaryCard
-                    icon={<Activity className="text-cyan-400"/>}
-                    title={t("bandwidth")}
-                    value={summary.bandwidth}
-                />
-
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <SummaryCard icon={<Wallet className="text-cyan-400"/>} title={t("wallet")} value={summary.wallet}/>
+                <SummaryCard icon={<Activity className="text-cyan-400"/>} title={t("bandwidth")} value={summary.bandwidth}/>
             </div>
 
             {/* Quick Actions */}
@@ -134,7 +223,7 @@ export default function DashboardContent({locale}: Props) {
                     {t("quickActions")}
                 </h2>
 
-                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 
                     {/* Connect */}
 
@@ -145,7 +234,7 @@ export default function DashboardContent({locale}: Props) {
                         locale={locale}
                         primary
                         badge={connected ? t("active") : undefined}
-                        buttonText={t("actions.connectNow")}
+                        buttonText={connected ? t("live.manageConnection") : t("actions.connectNow")}
                     />
 
                     {/* Buy */}
@@ -154,7 +243,7 @@ export default function DashboardContent({locale}: Props) {
                         icon={<ShoppingCart/>}
                         title={t("actions.buy")}
                         locale={locale}
-                        href="/market"
+                        href="/user/market"
                     />
 
                     {/* Wallet */}
@@ -181,9 +270,9 @@ export default function DashboardContent({locale}: Props) {
 
             {/* Connection */}
 
-            <div className="mt-10 grid gap-8 lg:grid-cols-2">
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
 
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
+                <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
 
                     <div className="flex items-center justify-between">
 
@@ -196,7 +285,7 @@ export default function DashboardContent({locale}: Props) {
                             className="flex items-center gap-2 text-sm font-semibold text-cyan-400 transition hover:text-cyan-300"
                         >
                             {t("actions.connect")}
-                            <ArrowRight size={16}/>
+                            <ArrowRight size={16} className="rtl:rotate-180"/>
                         </Link>
 
                     </div>
@@ -227,7 +316,7 @@ export default function DashboardContent({locale}: Props) {
 
                 </div>
 
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
+                <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
 
                     <h2 className="text-2xl font-bold">
                         {t("recentPayments")}
@@ -284,7 +373,7 @@ function SummaryCard({
 
             </div>
 
-            <div className="mt-5 text-3xl font-black text-cyan-400">
+            <div className="mt-3 break-words text-xl font-bold text-cyan-400 sm:text-2xl">
                 {value}
             </div>
 
@@ -315,7 +404,7 @@ function ActionCard({
             href={href}
             locale={locale}
             className={`
-                group relative overflow-hidden rounded-3xl border p-6
+                group relative min-w-0 overflow-hidden rounded-3xl border p-3 sm:p-6
                 backdrop-blur-xl transition duration-300
                 hover:-translate-y-1
                 ${
@@ -354,7 +443,7 @@ function ActionCard({
 
                 <ArrowRight
                     size={18}
-                    className="text-gray-500 transition group-hover:translate-x-1 group-hover:text-cyan-400"
+                    className="shrink-0 text-gray-500 transition ltr:group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1 group-hover:text-cyan-400"
                 />
 
             </div>
@@ -371,7 +460,7 @@ function ActionCard({
             )}
 
             {primary && buttonText && (
-                <div className="relative mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-3 text-sm font-bold text-black transition group-hover:bg-cyan-300">
+                <div className="relative mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 py-3 sm:px-4 text-sm font-bold text-black transition group-hover:bg-cyan-300">
                     <Wifi size={17}/>
                     {buttonText}
                 </div>
@@ -389,13 +478,13 @@ function InfoRow({
     value: string;
 }) {
     return (
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
 
             <span className="text-gray-400">
                 {label}
             </span>
 
-            <span className="font-semibold text-white">
+            <span dir="ltr" className="min-w-0 break-all font-semibold text-white">
                 {value}
             </span>
 

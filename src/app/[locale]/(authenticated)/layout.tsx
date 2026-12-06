@@ -38,9 +38,8 @@ export default function AuthenticatedLayout({
 
                 <div
                     className={
-                        isRtl
-                            ? "lg:pr-72"
-                            : "lg:pl-72"
+                        (isRtl ? "lg:pr-72" : "lg:pl-72") +
+                        (isAdmin ? "" : " pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0")
                     }
                 >
                     {children}

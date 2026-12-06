@@ -270,6 +270,25 @@
     }
   },
   "DashboardPage": {
+    "live": {
+      "unlimited": "Unlimited",
+      "refreshFailed": "Refresh failed; showing previous account information.",
+      "adminDisconnected": "One of your sessions was disconnected by the server.",
+      "dismiss": "Dismiss",
+      "sessionUnknown": "Session status unknown",
+      "serviceInactive": "Service inactive",
+      "activeSession": "Active session",
+      "noOnlineSessions": "Service enabled; no online sessions",
+      "onlineSessions": "Online sessions: ",
+      "waitingStatus": "Waiting for status",
+      "manageConnection": "Manage connection",
+      "disconnectFailed": "Disconnect failed. Please try again.",
+      "disconnecting": "Disconnecting…",
+      "disconnectService": "Disconnect service",
+      "viewPlans": "View plans",
+      "expires": "Expires: ",
+      "remainingTraffic": "Remaining traffic: "
+    },
     "welcome": "Welcome back",
     "subtitle": "Manage your WrapLink services from one place.",
     "wallet": "Wallet",

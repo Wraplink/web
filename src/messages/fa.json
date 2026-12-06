@@ -270,6 +270,25 @@
     }
   },
   "DashboardPage": {
+    "live": {
+      "unlimited": "نامحدود",
+      "refreshFailed": "به‌روزرسانی اطلاعات ناموفق بود؛ اطلاعات قبلی نمایش داده می‌شود.",
+      "adminDisconnected": "یک نشست شما توسط سرور قطع شد.",
+      "dismiss": "بستن",
+      "sessionUnknown": "وضعیت نشست نامشخص",
+      "serviceInactive": "سرویس غیرفعال",
+      "activeSession": "نشست فعال",
+      "noOnlineSessions": "سرویس فعال؛ بدون نشست آنلاین",
+      "onlineSessions": "نشست‌های آنلاین: ",
+      "waitingStatus": "در انتظار دریافت وضعیت",
+      "manageConnection": "مدیریت اتصال",
+      "disconnectFailed": "قطع اتصال ناموفق بود. دوباره تلاش کنید.",
+      "disconnecting": "در حال قطع اتصال…",
+      "disconnectService": "قطع اتصال سرویس",
+      "viewPlans": "مشاهده پلن‌ها",
+      "expires": "تاریخ انقضا: ",
+      "remainingTraffic": "ترافیک باقی‌مانده: "
+    },
     "welcome": "خوش آمدید",
     "subtitle": "تمام سرویس‌های WrapLink را از یک مکان مدیریت کنید.",
     "wallet": "کیف پول",
