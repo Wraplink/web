@@ -41,8 +41,8 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
 export type {UserSessionStatus} from "./session-stream";
 
-export async function getUserSessionStatus(): Promise<UserSessionStatus> {
-    const response = await apiClient.get<UserSessionStatus>("/api/v1/me/network/session-status");
+export async function getUserSessionStatus(signal?: AbortSignal): Promise<UserSessionStatus> {
+    const response = await apiClient.get<UserSessionStatus>("/api/v1/me/network/session-status", {signal});
     return response.data;
 }
 
