@@ -234,7 +234,7 @@ export default function DashboardContent({locale}: Props) {
                         locale={locale}
                         primary
                         badge={connected ? t("active") : undefined}
-                        buttonText={t("actions.connectNow")}
+                        buttonText={connected ? t("live.manageConnection") : t("actions.connectNow")}
                     />
 
                     {/* Buy */}
@@ -272,7 +272,7 @@ export default function DashboardContent({locale}: Props) {
 
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
 
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
+                <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
 
                     <div className="flex items-center justify-between">
 
@@ -285,7 +285,7 @@ export default function DashboardContent({locale}: Props) {
                             className="flex items-center gap-2 text-sm font-semibold text-cyan-400 transition hover:text-cyan-300"
                         >
                             {t("actions.connect")}
-                            <ArrowRight size={16}/>
+                            <ArrowRight size={16} className="rtl:rotate-180"/>
                         </Link>
 
                     </div>
@@ -316,7 +316,7 @@ export default function DashboardContent({locale}: Props) {
 
                 </div>
 
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
+                <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
 
                     <h2 className="text-2xl font-bold">
                         {t("recentPayments")}
@@ -404,7 +404,7 @@ function ActionCard({
             href={href}
             locale={locale}
             className={`
-                group relative overflow-hidden rounded-3xl border p-6
+                group relative min-w-0 overflow-hidden rounded-3xl border p-3 sm:p-6
                 backdrop-blur-xl transition duration-300
                 hover:-translate-y-1
                 ${
@@ -443,7 +443,7 @@ function ActionCard({
 
                 <ArrowRight
                     size={18}
-                    className="text-gray-500 transition group-hover:translate-x-1 group-hover:text-cyan-400"
+                    className="shrink-0 text-gray-500 transition ltr:group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1 group-hover:text-cyan-400"
                 />
 
             </div>
@@ -460,7 +460,7 @@ function ActionCard({
             )}
 
             {primary && buttonText && (
-                <div className="relative mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-3 text-sm font-bold text-black transition group-hover:bg-cyan-300">
+                <div className="relative mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 py-3 sm:px-4 text-sm font-bold text-black transition group-hover:bg-cyan-300">
                     <Wifi size={17}/>
                     {buttonText}
                 </div>
@@ -478,13 +478,13 @@ function InfoRow({
     value: string;
 }) {
     return (
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
 
             <span className="text-gray-400">
                 {label}
             </span>
 
-            <span className="font-semibold text-white">
+            <span dir="ltr" className="min-w-0 break-all font-semibold text-white">
                 {value}
             </span>
 
