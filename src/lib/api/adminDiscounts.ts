@@ -12,6 +12,10 @@ export type AdminDiscount = {
     maxRedemptions: number | null;
     redemptions: number;
     assignedUserId: string | null;
+    assignedUserEmail: string | null;
+    emailStatus: "pending" | "sent" | "failed" | null;
+    lastEmailAt: string | null;
+    emailAttempts: number;
     createdAt: string;
 };
 
