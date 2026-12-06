@@ -1,10 +1,12 @@
 "use client";
 
 import {useEffect, useState} from "react";
-import {Bell, Mail, Smartphone} from "lucide-react";
+import {Bell, Smartphone} from "lucide-react";
 import {useTranslations} from "next-intl";
 import {useLocale} from "next-intl";
 import {getPreferences,savePreferences} from "@/lib/notifications";
+
+import EmailPreferences from "./EmailPreferences";
 
 const KEY = "wraplink_notification_preferences";
 
