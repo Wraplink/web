@@ -16,7 +16,6 @@ type Preferences = {
     support: boolean;
     security: boolean;
     system: boolean;
-    email: boolean;
     push: boolean;
     sms: boolean;
 };
@@ -27,7 +26,6 @@ const defaults: Preferences = {
     support: true,
     security: true,
     system: true,
-    email: true,
     push: false,
     sms: false,
 };
@@ -72,8 +70,7 @@ export default function NotificationPreferences() {
             <div className="my-6 border-t border-white/10"/>
 
             <div className="space-y-3">
-                <Toggle icon={<Mail size={18}/>} label={t("email")} checked={prefs.email}
-                        onClick={() => toggle("email")}/>
+                <EmailPreferences/>
                 <Toggle icon={<Bell size={18}/>} label={t("push")} checked={prefs.push}
                         onClick={() => toggle("push")}/>
                 <Toggle icon={<Smartphone size={18}/>} label={t("sms")} checked={prefs.sms}
