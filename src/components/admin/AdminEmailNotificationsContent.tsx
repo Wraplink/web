@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {useLocale} from "next-intl";
+import AdminEmailPublications from "./AdminEmailPublications";
 import AdminEmailMessageComposer from "./AdminEmailMessageComposer";
 import {emailEventLabel} from "./emailEventLabels";
 import {apiClient} from "@/lib/api/client";
@@ -42,6 +43,7 @@ export default function AdminEmailNotificationsContent(){
  {enabled===null?<p>{fa?"تنظیمات در دسترس نیست یا در حال بارگذاری است.":"Settings loading or unavailable."}</p>:<>
  <section className="rounded-xl border border-white/15 p-5 space-y-3"><label className="flex items-center justify-between gap-4"><span>{fa?"فعال‌سازی اعلان‌های ایمیلی":"Enable optional email notifications"}</span><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>{const value=e.target.checked;void mutate(()=>apiClient.put(base+"/settings",{enabled:value}))}}/></label><p className="text-sm text-gray-400">{fa?"ایمیل‌های ضروری احراز هویت مستثنی هستند.":"Required authentication emails are excluded."}</p><button className={button} disabled={busy} onClick={()=>void mutate(()=>apiClient.post(base+"/test"),true)}>{fa?"ارسال ایمیل آزمایشی به حساب من":"Send test email to my account"}</button></section>
  {events.some(e=>e.code==="ADMIN_MESSAGE_RECEIVED"&&e.supported)&&<AdminEmailMessageComposer fa={fa} onPublished={refresh}/>}
+ {events.some(e=>e.code==="SERVICE_ANNOUNCEMENT"&&e.supported)&&<AdminEmailPublications fa={fa}/>}
  <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">{Object.entries(stats).map(([key,value])=><div key={key} className="rounded-xl border border-white/15 p-4"><p className="text-sm text-gray-400">{fa?statuses[key]??key:key}</p><p className="text-2xl font-bold">{value.toLocaleString(locale)}</p></div>)}</section>
  <section className="rounded-xl border border-white/15 p-5"><h2 className="mb-4 text-lg font-bold">{fa?"رویدادها":"Events"}</h2><select aria-label={fa?"دسته‌بندی":"Category"} className="mb-4 rounded border bg-transparent p-2" value={category} onChange={e=>setCategory(e.target.value)}><option value="">{fa?"همه دسته‌ها":"All categories"}</option>{[...new Set(events.map(e=>e.category))].map(c=><option key={c} value={c}>{fa?categories[c]??c:c}</option>)}</select>
  <input className="mb-4 ms-2 rounded border bg-transparent p-2" aria-label={fa?"جستجوی رویداد":"Search events"} placeholder={fa?"جستجو":"Search"} value={search} onChange={e=>setSearch(e.target.value)}/>
