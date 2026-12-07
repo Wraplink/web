@@ -17,11 +17,24 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  const [notice,setNotice]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);
  const t=(en:string,ps:string)=>fa?ps:en;
- const refresh=useCallback(async()=>{
+ const refresh=useCallback(async(quiet=false)=>{
  try{const r=await apiClient.get<{publications:Publication[]}>(base);setItems(r.data.publications)}
- catch{setError(fa?"دریافت اطلاعیه‌ها ناموفق بود.":"Unable to load announcements.")}
+ catch{if(!quiet)setError(fa?"دریافت اطلاعیه‌ها ناموفق بود.":"Unable to load announcements.")}
  },[fa]);
  useEffect(()=>{void refresh()},[refresh]);
+ const hasQueued=items.some(p=>p.status==="queued");
+ useEffect(()=>{
+ if(!hasQueued||busy)return;
+ let active=true;
+ let timer:ReturnType<typeof setTimeout>;
+ async function poll(){
+ if(!active)return;
+ if(document.visibilityState==="visible")await refresh(true);
+ if(active)timer=setTimeout(poll,5000);
+ }
+ timer=setTimeout(poll,5000);
+ return()=>{active=false;clearTimeout(timer)};
+ },[hasQueued,busy,refresh]);
  const ids=draft.ids.split(/[\s,]+/).filter(Boolean);
  const validIds=ids.length>0&&ids.length<=1000&&new Set(ids.map(x=>x.toLowerCase())).size===ids.length&&ids.every(x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x));
  const valid=(draft.audience==="all"||validIds)&&[draft.subjectFa,draft.bodyFa,draft.subjectEn,draft.bodyEn].every(x=>x.trim());
@@ -49,8 +62,8 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  const r=await apiClient.post<{id:string}>(base,{code,audience,userIds:audience==="all"?[]:ids,subjectFa,bodyFa,subjectEn,bodyEn});setDraft(initial);await open(r.data.id);
  })}>{t("Create draft and preview","ایجاد پیش‌نویس و پیش‌نمایش")}</button>
  {error&&<p role="alert" className="text-red-400">{error}</p>}{notice&&<p role="status" className="text-green-400">{notice}</p>}
- <div className="flex items-center justify-between"><h3 className="font-bold">{t("Publication history","تاریخچه اطلاعیه‌ها")}</h3><button className={button} disabled={busy} onClick={()=>void refresh()}>{t("Refresh","بازخوانی")}</button></div>
- {items.map(p=><article key={p.id} className="space-y-2 rounded-lg border border-white/15 p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{emailEventLabel(p.code,fa)}</strong><span>{({draft:t("Draft","پیش‌نویس"),queued:t("Queued","در صف"),completed:t("Completed","تکمیل‌شده"),cancelled:t("Cancelled","لغوشده")} as Record<string,string>)[p.status]??p.status}</span></div><p>{t("Recipients","گیرندگان")}: {p.recipientCount}</p><div className="flex flex-wrap gap-3 text-sm">{[[t("Sent","ارسال‌شده"),p.sent],[t("Failed","ناموفق"),p.failed],[t("Suppressed","متوقف‌شده"),p.suppressed],[t("Pending","در انتظار"),p.pending],[t("Processing","در حال ارسال"),p.processing]].map(([label,count])=><span key={label}>{label}: {count}</span>)}</div><button className={button} disabled={busy} onClick={()=>void action(()=>open(p.id))}>{t("View","مشاهده")}</button></article>)}
+ <div className="flex items-center justify-between"><div><h3 className="font-bold">{t("Publication history","تاریخچه اطلاعیه‌ها")}</h3>{hasQueued&&<p className="text-xs text-gray-400">{t("Delivery status refreshes every 5 seconds","وضعیت ارسال هر ۵ ثانیه به‌روز می‌شود")}</p>}</div><button className={button} disabled={busy} onClick={()=>void refresh()}>{t("Refresh","بازخوانی")}</button></div>
+ {items.map(p=><article key={p.id} className="space-y-2 rounded-lg border border-white/15 p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{emailEventLabel(p.code,fa)}</strong><span>{({draft:t("Draft","پیش‌نویس"),queued:t("Queued","در صف"),completed:t("Completed","تکمیل‌شده"),cancelled:t("Cancelled","لغوشده")} as Record<string,string>)[p.status]??p.status}</span></div><p>{t("Recipients","گیرندگان")}: {p.recipientCount}</p>{(p.status==="queued"||p.status==="completed")&&p.recipientCount>0&&<div className="space-y-1"><progress className="w-full" aria-label={t("Delivery progress","پیشرفت ارسال")} max={p.recipientCount} value={Math.min(p.recipientCount,p.sent+p.failed+p.suppressed)}/><p className="text-xs text-gray-400">{Math.round(100*Math.min(p.recipientCount,p.sent+p.failed+p.suppressed)/p.recipientCount)}% {t("processed","پردازش‌شده")}</p></div>}<div className="flex flex-wrap gap-3 text-sm">{[[t("Sent","ارسال‌شده"),p.sent],[t("Failed","ناموفق"),p.failed],[t("Suppressed","متوقف‌شده"),p.suppressed],[t("Pending","در انتظار"),p.pending],[t("Processing","در حال ارسال"),p.processing]].map(([label,count])=><span key={label}>{label}: {count}</span>)}</div><button className={button} disabled={busy} onClick={()=>void action(()=>open(p.id))}>{t("View","مشاهده")}</button></article>)}
  <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault()}} className="m-auto max-h-[85vh] w-[min(92vw,42rem)] overflow-auto rounded-xl border border-gray-600 bg-gray-900 p-5 text-white backdrop:bg-black/60">
  {preview&&<div className="space-y-3"><h3 className="font-bold">{emailEventLabel(preview.code,fa)}</h3><p>{t("Recipient snapshot","تعداد گیرندگان")}: {preview.recipientCount}</p><p className="text-sm">{t("Actual deliveries may be fewer due to preferences.","تعداد ارسال واقعی ممکن است به دلیل تنظیمات کمتر باشد.")}</p>{([true,false] as const).map(ps=><div key={String(ps)} dir={ps?"rtl":"ltr"} className="rounded border border-white/20 p-3"><strong>{ps?preview.content.subjectFa:preview.content.subjectEn}</strong><p className="whitespace-pre-wrap break-words">{ps?preview.content.bodyFa:preview.content.bodyEn}</p></div>)}{error&&<p role="alert" className="text-red-400">{error}</p>}<div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>dialog.current?.close()}>{t("Close","بستن")}</button>{preview.status==="draft"&&<><button className={button} disabled={busy} onClick={()=>void action(async()=>{await apiClient.post(base+"/"+preview.id+"/cancel");dialog.current?.close();setNotice(t("Draft cancelled.","پیش‌نویس لغو شد."))})}>{t("Cancel draft","لغو پیش‌نویس")}</button><button className={button} disabled={busy} onClick={()=>void action(async()=>{await apiClient.post(base+"/"+preview.id+"/confirm",{confirm:true,recipientCount:preview.recipientCount});dialog.current?.close();setNotice(t("Announcement queued.","اطلاعیه در صف ارسال قرار گرفت."))})}>{t("Confirm and queue","تأیید و ثبت در صف")}</button></>}</div></div>}
  </dialog>
