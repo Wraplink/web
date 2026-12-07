@@ -4,7 +4,7 @@ import {apiClient} from "@/lib/api/client";
 import {emailEventLabel} from "./emailEventLabels";
 
 const base="/api/v1/admin/email-notifications/publications";
-const codes=["SERVICE_ANNOUNCEMENT","SERVICE_FEATURE_AVAILABLE","TERMS_UPDATED","PRIVACY_POLICY_UPDATED","NETWORK_MAINTENANCE_SCHEDULED","NETWORK_MAINTENANCE_COMPLETED"];
+const codes=["SERVICE_ANNOUNCEMENT","SERVICE_FEATURE_AVAILABLE","TERMS_UPDATED","PRIVACY_POLICY_UPDATED","NETWORK_MAINTENANCE_SCHEDULED","NETWORK_MAINTENANCE_COMPLETED","PROMOTION_AVAILABLE","SPECIAL_OFFER"];
 type Customer={id:string;name:string;email:string;status:string;emailVerified:boolean};
 type Publication={id:string;code:string;status:string;audience:string;recipientCount:number;sent:number;failed:number;suppressed:number;pending:number;processing:number};
 type Preview=Publication&{content:{subjectFa:string;bodyFa:string;subjectEn:string;bodyEn:string}};
@@ -50,6 +50,7 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  },[hasQueued,busy,refresh]);
  const ids=[...new Set([...selected.map(c=>c.id),...draft.ids.split(/[\s,]+/).filter(Boolean)].map(x=>x.toLowerCase()))];
  const validIds=ids.length>0&&ids.length<=1000&&new Set(ids.map(x=>x.toLowerCase())).size===ids.length&&ids.every(x=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x));
+ const promotional=["PROMOTION_AVAILABLE","SPECIAL_OFFER"].includes(draft.code);
  const valid=(draft.audience==="all"||validIds)&&[draft.subjectFa,draft.bodyFa,draft.subjectEn,draft.bodyEn].every(x=>x.trim());
  async function action(fn:()=>Promise<void>){
  if(busy)return;setBusy(true);setError("");setNotice("");
@@ -61,10 +62,11 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  const field="w-full rounded-lg border border-white/20 bg-transparent p-2";
  const button="rounded-lg border border-white/20 px-3 py-2 disabled:opacity-50";
  return <section className="space-y-4 rounded-xl border border-white/15 p-5">
- <h2 className="text-lg font-bold">{t("Service announcements","اطلاعیه‌های سرویس")}</h2>
+ <h2 className="text-lg font-bold">{t("Announcements and campaigns","اطلاعیه‌ها و کمپین‌ها")}</h2>
  <p className="text-sm text-gray-400">{t("Creating a draft does not send emails. Delivery respects notification preferences.","ایجاد پیش‌نویس ایمیلی ارسال نمی‌کند. ارسال تابع تنظیمات اعلان است.")}</p>
  <label className="block">{t("Event","رویداد")}<select className={field} disabled={busy} value={draft.code} onChange={e=>setDraft({...draft,code:e.target.value})}>{codes.map(c=><option key={c} value={c}>{emailEventLabel(c,fa)}</option>)}</select></label>
- <label className="block">{t("Audience","گیرندگان")}<select className={field} disabled={busy} value={draft.audience} onChange={e=>setDraft({...draft,audience:e.target.value})}><option value="selected">{t("Selected customers","کاربران منتخب")}</option><option value="all">{t("All active verified customers","همه کاربران فعال و تأییدشده")}</option></select></label>
+ {promotional&&<p className="text-sm text-gray-400">{t("Only customers with recorded marketing consent and an enabled event preference are eligible. Selected ineligible customers must be removed before creating a draft.","فقط کاربران دارای رضایت بازاریابی و تنظیم فعال این رویداد مجاز هستند. کاربران منتخب غیرمجاز را پیش از ایجاد پیش‌نویس حذف کنید.")}</p>}
+ <label className="block">{t("Audience","گیرندگان")}<select className={field} disabled={busy} value={draft.audience} onChange={e=>setDraft({...draft,audience:e.target.value})}><option value="selected">{t("Selected customers","کاربران منتخب")}</option><option value="all">{promotional?t("All eligible opted-in customers","همه کاربران واجد شرایط و دارای رضایت"):t("All active verified customers","همه کاربران فعال و تأییدشده")}</option></select></label>
  {draft.audience==="selected"&&<div className="space-y-2">
  <label className="block">{t("Search customers by name or email","جستجوی کاربران با نام یا ایمیل")}<input className={field} maxLength={100} disabled={busy||searching} value={query} onChange={e=>{setQuery(e.target.value);setCustomers([]);setSearchError("")}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void search()}}}/></label>
  <button type="button" className={button} disabled={busy||searching||query.trim().length<2} onClick={()=>void search()}>{searching?t("Searching…","در حال جستجو…"):t("Search","جستجو")}</button>
