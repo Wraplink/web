@@ -235,7 +235,7 @@ export default function DashboardContent({locale}: Props) {
                             {[0,1,2,3,4,5].map(i=><rect key={i} x={29+i%3*21} y={53+Math.floor(i/3)*18} width="14" height="11" rx="3" fill="#a78bfa"/>)}
                             <circle cx="92" cy="91" r="21" fill="#7c3aed"/><path d="M81 91L89 99L103 82" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
                         </svg>
-                        <div className="min-w-0 flex-1"><p className="break-words text-2xl font-bold">{summary.plan}</p><p className="mt-2 text-sm opacity-80">{t("live.expires")}{data.access?.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p></div>
+                        <div className="min-w-0 flex-1"><p className="break-words text-2xl font-bold">{summary.plan}</p><p className="mt-2 text-sm opacity-80">{t("live.expires")}{data.access?.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>{data.access?.unlimitedBandwidth && <p className="mt-2 text-sm font-semibold text-emerald-500">{t("live.unlimited")}</p>}</div>
                     </div>
                     <Link href="/user/market" locale={locale} className="mt-auto flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 text-sm font-semibold text-violet-500 hover:bg-violet-500/20">{t("live.viewPlans")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
                 </section>
@@ -256,9 +256,9 @@ export default function DashboardContent({locale}: Props) {
                     <h2 className="font-semibold">{t("bandwidth")}</h2>
                     <div className="relative mx-auto mt-4 w-full max-w-56">
                         <svg viewBox="0 0 200 112" className="w-full" aria-hidden="true">
-                            <defs><linearGradient id="dashboard-bandwidth-gradient"><stop stopColor="#34d399"/><stop offset="1" stopColor="#06b6d4"/></linearGradient></defs>
+                            <defs><linearGradient id="dashboard-bandwidth-gradient"><stop offset="0" stopColor="#34d399"/><stop offset="1" stopColor="#06b6d4"/></linearGradient></defs>
                             <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="13" strokeLinecap="round"/>
-                            {data.access?.unlimitedBandwidth ? <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="url(#dashboard-bandwidth-gradient)" strokeWidth="13" strokeLinecap="round"/> : data.access && data.access.dataLimitBytes > 0 && data.access.usedBytes > 0 ? <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="url(#dashboard-bandwidth-gradient)" strokeWidth="13" strokeLinecap="round" pathLength="100" strokeDasharray={Math.min(100, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes * 100)) + " 100"} className="motion-safe:transition-all motion-safe:duration-700"/> : null}
+                            {data.access?.unlimitedBandwidth ? <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="url(#dashboard-bandwidth-gradient)" strokeWidth="13" strokeLinecap="round" strokeOpacity=".65"/> : data.access && data.access.dataLimitBytes > 0 && data.access.usedBytes > 0 ? <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="url(#dashboard-bandwidth-gradient)" strokeWidth="13" strokeLinecap="round" pathLength="100" strokeDasharray={Math.min(100, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes * 100)) + " 100"} className="motion-safe:transition-all motion-safe:duration-700"/> : null}
                         </svg>
                         <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
                             {data.access?.unlimitedBandwidth ? <InfinityIcon className="size-9 text-cyan-500" aria-hidden="true"/> : <span className="text-xl font-bold">{data.access && data.access.dataLimitBytes > 0 ? new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:0}).format(Math.min(1,Math.max(0,data.access.usedBytes/data.access.dataLimitBytes))) : "—"}</span>}
