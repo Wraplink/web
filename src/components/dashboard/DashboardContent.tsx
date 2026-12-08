@@ -6,7 +6,8 @@ import {
     Wallet,
     Wifi,
     Server,
-    Activity,
+    CalendarDays,
+    Infinity as InfinityIcon,
     ShoppingCart,
     LifeBuoy,
     CreditCard,
@@ -223,23 +224,45 @@ export default function DashboardContent({locale}: Props) {
                     </div>
                 </div>
             </div>
-            <div className="mb-5 rounded-3xl border border-white/10 bg-white/5 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div><p className="text-sm text-gray-300">{t("currentPlan")}</p><h2 className="mt-1 text-xl font-bold">{summary.plan}</h2></div>
-                    <Link href="/user/market" locale={locale} className="rounded-xl border border-violet-400/40 px-4 py-3 text-violet-200">{t("live.viewPlans")}</Link>
-                </div>
-                {data.access && <div className="mt-4 space-y-2">
-                    <p className="text-sm">{t("live.expires")}{data.access.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
-                    <p className="text-sm">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? (t("live.unlimited")) : formatBytes(data.access.remainingBytes, locale)}</p>
-                    {!data.access.unlimitedBandwidth && data.access.dataLimitBytes > 0 && <progress className="h-2 w-full accent-violet-500" aria-label={t("bandwidth")} max={data.access.dataLimitBytes} value={Math.min(data.access.dataLimitBytes, Math.max(0,data.access.usedBytes))}/>}
-                </div>}
+            <div className="mb-5 grid overflow-hidden rounded-3xl border border-white/10 bg-white/5 divide-y divide-white/10 md:grid-cols-3 md:divide-y-0 md:divide-x rtl:md:divide-x-reverse">
+                <section className="relative min-w-0 overflow-hidden p-5 sm:p-6">
+                    <div aria-hidden="true" className="pointer-events-none absolute -top-10 end-0 size-36 rounded-full bg-violet-500/10 blur-2xl"/>
+                    <div className="relative flex items-center justify-between gap-3">
+                        <h2 className="text-sm font-medium">{t("currentPlan")}</h2>
+                        <span className="grid size-12 place-items-center rounded-2xl bg-violet-500/15 text-violet-400"><CalendarDays className="size-6" aria-hidden="true"/></span>
+                    </div>
+                    <p className="mt-4 break-words text-2xl font-bold">{summary.plan}</p>
+                    <p className="mt-2 text-sm opacity-80">{t("live.expires")}{data.access?.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
+                    <Link href="/user/market" locale={locale} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-400/40 px-4 text-sm font-semibold text-violet-500 hover:bg-violet-500/10">{t("live.viewPlans")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
+                </section>
+                <section className="relative min-w-0 overflow-hidden p-5 sm:p-6">
+                    <div aria-hidden="true" className="pointer-events-none absolute -top-10 end-0 size-36 rounded-full bg-cyan-500/10 blur-2xl"/>
+                    <div className="relative flex items-center justify-between gap-3">
+                        <h2 className="text-sm font-medium">{t("wallet")}</h2>
+                        <span className="grid size-12 place-items-center rounded-2xl bg-cyan-500/15 text-cyan-500"><Wallet className="size-6" aria-hidden="true"/></span>
+                    </div>
+                    <p className="mt-4 break-words text-2xl font-bold text-cyan-500">{summary.wallet}</p>
+                    <Link href="/wallet" locale={locale} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-500/30 px-4 text-sm font-semibold text-cyan-500 hover:bg-cyan-500/10">{t("actions.wallet")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
+                </section>
+                <section className="min-w-0 p-5 sm:p-6">
+                    <h2 className="text-sm font-medium">{t("bandwidth")}</h2>
+                    <div className="mt-4 flex flex-wrap items-center gap-4">
+                        <div className="relative grid size-24 shrink-0 place-items-center">
+                            <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+                                <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" className="opacity-10"/>
+                                {data.access && !data.access.unlimitedBandwidth && data.access.dataLimitBytes > 0 && <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" pathLength="100" strokeDasharray={Math.min(100, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes * 100)) + " 100"} className="text-cyan-500 motion-safe:transition-all motion-safe:duration-700"/>}
+                            </svg>
+                            {data.access?.unlimitedBandwidth ? <InfinityIcon className="size-9 text-cyan-500" aria-hidden="true"/> : <span className="text-sm font-bold">{data.access && data.access.dataLimitBytes > 0 ? new Intl.NumberFormat(locale, {style:"percent", maximumFractionDigits:0}).format(Math.min(1, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes))) : "—"}</span>}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <p className="break-words text-lg font-bold text-cyan-500">{summary.bandwidth}</p>
+                            {data.access && <p className="mt-2 text-sm opacity-80">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? t("live.unlimited") : formatBytes(data.access.remainingBytes, locale)}</p>}
+                        </div>
+                    </div>
+                </section>
             </div>
 
             <StarterTrialCard locale={locale}/>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <SummaryCard icon={<Wallet className="text-cyan-400"/>} title={t("wallet")} value={summary.wallet}/>
-                <SummaryCard icon={<Activity className="text-cyan-400"/>} title={t("bandwidth")} value={summary.bandwidth}/>
-            </div>
 
             {/* Quick Actions */}
 
@@ -330,36 +353,6 @@ export default function DashboardContent({locale}: Props) {
             </div>
 
         </section>
-    );
-}
-
-function SummaryCard({
-                         icon,
-                         title,
-                         value
-                     }: {
-    icon: React.ReactNode;
-    title: string;
-    value: string;
-}) {
-    return (
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl">
-
-            <div className="flex items-center justify-between">
-
-                <div className="text-gray-300">
-                    {title}
-                </div>
-
-                {icon}
-
-            </div>
-
-            <div className="mt-3 break-words text-xl font-bold text-cyan-400 sm:text-2xl">
-                {value}
-            </div>
-
-        </div>
     );
 }
 
