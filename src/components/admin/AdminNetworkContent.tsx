@@ -7,7 +7,14 @@ import {useLocale} from "next-intl";
 import {apiClient} from "@/lib/api/client";
 
 type RouteIP={agentId:string;publicIp:string;enabled:boolean;lastSeenAt:string|null;domain:string;state:string};
-type EdgeAgent={id:string;region:string;status:string;sniCapacity:number;routeCapacity:number;registeredAt:string;lastSeenAt:string;online:boolean;fullRouteStatus?:string};
+type ForwardingHealth={targetIp:string;protocol:"tcp"|"udp";status:string;latencyMs:number|null;lastCheckedAt:string|null;lastSuccessAt:string|null};
+function ForwardingStatus({measurement,locale,online}:{measurement?:ForwardingHealth;locale:string;online:boolean}){
+ const status=online&&measurement?.lastCheckedAt&&Date.now()-Date.parse(measurement.lastCheckedAt)<=120000?measurement.status:"unverified";
+ const labels:Record<string,[string,string]>={healthy:["Healthy","سالم"],degraded:["Degraded","ناپایدار"],unhealthy:["Unhealthy","ناسالم"],unverified:["Unverified","تأیید نشده"]};
+ const colors:Record<string,string>={healthy:"text-green-400",degraded:"text-amber-300",unhealthy:"text-red-400",unverified:"text-gray-400"};
+ return <span className="inline-flex flex-col gap-1"><span className={colors[status]||colors.unverified}>{(labels[status]||labels.unverified)[locale==="fa"?1:0]}</span>{status!=="unverified"&&measurement?.latencyMs!=null&&<span className="text-xs text-gray-400" dir="ltr">{measurement.latencyMs.toFixed(1)} ms</span>}</span>;
+}
+type EdgeAgent={id:string;region:string;status:string;sniCapacity:number;routeCapacity:number;registeredAt:string;lastSeenAt:string;online:boolean;fullRouteStatus?:string;forwardingHealth?:ForwardingHealth[]};
 type DNSNode={id:string;region:string;addresses:string[];lastSeenAt:string;online:boolean};
 
 type FullRouteStatus="active"|"offline"|"unavailable"|"disabled"|"provisioned"|"unknown";
@@ -123,8 +130,9 @@ export default function AdminNetworkContent(){
   <section className="mt-8 rounded-xl border border-white/15 p-5">
    <h2 className="font-semibold">Edge agent public IP inventory</h2>
    <p className="mt-2 text-sm text-gray-400">Backend-registered routing IPs and their current assignments. Addresses marked free can accept a waiting Full Route domain after allocation is enabled.</p>
-   <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Agent</th><th className="p-2">Public IP</th><th className="p-2">Domain</th><th className="p-2">Status</th></tr></thead>
-   <tbody>{visibleRouteIPs.map(item=><tr key={item.agentId+item.publicIp} className="border-t border-white/10"><td className="p-2">{item.agentId}</td><td className="p-2">{item.publicIp}</td><td className="p-2">{item.domain||"Free"}</td><td className="p-2">{!item.enabled?"Disabled":item.state||"Available"}</td></tr>)}</tbody></table></div>
+   <p className="mt-2 text-sm text-gray-400">{locale==="fa"?"سلامت TCP و UDP مستقل از تخصیص مسیر است؛ نتیجه بدون آزمون معتبر، تأیید نشده نمایش داده می‌شود.":"TCP and UDP health are independent of route allocation. Missing or expired probe results are unverified."}</p>
+   <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Agent</th><th className="p-2">Public IP</th><th className="p-2">Domain</th><th className="p-2">Status</th><th className="p-2">TCP</th><th className="p-2">UDP</th></tr></thead>
+   <tbody>{visibleRouteIPs.map(item=><tr key={item.agentId+item.publicIp} className="border-t border-white/10"><td className="p-2">{item.agentId}</td><td className="p-2">{item.publicIp}</td><td className="p-2">{item.domain||"Free"}</td><td className="p-2">{!item.enabled?"Disabled":item.state||"Available"}</td>{(["tcp","udp"] as const).map(protocol=>{const agent=agents.find(a=>a.id===item.agentId);return <td key={protocol} className="p-2"><ForwardingStatus locale={locale} online={!!agent?.online&&item.enabled&&!error} measurement={agent?.forwardingHealth?.find(m=>m.targetIp===item.publicIp&&m.protocol===protocol)}/></td>})}</tr>)}</tbody></table></div>
    {visibleRouteIPs.length===0&&<p className="mt-3 text-sm text-gray-400">{networkSearch?"No matching edge routing IPs.":"No edge routing IPs registered yet."}</p>}
   </section>
   <Link href="/admin" locale={locale} className="mt-8 inline-block text-cyan-300">Back to admin overview</Link>
