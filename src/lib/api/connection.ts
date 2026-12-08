@@ -94,7 +94,7 @@ type BackendEntitlement = {
 };
 
 type BackendModeResponse = {
-    mode: ConnectionMode;
+    mode: ConnectionMode | "smart" | "streaming";
 };
 
 type BackendErrorResponse = {
