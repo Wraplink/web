@@ -423,9 +423,8 @@
     "mode": {
       "title": "Connection Mode",
       "description": "Choose the routing profile that best matches your activity.",
-      "smart": "Smart",
       "gaming": "Gaming",
-      "streaming": "Programmer"
+      "developer": "Developer"
     },
     "edge": {
       "title": "Connected Edge",
@@ -529,17 +528,13 @@
     },
     "modes": {
       "title": "Connection Mode",
-      "smart": {
-        "title": "Smart",
-        "description": "Apply all configured managed DNS rules."
-      },
       "gaming": {
         "title": "Gaming",
-        "description": "Apply gaming DNS rules where configured."
+        "description": "Direct DNS address answers to available WrapLink edges."
       },
-      "streaming": {
-        "title": "Programmer",
-        "description": "Apply DNS rules for programmers where configured."
+      "developer": {
+        "title": "Developer",
+        "description": "Selective routing based on configured domain policies."
       }
     }
   },

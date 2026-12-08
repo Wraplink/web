@@ -3,9 +3,8 @@ import axios from "axios";
 import {apiClient} from "@/lib/api/client";
 
 export type ConnectionMode =
-    | "smart"
     | "gaming"
-    | "streaming";
+    | "developer";
 
 export type ConnectionStatus = {
     connected: boolean;
@@ -95,7 +94,7 @@ type BackendEntitlement = {
 };
 
 type BackendModeResponse = {
-    mode: ConnectionMode;
+    mode: ConnectionMode | "smart" | "streaming";
 };
 
 type BackendErrorResponse = {
@@ -247,7 +246,9 @@ async function getCurrentMode(): Promise<ConnectionMode> {
         "/api/v1/me/network/mode"
     );
     const mode = response.data.mode;
-    if (mode !== "smart" && mode !== "gaming" && mode !== "streaming") {
+    if (mode === "smart") return "gaming";
+    if (mode === "streaming") return "developer";
+    if (mode !== "gaming" && mode !== "developer") {
         throw new Error("Unsupported connection mode returned by backend");
     }
     return mode;
