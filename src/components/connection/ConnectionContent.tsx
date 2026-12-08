@@ -7,18 +7,17 @@ import {
     Cloud,
     Globe2,
     Loader2,
-    MapPin,
     Network,
     Power,
     RefreshCw,
     Route,
-    Server,
     ShieldCheck,
     Wifi,
     XCircle,
     Zap,
 } from "lucide-react";
 import {
+    useCallback,
     useEffect,
     useState,
 } from "react";
@@ -102,7 +101,7 @@ export default function ConnectionContent({
      * GET /api/v1/connection/status
      * GET /api/v1/connection/events
      */
-    const refreshEvents = async () => {
+    const refreshEvents = useCallback(async () => {
         setEventsLoading(true);
         try {
             const page = await getConnectionEvents();
@@ -115,7 +114,7 @@ export default function ConnectionContent({
         } finally {
             setEventsLoading(false);
         }
-    };
+    }, []);
 
     const loadMoreEvents = async () => {
         if (!eventsCursor || eventsLoading || eventsLoadingMore) return;
@@ -136,7 +135,7 @@ export default function ConnectionContent({
         }
     };
 
-    const loadConnection = async () => {
+    const loadConnection = useCallback(async () => {
         try {
             setLoading(true);
             setError(null);
@@ -161,11 +160,12 @@ export default function ConnectionContent({
         } finally {
             setLoading(false);
         }
-    };
+    }, [refreshEvents, t]);
 
     useEffect(() => {
-        loadConnection();
-    }, []);
+        const timer = window.setTimeout(() => void loadConnection(), 0);
+        return () => window.clearTimeout(timer);
+    }, [loadConnection]);
 
     /*
      * Realtime connection information.
