@@ -1,4 +1,5 @@
 "use client";
+import AdminProbeHealth, {type ProbeHealth} from "./AdminProbeHealth";
 import AdminIPReservations from "./AdminIPReservations";
 import {useAdminCapabilities} from "./adminCapabilities";
 import {Link} from "@/i18n/navigation";
@@ -32,6 +33,8 @@ export default function AdminNetworkContent(){
  const canManage=permissions.includes("network_manage");
  const canManageDomains=permissions.includes("domain_policies");
  const locale=useLocale();
+ const [probeHealth,setProbeHealth]=useState<ProbeHealth[]>([]);
+ const [probeError,setProbeError]=useState(false);
  const [nodes,setNodes]=useState<DNSNode[]>([]);
  const [agents,setAgents]=useState<EdgeAgent[]>([]);
  const [routeIPs,setRouteIPs]=useState<RouteIP[]>([]);
@@ -63,15 +66,20 @@ export default function AdminNetworkContent(){
   try{
    setError("");
    const {data}=await apiClient.get<{nodes:DNSNode[]}>("/api/v1/admin/network/dns-controls");
-   setNodes(data.nodes);await Promise.all([loadRouteIPs(),loadAgents()]);
+   setNodes(data.nodes);await Promise.all([loadRouteIPs(),loadAgents(),loadProbeHealth()]);
   }catch(e){setError((e as {response?:{status?:number}}).response?.status===403?"Access administrator permission required":"Unable to refresh DNS controller status")}
   finally{checkingRef.current=false;setCheckingNodes(false);setRefreshIn(pendingRoutesRef.current?PENDING_REFRESH_SECONDS:REFRESH_SECONDS)}
  }
  async function load(){
   setLoading(true);setError("");
-  try{const {data}=await apiClient.get<{nodes:DNSNode[]}>("/api/v1/admin/network/dns-controls");setNodes(data.nodes);await Promise.all([loadRouteIPs(),loadAgents()])}
+  try{const {data}=await apiClient.get<{nodes:DNSNode[]}>("/api/v1/admin/network/dns-controls");setNodes(data.nodes);await Promise.all([loadRouteIPs(),loadAgents(),loadProbeHealth()])}
   catch(e){setError((e as {response?:{status?:number}}).response?.status===403?"Access administrator permission required":"Unable to load DNS controllers")}
   finally{setLoading(false);setRefreshIn(REFRESH_SECONDS)}
+ }
+ async function loadProbeHealth(){
+  if(!permissions.includes("network_monitor"))return;
+  try{const {data}=await apiClient.get<ProbeHealth[]>("/api/v1/admin/network/gaming-health");if(!Array.isArray(data))throw new Error("Invalid probe response");setProbeHealth(data);setProbeError(false)}
+  catch{setProbeHealth([]);setProbeError(true)}
  }
  async function loadAgents(){
   try{const {data}=await apiClient.get<{agents:EdgeAgent[]}>("/api/v1/admin/network/agents");setAgents(data.agents)}
@@ -125,6 +133,7 @@ export default function AdminNetworkContent(){
    </div>
    {loading?<p className="mt-5">{locale==="fa"?"در حال بارگذاری…":"Loading network nodes…"}</p>:<div className="mt-5 overflow-x-auto"><table className="w-full text-left text-sm" dir={locale==="fa"?"rtl":"ltr"}><thead><tr><th scope="col" className="p-2">{locale==="fa"?"شناسه":"Node"}</th><th scope="col" className="p-2">{locale==="fa"?"نوع":"Type"}</th><th scope="col" className="p-2">{locale==="fa"?"منطقه":"Region"}</th><th scope="col" className="p-2">{locale==="fa"?"وضعیت":"Health"}</th><th scope="col" className="p-2">{locale==="fa"?"آدرس‌های DNS":"DNS addresses"}</th><th scope="col" className="p-2">{locale==="fa"?"وضعیت Full Route":"Full Route status"}</th><th scope="col" className="p-2">{locale==="fa"?"ظرفیت SNI / Route":"SNI / Route capacity"}</th><th scope="col" className="p-2">{locale==="fa"?"آخرین فعالیت":"Last activity"}</th>{canManage&&<th scope="col" className="p-2">{locale==="fa"?"عملیات":"Actions"}</th>}</tr></thead><tbody>{visibleNodes.map(node=><tr key={node.key} className="border-t border-white/10"><td className="p-2 font-medium">{node.id}</td><td className="p-2">{node.type==="dns"?"DNS Control":"Edge Agent"}</td><td className="p-2">{node.region||"—"}</td><td className={node.online?"p-2 text-green-400":"p-2 text-amber-300"}>{node.online?(locale==="fa"?"آنلاین":"Online"):(locale==="fa"?"آفلاین / قدیمی":"Offline / stale")}</td><td className="p-2">{node.addresses||"—"}</td><td className={node.fullRoute==="active"||node.fullRoute==="provisioned"?"p-2 text-green-400":node.fullRoute==="offline"?"p-2 text-red-400":"p-2 text-amber-300"}>{node.fullRoute===null?"—":node.fullRoute==="active"?(locale==="fa"?"مسیر فعال":"Active route"):node.fullRoute==="provisioned"?(locale==="fa"?"آماده تخصیص":"Ready for allocation"):node.fullRoute==="offline"?(locale==="fa"?"آفلاین":"Offline"):node.fullRoute==="disabled"?(locale==="fa"?"غیرفعال":"Disabled"):node.fullRoute==="unknown"?(locale==="fa"?"نامشخص (نیازمند به‌روزرسانی بک‌اند)":"Unknown (update backend)"):(locale==="fa"?"ناموجود":"Unavailable")}</td><td className="p-2">{node.capacity}</td><td className="p-2">{node.lastSeenAt?new Date(node.lastSeenAt).toLocaleString(locale):"—"}</td>{canManage&&<td className="p-2"><button type="button" disabled={node.online||!!deletingNode} onClick={()=>{setDeleteError("");setDeleteTarget({id:node.id,type:node.type,region:node.region})}} className="rounded border border-red-400/50 px-3 py-1 text-red-300 disabled:cursor-not-allowed disabled:opacity-30" title={node.online?(locale==="fa"?"نود آنلاین قابل حذف نیست":"Online nodes cannot be removed"):undefined}>{locale==="fa"?"حذف":"Remove"}</button></td>}</tr>)}</tbody></table>{visibleNodes.length===0&&<p className="mt-4 text-sm text-gray-400">{locale==="fa"?"موردی مطابق فیلترها یافت نشد.":"No network nodes match your filters."}</p>}</div>}
   </section>
+  {permissions.includes("network_monitor")&&<AdminProbeHealth measurements={probeHealth} locale={locale} error={probeError} loading={loading}/>}
   {deleteTarget&&<div role="dialog" aria-modal="true" aria-labelledby="delete-node-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-md rounded-xl border border-white/20 bg-slate-950 p-6"><h2 id="delete-node-title" className="text-lg font-semibold">{locale==="fa"?"تأیید حذف نود":"Confirm node removal"}</h2><p className="mt-3 text-sm text-gray-300">{deleteTarget.id} · {deleteTarget.type==="dns"?"DNS Control":"Edge Agent"} · {deleteTarget.region||"—"}</p><p className="mt-3 text-sm text-amber-200">{locale==="fa"?"حذف فقط برای نود آفلاین و بدون تخصیص مسیریابی مجاز است. آدرس‌های مسیریابی بدون تخصیص نیز حذف می‌شوند.":"Only offline nodes without route assignments can be removed. Unassigned route IPs are also removed."}</p>{deleteError&&<p role="alert" className="mt-3 text-sm text-red-400">{deleteError}</p>}<div className="mt-6 flex justify-end gap-3"><button type="button" disabled={!!deletingNode} onClick={()=>setDeleteTarget(null)} className="rounded-lg border px-4 py-2">{locale==="fa"?"انصراف":"Cancel"}</button><button type="button" disabled={!!deletingNode} onClick={()=>void removeNode()} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">{deletingNode?(locale==="fa"?"در حال حذف…":"Removing…"):(locale==="fa"?"حذف نود":"Remove node")}</button></div></div></div>}
   <div className="mt-5 flex flex-wrap gap-5"><Link href="/admin/network/dns-queries" className="text-cyan-300 underline">{locale==="fa"?"پایش درخواست‌های DNS":"Monitor DNS queries"}</Link>{canManageDomains&&<Link href="/admin/domain-policies" className="text-cyan-300 underline">{locale==="fa"?"مدیریت سیاست‌های تفکیک دامنه":"Manage domain resolution policies"}</Link>}</div>
   <section className="mt-8 rounded-xl border border-white/15 p-5">
