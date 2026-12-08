@@ -18,6 +18,7 @@ const grantOptions: {id: GrantableAdminPermission; en: string; fa: string}[] = [
   {id: "domain_policies", en: "Manage domain policies", fa: "مدیریت سیاست‌های دامنه"},
   {id: "users", en: "View user directory", fa: "مشاهده فهرست کاربران"},
   {id: "orders", en: "View orders", fa: "مشاهده سفارش‌ها"},
+  {id: "email_notifications", en: "Manage email notifications", fa: "مدیریت اعلان‌های ایمیلی"},
   {id: "authentication", en: "Manage Google sign-in settings", fa: "مدیریت تنظیمات ورود با گوگل"},
 ];
 

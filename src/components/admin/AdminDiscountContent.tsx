@@ -52,7 +52,13 @@ export default function AdminDiscountContent(){
  }
  async function sendEmail(id:string){
   setBusy(true);setError("");setNotice("");
-  try{await sendAdminDiscountEmail(id);setNotice(t("Discount email submitted to the mail server.","ایمیل تخفیف به سرور ایمیل تحویل داده شد."));await refresh()}catch(e){setError((e as {response?:{status?:number}}).response?.status===429?t("Please wait 60 seconds before resending.","برای ارسال مجدد ۶۰ ثانیه صبر کنید."):t("Unable to send discount email","ارسال ایمیل تخفیف ناموفق بود"));await refresh()}finally{setBusy(false)}
+  try{await sendAdminDiscountEmail(id);setNotice(t("Discount email submitted to the mail server.","ایمیل تخفیف به سرور ایمیل تحویل داده شد."));await refresh()}catch(e){const response=(e as {response?:{status?:number;data?:{error?:string}}}).response;
+   const reason=response?.data?.error;
+   setError(response?.status===429?t("Please wait 60 seconds before resending.","برای ارسال مجدد ۶۰ ثانیه صبر کنید."):
+    response?.status===409&&reason==="recipient has not granted marketing consent"?t("This customer has not granted marketing consent.","این مشتری رضایت خود را برای دریافت ایمیل‌های تبلیغاتی اعلام نکرده است."):
+    response?.status===409&&reason==="discount email notifications are disabled"?t("Discount email notifications are disabled in the notification settings.","ارسال ایمیل تخفیف در تنظیمات اعلان‌ها غیرفعال است."):
+    response?.status===409?t("The discount or recipient is no longer eligible.","تخفیف یا گیرنده دیگر شرایط ارسال ایمیل را ندارد."):
+    t("Unable to send discount email","ارسال ایمیل تخفیف ناموفق بود"));await refresh()}finally{setBusy(false)}
  }
  async function disable(id:string){
   setBusy(true);setError("");
@@ -86,7 +92,7 @@ export default function AdminDiscountContent(){
     {confirmation&&<>
      <div className={confirmation.action==="email"?"text-cyan-500":"text-destructive"}>{confirmation.action==="email"?<Mail size={28}/>:<AlertTriangle size={28}/>}</div>
      <DialogTitle>{confirmation.action==="email"?t("Send discount email","ارسال ایمیل تخفیف"):t("Disable discount","غیرفعال‌سازی تخفیف")}</DialogTitle>
-     <DialogDescription>{confirmation.action==="email"?t("Send this discount to the assigned customer's verified email?","تخفیف به ایمیل تأییدشده مشتری ارسال شود؟"):t("This code will no longer be available for new redemptions.","این کد دیگر برای استفاده جدید در دسترس نخواهد بود.")}</DialogDescription>
+     <DialogDescription>{confirmation.action==="email"?t("Send this discount to the assigned customer's verified email, subject to marketing consent and notification settings?","تخفیف با رعایت رضایت تبلیغاتی و تنظیمات اعلان‌ها به ایمیل تأییدشده مشتری ارسال شود؟"):t("This code will no longer be available for new redemptions.","این کد دیگر برای استفاده جدید در دسترس نخواهد بود.")}</DialogDescription>
      <div className="rounded-lg border p-3 space-y-1"><strong dir="ltr">{confirmation.item.code}</strong>{confirmation.action==="email"&&<p dir="ltr" className="break-all text-muted-foreground">{confirmation.item.assignedUserEmail}</p>}</div>
      <DialogFooter>
       <Button type="button" variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>{t("Cancel","انصراف")}</Button>
