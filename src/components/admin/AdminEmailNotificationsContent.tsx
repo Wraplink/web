@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {useLocale} from "next-intl";
+import AdminMarketingSettings from "./AdminMarketingSettings";
 import AdminEmailPublications from "./AdminEmailPublications";
 import AdminEmailMessageComposer from "./AdminEmailMessageComposer";
 import {emailEventLabel} from "./emailEventLabels";
@@ -42,6 +43,7 @@ export default function AdminEmailNotificationsContent(){
  {error&&<p role="alert" className="text-red-400">{error}</p>}{notice&&<p role="status" className="text-green-400">{notice}</p>}
  {enabled===null?<p>{fa?"تنظیمات در دسترس نیست یا در حال بارگذاری است.":"Settings loading or unavailable."}</p>:<>
  <section className="rounded-xl border border-white/15 p-5 space-y-3"><label className="flex items-center justify-between gap-4"><span>{fa?"فعال‌سازی اعلان‌های ایمیلی":"Enable optional email notifications"}</span><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>{const value=e.target.checked;void mutate(()=>apiClient.put(base+"/settings",{enabled:value}))}}/></label><p className="text-sm text-gray-400">{fa?"ایمیل‌های ضروری احراز هویت مستثنی هستند.":"Required authentication emails are excluded."}</p><button className={button} disabled={busy} onClick={()=>void mutate(()=>apiClient.post(base+"/test"),true)}>{fa?"ارسال ایمیل آزمایشی به حساب من":"Send test email to my account"}</button></section>
+ {events.some(e=>e.code==="USER_INACTIVE"&&e.supported)&&<AdminMarketingSettings fa={fa}/>}
  {events.some(e=>e.code==="ADMIN_MESSAGE_RECEIVED"&&e.supported)&&<AdminEmailMessageComposer fa={fa} onPublished={refresh}/>}
  {events.some(e=>e.code==="SERVICE_ANNOUNCEMENT"&&e.supported)&&<AdminEmailPublications fa={fa}/>}
  <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">{Object.entries(stats).map(([key,value])=><div key={key} className="rounded-xl border border-white/15 p-4"><p className="text-sm text-gray-400">{fa?statuses[key]??key:key}</p><p className="text-2xl font-bold">{value.toLocaleString(locale)}</p></div>)}</section>
