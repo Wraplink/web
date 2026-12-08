@@ -1,6 +1,8 @@
 "use client";
 
 import {
+    Power,
+    Copy,
     Wallet,
     Wifi,
     Server,
@@ -34,6 +36,7 @@ export default function DashboardContent({locale}: Props) {
     const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
     const [disconnectNotice, setDisconnectNotice] = useState(false);
     const fa = locale === "fa";
+    const [copied, setCopied] = useState<string | null>(null);
     const ct = useTranslations("ConnectionPage");
     const [ipOpen, setIpOpen] = useState(false);
     const [connecting, setConnecting] = useState(false);
@@ -183,20 +186,43 @@ export default function DashboardContent({locale}: Props) {
                 </div>
             )}
             <div className="mb-5 rounded-3xl border border-violet-400/30 bg-violet-500/10 p-5 sm:p-8">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-4">
-                        <Wifi className={sessionStatus && sessionStatus.onlineSessions > 0 && connected ? "size-10 text-green-400" : "size-10 text-gray-400"}/>
+                <div className="grid items-center gap-8 md:grid-cols-2">
+                    <div className="flex flex-col items-center gap-4 text-center">
+                        <div className="relative grid size-40 place-items-center">
+                            <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-2 ${connecting || disconnecting ? "border-violet-400/20 border-t-violet-400 motion-safe:animate-spin" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-400/50 motion-safe:animate-pulse" : "border-violet-400/50 motion-safe:animate-pulse" : "border-gray-400/20"}`}/>
+                            <button type="button" disabled={connecting || disconnecting || error || ipOpen}
+                                aria-label={connected ? t("live.disconnectService") : t("actions.connectNow")}
+                                onClick={() => {setCopied(null);setActionError(false);if (connected) void deactivate();else {setIpError(null);setApproval(null);setIpOpen(true);}}}
+                                className={`relative grid size-32 place-items-center rounded-full border-2 text-white transition duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-400 disabled:cursor-not-allowed disabled:opacity-70 ${actionError ? "border-red-400 bg-red-700" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-violet-300 bg-violet-700 shadow-[0_0_35px_rgba(139,92,246,0.35)]" : "border-gray-400 bg-slate-700"}`}>
+                                <Power className="size-12" aria-hidden="true"/>
+                            </button>
+                        </div>
                         <div role="status" aria-live="polite">
-                            <h2 className="text-xl font-bold">{!sessionStatus ? (t("live.sessionUnknown")) : !connected ? (t("live.serviceInactive")) : sessionStatus.onlineSessions > 0 ? (t("live.activeSession")) : (t("live.noOnlineSessions"))}</h2>
-                            <p className="mt-1 text-sm text-gray-300">{sessionStatus ? (t("live.onlineSessions")) + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : (t("live.waitingStatus"))}</p>
+                            <h2 className="text-xl font-bold">{disconnecting ? t("live.disconnecting") : connecting ? (fa ? "در حال اتصال" : "Connecting") : !connected ? t("live.serviceInactive") : !sessionStatus ? t("live.sessionUnknown") : sessionStatus.onlineSessions > 0 ? t("live.activeSession") : t("live.noOnlineSessions")}</h2>
+                            <p className="mt-1 text-sm text-gray-400">{sessionStatus ? t("live.onlineSessions") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : t("live.waitingStatus")}</p>
+                        </div>
+                        <span className="text-sm font-semibold">{connected ? t("live.disconnectService") : t("actions.connectNow")}</span>
+                        {actionError && <p role="alert" className="text-red-400">{t("live.disconnectFailed")}</p>}
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-xl font-bold">{t("connectionInfo.title")}</h2>
+                            <Link href="/connection" locale={locale} className="text-sm font-semibold text-cyan-500 hover:underline">{t("live.manageConnection")}</Link>
+                        </div>
+                        <div className="space-y-4">
+                            <InfoRow label={t("connectionInfo.userIp")} value={connection.ip}/>
+                            {([["primaryDns", connection.dns1], ["secondaryDns", connection.dns2]] as const).map(([key, value]) => (
+                                <div key={key} className="flex items-center gap-2">
+                                    <div className="min-w-0 flex-1"><InfoRow label={t(`connectionInfo.${key}`)} value={value}/></div>
+                                    <button type="button" disabled={value === "-"} aria-label={(fa ? "کپی " : "Copy ") + t(`connectionInfo.${key}`)} onClick={async () => {try {await navigator.clipboard.writeText(value);setCopied(key);} catch {setCopied("error");}}} className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 text-cyan-500 hover:bg-cyan-500/10 disabled:opacity-40"><Copy className="size-4"/></button>
+                                </div>
+                            ))}
+                            <InfoRow label={t("connectionInfo.edgeServer")} value={connection.edge}/>
+                            <p role="status" className="text-sm text-gray-400">{copied === "error" ? (fa ? "کپی انجام نشد" : "Copy failed") : copied ? (fa ? "کپی شد" : "Copied") : ""}</p>
                         </div>
                     </div>
-                    {connected ? <Link href="/connection" locale={locale} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("live.manageConnection")}</Link> : <button type="button" disabled={error} onClick={() => {setIpError(null);setApproval(null);setIpOpen(true);}} className="min-h-12 rounded-xl bg-violet-600 px-6 font-bold text-white hover:bg-violet-500">{t("actions.connectNow")}</button>}
                 </div>
             </div>
-
-            {actionError && <p role="alert" className="mb-4 text-red-300">{t("live.disconnectFailed")}</p>}
-            {connected && <button type="button" disabled={disconnecting || error} onClick={() => void deactivate()} className="mb-4 min-h-12 w-full rounded-xl border border-red-400/40 px-4 font-semibold text-red-300 disabled:opacity-50 sm:w-auto">{disconnecting ? (t("live.disconnecting")) : (t("live.disconnectService"))}</button>}
             <div className="mb-5 rounded-3xl border border-white/10 bg-white/5 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-sm text-gray-300">{t("currentPlan")}</p><h2 className="mt-1 text-xl font-bold">{summary.plan}</h2></div>
@@ -268,53 +294,9 @@ export default function DashboardContent({locale}: Props) {
 
             </div>
 
-            {/* Connection */}
+            {/* Recent payments */}
 
-            <div className="mt-6 grid gap-4 lg:grid-cols-2">
-
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
-
-                    <div className="flex items-center justify-between">
-
-                        <h2 className="text-2xl font-bold">
-                            {t("connectionInfo.title")}
-                        </h2>
-
-                        <Link
-                            href="/connection"
-                            className="flex items-center gap-2 text-sm font-semibold text-cyan-400 transition hover:text-cyan-300"
-                        >
-                            {t("actions.connect")}
-                            <ArrowRight size={16} className="rtl:rotate-180"/>
-                        </Link>
-
-                    </div>
-
-                    <div className="mt-6 space-y-5">
-
-                        <InfoRow
-                            label={t("connectionInfo.userIp")}
-                            value={connection.ip}
-                        />
-
-                        <InfoRow
-                            label={t("connectionInfo.primaryDns")}
-                            value={connection.dns1}
-                        />
-
-                        <InfoRow
-                            label={t("connectionInfo.secondaryDns")}
-                            value={connection.dns2}
-                        />
-
-                        <InfoRow
-                            label={t("connectionInfo.edgeServer")}
-                            value={connection.edge}
-                        />
-
-                    </div>
-
-                </div>
+            <div className="mt-6">
 
                 <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
 
@@ -484,7 +466,7 @@ function InfoRow({
                 {label}
             </span>
 
-            <span dir="ltr" className="min-w-0 break-all font-semibold text-white">
+            <span dir="ltr" className="min-w-0 break-all font-semibold">
                 {value}
             </span>
 
