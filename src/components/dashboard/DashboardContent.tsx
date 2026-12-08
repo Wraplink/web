@@ -4,13 +4,11 @@ import {
     Power,
     Copy,
     Wallet,
-    Wifi,
-    Server,
     CalendarDays,
     Infinity as InfinityIcon,
-    ShoppingCart,
     LifeBuoy,
-    CreditCard,
+    ReceiptText,
+    Activity,
     ArrowRight,
 } from "lucide-react";
 
@@ -252,8 +250,8 @@ export default function DashboardContent({locale}: Props) {
                     </div>
                     <Link href="/wallet" locale={locale} className="mt-auto flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-500 hover:bg-cyan-500/20">{t("actions.wallet")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
                 </section>
-                <section className="min-w-0 rounded-3xl border border-white/10 bg-white/5 p-5">
-                    <h2 className="font-semibold">{t("bandwidth")}</h2>
+                <section className="min-w-0 rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 to-transparent p-5">
+                    <h2 className="flex items-center gap-2 font-semibold"><Activity className="size-5 text-emerald-500" aria-hidden="true"/>{t("bandwidth")}</h2>
                     <div className="relative mx-auto mt-4 w-full max-w-56">
                         <svg viewBox="0 0 200 112" className="w-full" aria-hidden="true">
                             <defs><linearGradient id="dashboard-bandwidth-gradient"><stop offset="0" stopColor="#34d399"/><stop offset="1" stopColor="#06b6d4"/></linearGradient></defs>
@@ -274,62 +272,21 @@ export default function DashboardContent({locale}: Props) {
 
             <StarterTrialCard locale={locale}/>
 
-            {/* Quick Actions */}
-
-            <div className="mt-10">
-
-                <h2 className="mb-5 text-2xl font-bold">
-                    {t("quickActions")}
-                </h2>
-
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-
-                    {/* Connect */}
-
-                    <ActionCard
-                        icon={<Server/>}
-                        title={t("actions.connect")}
-                        href="/connection"
-                        locale={locale}
-                        primary
-                        badge={connected ? t("active") : undefined}
-                        buttonText={connected ? t("live.manageConnection") : t("actions.connectNow")}
-                    />
-
-                    {/* Buy */}
-
-                    <ActionCard
-                        icon={<ShoppingCart/>}
-                        title={t("actions.buy")}
-                        locale={locale}
-                        href="/user/market"
-                    />
-
-                    {/* Wallet */}
-
-                    <ActionCard
-                        icon={<CreditCard/>}
-                        title={t("actions.wallet")}
-                        locale={locale}
-                        href="/wallet"
-                    />
-
-                    {/* Support */}
-
-                    <ActionCard
-                        icon={<LifeBuoy/>}
-                        title={t("actions.ticket")}
-                        locale={locale}
-                        href="/support"
-                    />
-
+            <section className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-5" aria-labelledby="quick-actions-heading">
+                <h2 id="quick-actions-heading" className="mb-3 text-lg font-bold">{t("quickActions")}</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <ActionCard icon={<LifeBuoy className="size-5"/>} title={t("actions.ticket")} description={fa ? "دریافت راهنمایی و پیگیری درخواست‌ها" : "Get help and follow your requests"} href="/support" locale={locale}/>
+                    <a href="#recent-payments" className={shortcutClass}>
+                        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-500"><ReceiptText className="size-5" aria-hidden="true"/></span>
+                        <span className="min-w-0 flex-1"><span className="block font-semibold">{t("recentPayments")}</span><span className="mt-1 block text-xs opacity-70">{fa ? "مشاهده آخرین پرداخت‌ها" : "Review your latest payments"}</span></span>
+                        <ArrowRight className="size-4 shrink-0 opacity-60 rtl:rotate-180" aria-hidden="true"/>
+                    </a>
                 </div>
-
-            </div>
+            </section>
 
             {/* Recent payments */}
 
-            <div className="mt-6">
+            <div id="recent-payments" className="mt-6 scroll-mt-24">
 
                 <div className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-8">
 
@@ -366,91 +323,20 @@ export default function DashboardContent({locale}: Props) {
     );
 }
 
-function ActionCard({
-                        icon,
-                        title,
-                        href,
-                        locale,
-                        primary = false,
-                        badge,
-                        buttonText
-                    }: {
+const shortcutClass = "group flex min-h-20 min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 transition-colors hover:border-cyan-400/40 hover:bg-cyan-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500";
+
+function ActionCard({icon, title, description, href, locale}: {
     icon: React.ReactNode;
     title: string;
+    description: string;
     href: string;
     locale: string;
-    primary?: boolean;
-    badge?: string;
-    buttonText?: string;
 }) {
-
     return (
-        <Link
-            href={href}
-            locale={locale}
-            className={`
-                group relative min-w-0 overflow-hidden rounded-3xl border p-3 sm:p-6
-                backdrop-blur-xl transition duration-300
-                hover:-translate-y-1
-                ${
-                primary
-                    ? "border-cyan-400/40 bg-cyan-400/10 shadow-[0_0_30px_rgba(0,229,255,0.08)] hover:border-cyan-400/70 hover:bg-cyan-400/15"
-                    : "border-white/10 bg-white/5 hover:border-cyan-400/30"
-            }
-            `}
-        >
-
-            {primary && (
-                <div
-                    className="
-                        absolute -right-10 -top-10
-                        h-28 w-28 rounded-full
-                        bg-cyan-400/10 blur-3xl
-                        transition group-hover:bg-cyan-400/20
-                    "
-                />
-            )}
-
-            <div className="relative flex items-center justify-between">
-
-                <div
-                    className={`
-                        rounded-2xl border p-3
-                        ${
-                        primary
-                            ? "border-cyan-400/40 bg-cyan-400/15 text-cyan-400 shadow-[0_0_20px_rgba(0,229,255,0.15)]"
-                            : "border-cyan-400/20 bg-cyan-400/10 text-cyan-400"
-                    }
-                    `}
-                >
-                    {icon}
-                </div>
-
-                <ArrowRight
-                    size={18}
-                    className="shrink-0 text-gray-500 transition ltr:group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1 group-hover:text-cyan-400"
-                />
-
-            </div>
-
-            <div className="relative mt-5 font-bold text-white">
-                {title}
-            </div>
-
-            {primary && badge && (
-                <div className="relative mt-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-400">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400"/>
-                    {badge}
-                </div>
-            )}
-
-            {primary && buttonText && (
-                <div className="relative mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-2 py-3 sm:px-4 text-sm font-bold text-black transition group-hover:bg-cyan-300">
-                    <Wifi size={17}/>
-                    {buttonText}
-                </div>
-            )}
-
+        <Link href={href} locale={locale} className={shortcutClass}>
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-500" aria-hidden="true">{icon}</span>
+            <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="mt-1 block text-xs opacity-70">{description}</span></span>
+            <ArrowRight className="size-4 shrink-0 opacity-60 rtl:rotate-180" aria-hidden="true"/>
         </Link>
     );
 }
