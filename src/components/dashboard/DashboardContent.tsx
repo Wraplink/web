@@ -224,40 +224,50 @@ export default function DashboardContent({locale}: Props) {
                     </div>
                 </div>
             </div>
-            <div className="mb-5 grid overflow-hidden rounded-3xl border border-white/10 bg-white/5 divide-y divide-white/10 md:grid-cols-3 md:divide-y-0 md:divide-x rtl:md:divide-x-reverse">
-                <section className="relative min-w-0 overflow-hidden p-5 sm:p-6">
-                    <div aria-hidden="true" className="pointer-events-none absolute -top-10 end-0 size-36 rounded-full bg-violet-500/10 blur-2xl"/>
-                    <div className="relative flex items-center justify-between gap-3">
-                        <h2 className="text-sm font-medium">{t("currentPlan")}</h2>
-                        <span className="grid size-12 place-items-center rounded-2xl bg-violet-500/15 text-violet-400"><CalendarDays className="size-6" aria-hidden="true"/></span>
+            <div className="mb-5 grid gap-3 md:grid-cols-3">
+                <section className="flex min-w-0 flex-col rounded-3xl border border-violet-400/25 bg-gradient-to-br from-violet-500/15 to-transparent p-5">
+                    <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="size-5 text-violet-400"/>{t("currentPlan")}</h2>
+                    <div className="my-5 flex flex-1 flex-wrap items-center gap-3">
+                        <svg viewBox="0 0 120 120" className="size-24 shrink-0 drop-shadow-lg" aria-hidden="true">
+                            <rect x="15" y="24" width="85" height="80" rx="14" fill="#ddd6fe"/>
+                            <path d="M15 42V38Q15 24 29 24H86Q100 24 100 38V42Z" fill="#8b5cf6"/>
+                            <path d="M36 15V33M78 15V33" stroke="#c4b5fd" strokeWidth="9" strokeLinecap="round"/>
+                            {[0,1,2,3,4,5].map(i=><rect key={i} x={29+i%3*21} y={53+Math.floor(i/3)*18} width="14" height="11" rx="3" fill="#a78bfa"/>)}
+                            <circle cx="92" cy="91" r="21" fill="#7c3aed"/><path d="M81 91L89 99L103 82" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        <div className="min-w-0 flex-1"><p className="break-words text-2xl font-bold">{summary.plan}</p><p className="mt-2 text-sm opacity-80">{t("live.expires")}{data.access?.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p></div>
                     </div>
-                    <p className="mt-4 break-words text-2xl font-bold">{summary.plan}</p>
-                    <p className="mt-2 text-sm opacity-80">{t("live.expires")}{data.access?.expiresAt ? new Date(data.access.expiresAt).toLocaleDateString(locale) : "—"}</p>
-                    <Link href="/user/market" locale={locale} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-400/40 px-4 text-sm font-semibold text-violet-500 hover:bg-violet-500/10">{t("live.viewPlans")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
+                    <Link href="/user/market" locale={locale} className="mt-auto flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 text-sm font-semibold text-violet-500 hover:bg-violet-500/20">{t("live.viewPlans")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
                 </section>
-                <section className="relative min-w-0 overflow-hidden p-5 sm:p-6">
-                    <div aria-hidden="true" className="pointer-events-none absolute -top-10 end-0 size-36 rounded-full bg-cyan-500/10 blur-2xl"/>
-                    <div className="relative flex items-center justify-between gap-3">
-                        <h2 className="text-sm font-medium">{t("wallet")}</h2>
-                        <span className="grid size-12 place-items-center rounded-2xl bg-cyan-500/15 text-cyan-500"><Wallet className="size-6" aria-hidden="true"/></span>
+                <section className="flex min-w-0 flex-col rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/15 to-transparent p-5">
+                    <h2 className="flex items-center gap-2 font-semibold"><Wallet className="size-5 text-cyan-500"/>{t("wallet")}</h2>
+                    <div className="my-5 flex flex-1 flex-wrap items-center gap-3">
+                        <svg viewBox="0 0 120 120" className="size-24 shrink-0 drop-shadow-lg" aria-hidden="true">
+                            <rect x="25" y="17" width="70" height="47" rx="8" fill="#22d3ee" transform="rotate(-15 60 40)"/>
+                            <rect x="10" y="38" width="95" height="65" rx="15" fill="#0369a1" stroke="#22d3ee" strokeWidth="2"/>
+                            <rect x="74" y="57" width="36" height="25" rx="7" fill="#0891b2"/><circle cx="85" cy="69" r="4" fill="#cffafe"/>
+                            <ellipse cx="92" cy="105" rx="22" ry="9" fill="#d97706"/><ellipse cx="92" cy="99" rx="22" ry="9" fill="#fbbf24"/><ellipse cx="92" cy="93" rx="22" ry="9" fill="#fde68a"/>
+                        </svg>
+                        <p className="min-w-0 flex-1 break-words text-2xl font-bold text-cyan-500">{summary.wallet}</p>
                     </div>
-                    <p className="mt-4 break-words text-2xl font-bold text-cyan-500">{summary.wallet}</p>
-                    <Link href="/wallet" locale={locale} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-500/30 px-4 text-sm font-semibold text-cyan-500 hover:bg-cyan-500/10">{t("actions.wallet")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
+                    <Link href="/wallet" locale={locale} className="mt-auto flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-500 hover:bg-cyan-500/20">{t("actions.wallet")}<ArrowRight className="size-4 rtl:rotate-180"/></Link>
                 </section>
-                <section className="min-w-0 p-5 sm:p-6">
-                    <h2 className="text-sm font-medium">{t("bandwidth")}</h2>
-                    <div className="mt-4 flex flex-wrap items-center gap-4">
-                        <div className="relative grid size-24 shrink-0 place-items-center">
-                            <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-                                <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" className="opacity-10"/>
-                                {data.access && !data.access.unlimitedBandwidth && data.access.dataLimitBytes > 0 && <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" pathLength="100" strokeDasharray={Math.min(100, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes * 100)) + " 100"} className="text-cyan-500 motion-safe:transition-all motion-safe:duration-700"/>}
-                            </svg>
-                            {data.access?.unlimitedBandwidth ? <InfinityIcon className="size-9 text-cyan-500" aria-hidden="true"/> : <span className="text-sm font-bold">{data.access && data.access.dataLimitBytes > 0 ? new Intl.NumberFormat(locale, {style:"percent", maximumFractionDigits:0}).format(Math.min(1, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes))) : "—"}</span>}
+                <section className="min-w-0 rounded-3xl border border-white/10 bg-white/5 p-5">
+                    <h2 className="font-semibold">{t("bandwidth")}</h2>
+                    <div className="relative mx-auto mt-4 w-full max-w-56">
+                        <svg viewBox="0 0 200 112" className="w-full" aria-hidden="true">
+                            <defs><linearGradient id="dashboard-bandwidth-gradient"><stop stopColor="#34d399"/><stop offset="1" stopColor="#06b6d4"/></linearGradient></defs>
+                            <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="13" strokeLinecap="round"/>
+                            {data.access?.unlimitedBandwidth ? <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="url(#dashboard-bandwidth-gradient)" strokeWidth="13" strokeLinecap="round"/> : data.access && data.access.dataLimitBytes > 0 && data.access.usedBytes > 0 ? <path d="M16 100 A84 84 0 0 1 184 100" fill="none" stroke="url(#dashboard-bandwidth-gradient)" strokeWidth="13" strokeLinecap="round" pathLength="100" strokeDasharray={Math.min(100, Math.max(0, data.access.usedBytes / data.access.dataLimitBytes * 100)) + " 100"} className="motion-safe:transition-all motion-safe:duration-700"/> : null}
+                        </svg>
+                        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
+                            {data.access?.unlimitedBandwidth ? <InfinityIcon className="size-9 text-cyan-500" aria-hidden="true"/> : <span className="text-xl font-bold">{data.access && data.access.dataLimitBytes > 0 ? new Intl.NumberFormat(locale,{style:"percent",maximumFractionDigits:0}).format(Math.min(1,Math.max(0,data.access.usedBytes/data.access.dataLimitBytes))) : "—"}</span>}
+                            <p className="text-lg font-bold" dir="ltr">{data.access ? formatBytes(data.access.usedBytes,locale) : "—"}</p>
                         </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="break-words text-lg font-bold text-cyan-500">{summary.bandwidth}</p>
-                            {data.access && <p className="mt-2 text-sm opacity-80">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? t("live.unlimited") : formatBytes(data.access.remainingBytes, locale)}</p>}
-                        </div>
+                    </div>
+                    <div className="mt-3 text-center">
+                        {data.access?.unlimitedBandwidth ? <span className="inline-block rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-500">{t("live.unlimited")}</span> : <p className="text-sm opacity-80">{summary.bandwidth}</p>}
+                        {data.access && <p className="mt-2 text-sm opacity-80">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? t("live.unlimited") : formatBytes(data.access.remainingBytes,locale)}</p>}
                     </div>
                 </section>
             </div>
