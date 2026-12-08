@@ -1,4 +1,6 @@
 const persian:Record<string,string> = {
+  "USER_INACTIVE": "یادآوری بازگشت کاربر غیرفعال",
+  "USER_NO_PLAN_PURCHASED": "یادآوری اولین خرید اشتراک",
   "BANDWIDTH_50_PERCENT": "مصرف ۵۰ درصد حجم",
   "BANDWIDTH_70_PERCENT": "مصرف ۷۰ درصد حجم",
   "BANDWIDTH_80_PERCENT": "مصرف ۸۰ درصد حجم",
