@@ -8,17 +8,15 @@ import {apiClient} from "@/lib/api/client";
 
 type DomainPolicy={domain:string;mode:"normal"|"hijack"|"route"|"specific_ip"|"block";specific_ip?:string;route?:{destination_ip?:string;protocol:"tcp"|"udp"|"tcp_udp";destination_port_start?:number;destination_port_end?:number};connection_modes?:ConnectionMode[]};
 const connectionModeOptions: {value: ConnectionMode; en: string; fa: string}[] = [
- {value: "smart", en: "Smart only", fa: "فقط هوشمند"},
  {value: "gaming", en: "Gaming", fa: "گیمینگ"},
- {value: "streaming", en: "Programmer", fa: "برنامه‌نویس"},
+ {value: "developer", en: "Developer", fa: "توسعه‌دهنده"},
 ];
 type ConnectionModeFilter = ConnectionMode | "all" | "";
 type RouteIP={agentId:string;publicIp:string;enabled:boolean;lastSeenAt:string|null;domain:string;state:string};
 
 function configuredConnectionModes(policy: DomainPolicy) {
  const savedModes = policy.connection_modes ?? [];
- const specializedModes = savedModes.filter(value => value !== "smart");
- return specializedModes.length ? specializedModes : savedModes;
+ return savedModes;
 }
 
 export default function AdminDomainPoliciesContent(){
@@ -129,7 +127,7 @@ export default function AdminDomainPoliciesContent(){
    <fieldset className="md:col-span-2 rounded-lg border border-white/15 p-3">
     <legend className="px-1 text-sm">{connectionModesLabel}</legend>
     <p className="mb-2 text-sm text-gray-400">
-     {locale === "fa" ? "اگر گزینه‌ای انتخاب نشود، قانون در همهٔ حالت‌ها اعمال می‌شود. حالت هوشمند همیشه همهٔ قوانین را اعمال می‌کند." : "Leave all options clear to apply this rule in every mode. Smart always applies every rule."}
+     {locale === "fa" ? "اگر گزینه‌ای انتخاب نشود، قانون در همهٔ حالت‌ها اعمال می‌شود." : "Leave all options clear to apply this rule in every mode."}
     </p>
     <div className="flex flex-wrap gap-4">
      {connectionModeOptions.map(({value, en, fa}) => (
@@ -137,11 +135,10 @@ export default function AdminDomainPoliciesContent(){
        <input
         type="checkbox"
         checked={connectionModes.includes(value)}
-        disabled={value === "smart" && connectionModes.some(selected => selected !== "smart")}
         onChange={event => {
          const checked = event.currentTarget.checked;
          setConnectionModes(current => checked
-          ? [...current.filter(selected => selected !== "smart"), value]
+          ? [...current, value]
           : current.filter(selected => selected !== value));
         }}
        />
