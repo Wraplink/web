@@ -24,6 +24,8 @@ import {
 import {useTranslations} from "next-intl";
 import {z} from "zod";
 
+import {getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus} from "@/lib/api/dashboard";
+import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import ConnectionIpDialog from "./ConnectionIpDialog";
 import ConfirmConnectionIpDialog from "./ConfirmConnectionIpDialog";
 
@@ -58,6 +60,14 @@ export default function ConnectionContent({
     locale,
 }: Props) {
     const t = useTranslations("ConnectionPage");
+    const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
+    useEffect(() => startSessionLifecycle({
+        stream: streamUserSessionStatus,
+        poll: getUserSessionStatus,
+        onStatus: setSessionStatus,
+        onDisconnect: () => { setSessionStatus(null); },
+    }), []);
+
 
     const [connection, setConnection] =
         useState<ConnectionStatus | null>(null);
@@ -531,6 +541,17 @@ export default function ConnectionContent({
                                 onCopy={copyValue}
                             />
                         </div>
+
+                        <section className="mt-6 rounded-3xl border border-cyan-400/20 bg-cyan-500/5 p-5" aria-labelledby="connection-session-heading">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                                <div>
+                                    <h2 id="connection-session-heading" className="flex items-center gap-2 text-lg font-semibold"><Activity className="size-5 text-cyan-400"/>{locale === "fa" ? "نشست‌های آنلاین" : "Online sessions"}</h2>
+                                    <p className="mt-1 text-sm opacity-70">{locale === "fa" ? "فعالیت اتصال حساب شما" : "Your account connection activity"}</p>
+                                </div>
+                                <div role="status" className="text-3xl font-bold tabular-nums text-cyan-400">{sessionStatus ? new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : "—"}</div>
+                            </div>
+                            <p className="mt-3 text-sm opacity-70">{!sessionStatus ? (locale === "fa" ? "در انتظار اطلاعات نشست‌ها" : "Waiting for session status") : sessionStatus.onlineSessions > 0 ? (locale === "fa" ? "نشست فعال شناسایی شد" : "Active sessions detected") : (locale === "fa" ? "نشست فعالی وجود ندارد" : "No active sessions")}</p>
+                        </section>
 
                         {/* Connection details sourced from the account's network access. */}
                         <section className="mt-6">
