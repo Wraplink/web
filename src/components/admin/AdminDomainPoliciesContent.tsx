@@ -3,13 +3,15 @@ import {Link} from "@/i18n/navigation";
 import {useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import {useSearchParams} from "next/navigation";
-import type {ConnectionMode} from "@/lib/api/connection";
+import type {ConnectionMode as DNSConnectionMode} from "@/lib/api/connection";
+type ConnectionMode = DNSConnectionMode | "proxy";
 import {apiClient} from "@/lib/api/client";
 
 type DomainPolicy={domain:string;mode:"normal"|"hijack"|"route"|"specific_ip"|"block";specific_ip?:string;route?:{destination_ip?:string;protocol:"tcp"|"udp"|"tcp_udp";destination_port_start?:number;destination_port_end?:number};connection_modes?:ConnectionMode[]};
 const connectionModeOptions: {value: ConnectionMode; en: string; fa: string}[] = [
  {value: "gaming", en: "Gaming", fa: "گیمینگ"},
- {value: "developer", en: "Developer", fa: "توسعه‌دهنده"},
+ {value: "developer", en: "Programmer", fa: "برنامه‌نویس"},
+ {value: "proxy", en: "Proxy", fa: "پروکسی"},
 ];
 type ConnectionModeFilter = ConnectionMode | "all" | "";
 type RouteIP={agentId:string;publicIp:string;enabled:boolean;lastSeenAt:string|null;domain:string;state:string};
