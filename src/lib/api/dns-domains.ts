@@ -1,8 +1,9 @@
+export type PolicyScope = "gaming" | "developer" | "proxy";
 export type DnsMode = "SNI_HIJACK" | "FULL_ROUTE" | "DIRECT" | "BLOCK";
 export type DnsDomain = {
   id: string; domain: string; enabled: boolean; mode: DnsMode;
   agentId: string | null; overrideIp: string | null;
-  fallbackMode: "DIRECT" | "REFUSE"; priority: number;
+  fallbackMode: "DIRECT" | "REFUSE"; priority: number; connection_modes?: PolicyScope[];
 };
 export type DnsDomainInput = Omit<DnsDomain, "id">;
 const endpoint = "/api/v1/admin/dns/domains";
