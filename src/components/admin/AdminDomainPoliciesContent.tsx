@@ -90,7 +90,14 @@ export default function AdminDomainPoliciesContent(){
    .map(({en, fa}) => isPersian ? fa : en).join(isPersian ? "، " : ", ");
  }
 
- async function save(){setSaving(true);setError("");setMessage("");try{
+ const wildcard = domain.includes("*");
+ const normalizedDomain = domain.trim().toLowerCase();
+ const labels = normalizedDomain.split(".");
+ const validDomain = normalizedDomain.length <= 253 && labels.some(label => label !== "*") && labels.every(label => label === "*" || /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+ const unsupportedWildcard = wildcard && (mode === "route" || mode === "hijack");
+ const wildcardHelp = isPersian ? "ستاره (*) جایگزین یک یا چند بخش کامل دامنه می‌شود. مثال: *.stun.playstation.net یا stun.*.playstation.net" : "Use * for one or more complete DNS labels, e.g. *.stun.playstation.net or stun.*.playstation.net.";
+ const wildcardModeError = isPersian ? "الگوی دامنه فقط برای DNS عادی، مسدودسازی و IP مشخص مجاز است." : "Wildcard patterns support Normal DNS, Block and Specific IP only.";
+ async function save(){if(!validDomain || unsupportedWildcard)return;setSaving(true);setError("");setMessage("");try{
  const policy:DomainPolicy={domain:domain.trim().toLowerCase(),mode,connection_modes:connectionModes};
  if(mode==="specific_ip")policy.specific_ip=ip.trim();
  if (mode === "route") {
@@ -122,8 +129,8 @@ export default function AdminDomainPoliciesContent(){
   <h2 className="text-xl font-semibold">Domain resolution policies</h2>
   <p className="mt-2 text-sm text-gray-400">Revision {revision}</p>
   <form onSubmit={e=>{e.preventDefault();void save()}} className="mt-4 grid gap-3 md:grid-cols-2">
-   <label className="text-sm">Domain<input required value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
-   <label className="text-sm">Resolution mode<select value={mode} onChange={e=>setMode(e.target.value as DomainPolicy["mode"])} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="normal">Normal DNS</option><option value="hijack">SNI hijack</option><option value="route">Full route</option><option value="specific_ip">Specific IP</option><option value="block">Block (DNS REFUSED)</option></select></label>
+   <label className="text-sm">Domain<input required value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com / *.example.com" dir="ltr" aria-describedby="domain-pattern-help" aria-invalid={domain.length>0&&!validDomain} className="mt-1 w-full rounded-lg border bg-transparent p-2"/><span id="domain-pattern-help" className="mt-1 block text-xs text-gray-400">{wildcardHelp}</span>{domain.length>0&&!validDomain&&<span role="alert" className="mt-1 block text-xs text-red-400">{isPersian?"نام یا الگوی دامنه نامعتبر است.":"Invalid domain or wildcard pattern."}</span>}</label>
+   <label className="text-sm">Resolution mode<select value={mode} onChange={e=>setMode(e.target.value as DomainPolicy["mode"])} className="mt-1 w-full rounded-lg border bg-gray-900 p-2"><option value="normal">Normal DNS</option><option value="hijack" disabled={wildcard}>SNI hijack</option><option value="route" disabled={wildcard}>Full route</option><option value="specific_ip">Specific IP</option><option value="block">Block (DNS REFUSED)</option></select></label>
    <fieldset className="md:col-span-2 rounded-lg border border-white/15 p-3">
     <legend className="px-1 text-sm">{connectionModesLabel}</legend>
     <p className="mb-2 text-sm text-gray-400">
@@ -152,7 +159,7 @@ export default function AdminDomainPoliciesContent(){
    {mode==="route"&&<div className="md:col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
    Full Route uses public DNS to discover the destination when no override is provided. It requires a dedicated IPv4 or IPv6 address from a connected edge agent in the same family as the destination. DNS publishes the assigned address after the agent confirms forwarding.
   </div>}
-   <div className="md:col-span-2"><button disabled={saving} className="rounded-lg bg-cyan-600 px-5 py-2 text-white disabled:opacity-50">{saving?"Saving…":"Save domain policy"}</button></div>
+   <div className="md:col-span-2">{unsupportedWildcard&&<p role="alert" className="mb-2 text-sm text-amber-300">{wildcardModeError}</p>}<button disabled={saving||!validDomain||unsupportedWildcard} className="rounded-lg bg-cyan-600 px-5 py-2 text-white disabled:opacity-50">{saving?"Saving…":"Save domain policy"}</button></div>
   </form>
   {message&&<p role="status" className="mt-3 text-green-400">{message}</p>}
   <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
@@ -175,7 +182,7 @@ export default function AdminDomainPoliciesContent(){
   </div>
   {policiesLoading&&<p role="status" className="mt-3 text-sm text-gray-400">Loading policies…</p>}
   {!policiesLoading&&domains.length===0&&<p className="mt-3 text-sm text-gray-400">No matching domains found.</p>}
-  <div className="mt-5 space-y-2">{domains.map(p=><div key={p.domain} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3"><div><strong>{p.domain}</strong><p className="text-sm text-gray-400">{p.mode}{p.specific_ip?" · "+p.specific_ip:""}{p.route?" · "+(p.route.destination_ip||"Automatic DNS")+" / "+p.route.protocol:""}</p><p className="text-sm text-gray-400">{connectionModesLabel}: {describeConnectionModes(p)}</p>{p.mode==="route"&&(()=>{const assigned=routeIPs.find(i=>i.domain===p.domain);return <p className={assigned?.state==="active"&&assigned.enabled?"text-sm text-green-400":"text-sm text-amber-300"}>Allocated IP: {assigned?.publicIp||"Not assigned"} · Routing: {assigned?(assigned.enabled?assigned.state||"Pending":"Disabled"):"Waiting for an available agent IP"}{assigned?" · Agent: "+assigned.agentId:""}</p>})()}</div><div className="flex gap-2"><button type="button" onClick={()=>edit(p)} className="rounded border px-3 py-1">Edit</button><button type="button" onClick={()=>setDeleteTarget(p.domain)} className="rounded border border-red-400/40 px-3 py-1 text-red-300">Delete</button></div></div>)}</div>
+  <div className="mt-5 space-y-2">{domains.map(p=><div key={p.domain} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3"><div><strong dir="ltr" className="break-all">{p.domain}</strong>{p.domain.includes("*")&&<span className="mx-2 rounded border border-white/20 px-2 py-0.5 text-xs text-gray-300">{isPersian?"الگوی دامنه":"Wildcard"}</span>}<p className="text-sm text-gray-400">{p.mode}{p.specific_ip?" · "+p.specific_ip:""}{p.route?" · "+(p.route.destination_ip||"Automatic DNS")+" / "+p.route.protocol:""}</p><p className="text-sm text-gray-400">{connectionModesLabel}: {describeConnectionModes(p)}</p>{p.mode==="route"&&(()=>{const assigned=routeIPs.find(i=>i.domain===p.domain);return <p className={assigned?.state==="active"&&assigned.enabled?"text-sm text-green-400":"text-sm text-amber-300"}>Allocated IP: {assigned?.publicIp||"Not assigned"} · Routing: {assigned?(assigned.enabled?assigned.state||"Pending":"Disabled"):"Waiting for an available agent IP"}{assigned?" · Agent: "+assigned.agentId:""}</p>})()}</div><div className="flex gap-2"><button type="button" onClick={()=>edit(p)} className="rounded border px-3 py-1">Edit</button><button type="button" onClick={()=>setDeleteTarget(p.domain)} className="rounded border border-red-400/40 px-3 py-1 text-red-300">Delete</button></div></div>)}</div>
   <nav aria-label="Domain policy pages" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
    <span>{total===0?"0 results":`${(page-1)*pageSize+1}–${Math.min(page*pageSize,total)} of ${total}`}</span>
    <div className="flex items-center gap-3"><button type="button" disabled={page<=1||policiesLoading} onClick={()=>setPage(p=>Math.max(1,p-1))} className="rounded border px-3 py-1 disabled:opacity-40">Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/pageSize))}</span><button type="button" disabled={page>=Math.ceil(total/pageSize)||policiesLoading} onClick={()=>setPage(p=>p+1)} className="rounded border px-3 py-1 disabled:opacity-40">Next</button></div>
