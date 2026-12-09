@@ -576,7 +576,7 @@ export default function ConnectionContent({
                                 )}
                             />
 
-                            <div className="mt-4 grid gap-4 md:grid-cols-2">
+                            <div className="mt-4 grid gap-4 md:grid-cols-3">
                                 <ModeButton
                                     mode="gaming"
                                     currentMode={
@@ -620,6 +620,14 @@ export default function ConnectionContent({
                                         handleModeChange
                                     }
                                 />
+                                <div aria-disabled="true" className="rounded-xl border border-white/10 bg-white/5 p-4 opacity-70">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <ShieldCheck className="h-5 w-5"/>
+                                        <span className="rounded-full bg-white/10 px-2 py-1 text-xs">{locale==="fa"?"به‌زودی":"Coming soon"}</span>
+                                    </div>
+                                    <h3 className="mt-3 font-semibold">{locale==="fa"?"پروکسی":"Proxy"}</h3>
+                                    <p className="mt-1 text-sm text-white/60">{locale==="fa"?"اتصال با نام کاربری و رمز اختصاصی از طریق SOCKS5 و HTTP CONNECT":"Connect using dedicated credentials over SOCKS5 and HTTP CONNECT."}</p>
+                                </div>
                             </div>
                         </section>
 
