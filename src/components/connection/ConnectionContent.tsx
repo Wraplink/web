@@ -434,28 +434,18 @@ export default function ConnectionContent({
                 />
             )}
             <div className="mx-auto max-w-7xl">
-                {/* Header */}
-                <div
-                    className={
-                        locale === "fa"
-                            ? "mb-8 text-right"
-                            : "mb-8 text-left"
-                    }
-                >
-                    <div className="mb-2 flex items-center gap-3">
-                        <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-2">
-                            <Wifi className="h-6 w-6 text-cyan-400"/>
+                <header className="mb-8 text-start">
+                    <div className="mb-2 flex items-center gap-3 ps-14 lg:ps-0">
+                        <div className="hidden rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-2 lg:block">
+                            <Wifi className="h-6 w-6 text-cyan-400" aria-hidden="true"/>
                         </div>
-
-                        <h1 className="text-3xl font-bold tracking-tight">
-                            {t("title")}
-                        </h1>
+                        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("title")}</h1>
                     </div>
 
                     <p className="text-sm text-muted-foreground">
                         {t("subtitle")}
                     </p>
-                </div>
+                </header>
 
                 {/* Error */}
                 {error && (

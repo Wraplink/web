@@ -68,9 +68,11 @@ export default function ActiveSessions({locale, count}: {locale: string; count: 
                 <Network className="size-5 text-(--connection-cyan)" aria-hidden="true"/>{t("activeList")}
             </h2>
             <div role="status" className="mt-2 text-sm text-muted-foreground">
-                {pending ? t(status.error ? "commandUnavailable" : "commandPending") : command ? t(`command.${command.status}`) : null}
-                {!data && !error && t("loadingSessions")}
-                {data?.items.length === 0 && !error && t("noActive")}
+                {(pending || command) && (
+                    <p>{pending ? t(status.error ? "commandUnavailable" : "commandPending") : t(`command.${command?.status}`)}</p>
+                )}
+                {!data && !error && <p>{t("loadingSessions")}</p>}
+                {data?.items.length === 0 && !error && <p>{t("noActive")}</p>}
             </div>
             {error && (
                 <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-destructive">
