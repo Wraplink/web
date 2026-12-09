@@ -889,7 +889,7 @@ function ConnectionPowerCard({
                                     rounded-full
                                     border
                                     border-cyan-400/50
-                                    animate-ping
+                                    motion-safe:animate-ping
                                     pointer-events-none
                                 "
                             />
