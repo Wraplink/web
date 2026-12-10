@@ -306,6 +306,15 @@
       "ticket": "Support Ticket"
     },
     "connectionInfo": {
+      "modeLabel": "Connection mode",
+      "developer": "Developer",
+      "gaming": "Gaming",
+      "proxy": "Proxy",
+      "proxyUnavailable": "Coming soon",
+      "modeError": "Could not change connection mode.",
+      "modePending": "Changing mode…",
+      "modeUnavailable": "Connection mode unavailable.",
+      "modeSuccess": "Connection mode updated.",
       "title": "Connection Information",
       "userIp": "Your IP",
       "primaryDns": "Primary DNS",
