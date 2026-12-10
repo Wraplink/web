@@ -431,6 +431,18 @@
       }
     },
     "ipDialog": {
+      "chooseNetwork": "Choose a network",
+      "currentRecommended": "Current network (recommended)",
+      "currentHint": "Use the public IP of your current connection.",
+      "useSaved": "Use a saved network",
+      "savedHint": "Select a saved IP below. You do not need to enter it again, even when using another internet connection.",
+      "searchSaved": "Search saved IPs",
+      "searchPlaceholder": "Search saved IPs",
+      "noMatches": "No matching networks",
+      "anotherIp": "Use another IP address",
+      "approvalHint": "Approval from the selected network may be required.",
+      "connectCurrent": "Connect to current network",
+      "manageSaved": "Manage saved networks",
       "close": "Close",
       "approvalInstructions": "To approve this IP, open the link on that network and sign in to the same account. The link expires after 10 minutes.",
       "copyApprovalLink": "Copy approval link",
