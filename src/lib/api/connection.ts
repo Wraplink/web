@@ -245,7 +245,7 @@ export async function updateConnectionMode(
     }
 }
 
-async function getCurrentMode(): Promise<ConnectionMode> {
+export async function getCurrentMode(): Promise<ConnectionMode> {
     const response = await apiClient.get<BackendModeResponse>(
         "/api/v1/me/network/mode"
     );
