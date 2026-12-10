@@ -7,7 +7,7 @@ import {Button} from "@/components/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
 import {routing} from "@/i18n/routing";
-import {deleteSavedConnectionIp, getSavedConnectionIps, type ConnectionIpApproval} from "@/lib/api/connection";
+import {deleteSavedConnectionIp, getSavedConnectionIps, updateSavedNetwork, type SavedNetwork, type ConnectionIpApproval} from "@/lib/api/connection";
 
 type Props = {
     locale: string;
@@ -30,6 +30,10 @@ export default function ConnectionIpDialog({
     const [manage, setManage] = useState(false);
     const [detectedIp, setDetectedIp] = useState<string>();
     const [savedIps, setSavedIps] = useState<string[]>([]);
+    const [networks, setNetworks] = useState<SavedNetwork[] | undefined>();
+    const [editing, setEditing] = useState<SavedNetwork | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [saveFailed, setSaveFailed] = useState(false);
     const [loading, setLoading] = useState(true);
     const [loadFailed, setLoadFailed] = useState(false);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -37,8 +41,8 @@ export default function ConnectionIpDialog({
     const [deleting, setDeleting] = useState<string | null>(null);
     const approvalLinkInput = useRef<HTMLInputElement>(null);
     const [copyResult, setCopyResult] = useState<{url: string; copied: boolean} | null>(null);
-    const busy = connecting || deleting !== null;
-    const visibleIps = [...new Set(savedIps)].filter(ip => ip !== detectedIp && ip.includes(search.trim()));
+    const busy = connecting || deleting !== null || saving;
+    const visibleIps = [...new Set(savedIps)].filter(ip => ip !== detectedIp && [ip, networks?.find(n => n.ip === ip)?.name, networks?.find(n => n.ip === ip)?.description].some(value => value?.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
     const approvalUrl = approval && new URL(
         `${locale === routing.defaultLocale ? "" : `/${locale}`}/connection#approve-ip=${approval.id}`,
         window.location.origin,
@@ -47,9 +51,10 @@ export default function ConnectionIpDialog({
     useEffect(() => {
         let current = true;
         getSavedConnectionIps()
-            .then(({ips, detectedIp}) => {
+            .then(({ips, detectedIp, networks}) => {
                 if (current) {
                     setSavedIps(ips);
+                    setNetworks(networks);
                     setDetectedIp(detectedIp);
                 }
             })
@@ -75,11 +80,29 @@ export default function ConnectionIpDialog({
         try {
             await deleteSavedConnectionIp(ip);
             setSavedIps((current) => current.filter((savedIp) => savedIp !== ip));
+            setNetworks(current => current?.filter(n => n.ip !== ip));
+            if (editing?.ip === ip) setEditing(null);
             if (clientIp.trim() === ip) { selectIp(""); setSelection("detected"); }
         } catch {
             setDeleteFailed(true);
         } finally {
             setDeleting(null);
+        }
+    };
+
+    const saveMetadata = async () => {
+        if (!editing || busy) return;
+        const updated = {...editing, name: editing.name.trim(), description: editing.description.trim()};
+        setSaving(true);
+        setSaveFailed(false);
+        try {
+            await updateSavedNetwork(updated.ip, {name: updated.name, description: updated.description});
+            setNetworks(current => current?.map(n => n.ip === updated.ip ? updated : n));
+            setEditing(null);
+        } catch {
+            setSaveFailed(true);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -123,7 +146,11 @@ export default function ConnectionIpDialog({
                             <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border p-1">
                                 {visibleIps.map(ip => <label key={ip} className="flex cursor-pointer items-center gap-3 rounded-lg p-3 has-[:checked]:bg-violet-500/10">
                                     <input type="radio" name="network" checked={selection === "saved" && clientIp === ip} onChange={() => { setSelection("saved"); selectIp(ip); }} className="size-5 accent-violet-600"/>
-                                    <bdi className="font-mono">{ip}</bdi>
+                                    <span className="min-w-0 flex flex-col gap-1 break-words">
+                                        {networks?.find(n => n.ip === ip)?.name && <strong>{networks.find(n => n.ip === ip)?.name}</strong>}
+                                        <bdi className="font-mono">{ip}</bdi>
+                                        {networks?.find(n => n.ip === ip)?.description && <span className="text-sm text-muted-foreground">{networks.find(n => n.ip === ip)?.description}</span>}
+                                    </span>
                                 </label>)}
                                 {!visibleIps.length && <p className="p-2 text-sm text-muted-foreground">{t("noMatches")}</p>}
                             </div>
@@ -180,6 +207,7 @@ export default function ConnectionIpDialog({
                             {savedIps.map((ip) => (
                                 <li key={ip} className="flex items-center justify-between gap-2">
                                     <bdi className="font-mono">{ip}</bdi>
+                                    {networks && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setEditing(networks.find(n => n.ip === ip) ?? {ip, name: "", description: ""}); setSaveFailed(false); }}>{t("editNetwork")}</Button>}
                                     <Button type="button" size="sm" variant="outline" disabled={busy}
                                         aria-label={t("deleteIp", {ip})} onClick={() => void removeIp(ip)}>
                                         {t(deleting === ip ? "deleting" : "delete")}
@@ -188,6 +216,18 @@ export default function ConnectionIpDialog({
                             ))}
                         </ul>
                     )}
+                    {manage && editing && <section className="space-y-2 rounded-lg border p-3">
+                        <bdi className="font-mono">{editing.ip}</bdi>
+                        <label htmlFor="saved-network-name">{t("networkName")}</label>
+                        <Input id="saved-network-name" maxLength={50} disabled={busy} value={editing.name} onChange={event => setEditing({...editing, name: event.target.value})}/>
+                        <label htmlFor="saved-network-description">{t("networkDescription")}</label>
+                        <textarea id="saved-network-description" className="w-full rounded-md border bg-background p-2" maxLength={200} disabled={busy} value={editing.description} onChange={event => setEditing({...editing, description: event.target.value})}/>
+                        {saveFailed && <p role="alert" className="text-destructive">{t("metadataFailed")}</p>}
+                        <div className="flex gap-2">
+                            <Button type="button" disabled={busy} onClick={() => void saveMetadata()}>{t("saveMetadata")}</Button>
+                            <Button type="button" variant="ghost" disabled={busy} onClick={() => setEditing(null)}>{t("cancel")}</Button>
+                        </div>
+                    </section>}
                     {deleteFailed && <p role="alert" className="text-destructive">{t("deleteFailed")}</p>}
                 </section>
                 <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{t(approval ? "close" : "cancel")}</Button>
