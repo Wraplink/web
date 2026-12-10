@@ -41,6 +41,7 @@ export default function DashboardContent({locale}: Props) {
     const [mode, setMode] = useState<ConnectionMode | null>(null);
     const [modePending, setModePending] = useState<ConnectionMode | null>(null);
     const [modeError, setModeError] = useState(false);
+    const [modeSuccess, setModeSuccess] = useState(false);
     const [ipOpen, setIpOpen] = useState(false);
     const [connecting, setConnecting] = useState(false);
     const [ipError, setIpError] = useState<string | null>(null);
@@ -99,9 +100,11 @@ export default function DashboardContent({locale}: Props) {
         if (!mode || mode === next || modePending || connecting || disconnecting || ipOpen) return;
         setModePending(next);
         setModeError(false);
+        setModeSuccess(false);
         try {
             await updateConnectionMode(next);
             setMode(next);
+            setModeSuccess(true);
         } catch { setModeError(true); }
         finally {
             setModePending(null);
@@ -229,10 +232,10 @@ export default function DashboardContent({locale}: Props) {
                             <Link href="/connection" locale={locale} className="text-sm font-semibold text-cyan-500 hover:underline">{t("live.manageConnection")}</Link>
                         </div>
                         <div className="space-y-4">
-                            <div className="space-y-2" role="group" aria-label={fa ? "حالت اتصال" : "Connection mode"} aria-busy={!!modePending}>
-                                <p className="text-sm font-medium">{fa ? "حالت اتصال" : "Connection mode"}</p>
+                            <div className="space-y-2" role="group" aria-label={t("connectionInfo.modeLabel")} aria-busy={!!modePending}>
+                                <p className="text-sm font-medium">{t("connectionInfo.modeLabel")}</p>
                                 <div className="grid grid-cols-3 gap-2">
-                                    {([{id:"developer", Icon:Code2, label:fa?"توسعه‌دهنده":"Developer"}, {id:"gaming", Icon:Gamepad2, label:fa?"بازی":"Gaming"}] as const).map(({id, Icon, label}) => (
+                                    {([{id:"developer", Icon:Code2, label:t("connectionInfo.developer")}, {id:"gaming", Icon:Gamepad2, label:t("connectionInfo.gaming")}] as const).map(({id, Icon, label}) => (
                                         <button key={id} type="button" aria-pressed={mode === id} disabled={!mode || !!modePending || connecting || disconnecting || ipOpen || error}
                                             onClick={() => void changeMode(id)}
                                             className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:opacity-60 ${mode === id ? "border-violet-400 bg-violet-500/15" : "border-white/10 hover:bg-white/10"}`}>
@@ -242,12 +245,12 @@ export default function DashboardContent({locale}: Props) {
                                         </button>
                                     ))}
                                     <button type="button" disabled className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-white/10 p-2 text-xs opacity-50">
-                                        <Network className="size-5" aria-hidden="true"/>{fa?"پراکسی":"Proxy"}
-                                        <span>{fa?"به‌زودی":"Coming soon"}</span>
+                                        <Network className="size-5" aria-hidden="true"/>{t("connectionInfo.proxy")}
+                                        <span>{t("connectionInfo.proxyUnavailable")}</span>
                                     </button>
                                 </div>
-                                {modeError && <p role="alert" className="text-sm text-red-400">{fa?"تغییر حالت اتصال ناموفق بود.":"Could not change connection mode."}</p>}
-                                <p role="status" className="text-xs opacity-80">{modePending ? (fa?"در حال تغییر حالت…":"Changing mode…") : !mode ? (fa?"حالت اتصال در دسترس نیست.":"Connection mode unavailable.") : ""}</p>
+                                {modeError && <p role="alert" className="text-sm text-red-400">{t("connectionInfo.modeError")}</p>}
+                                <p role="status" className="text-xs opacity-80">{modePending ? t("connectionInfo.modePending") : !mode ? t("connectionInfo.modeUnavailable") : modeSuccess ? t("connectionInfo.modeSuccess") : ""}</p>
                             </div>
                             <InfoRow label={t("connectionInfo.userIp")} value={connection.ip}/>
                             {([["primaryDns", connection.dns1], ["secondaryDns", connection.dns2]] as const).map(([key, value]) => (
