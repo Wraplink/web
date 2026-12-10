@@ -310,7 +310,6 @@
       "developer": "Developer",
       "gaming": "Gaming",
       "proxy": "Proxy",
-      "proxyUnavailable": "Coming soon",
       "modeError": "Could not change connection mode.",
       "modePending": "Changing mode…",
       "modeUnavailable": "Connection mode unavailable.",
@@ -321,7 +320,9 @@
       "secondaryDns": "Secondary DNS",
       "edgeServer": "Edge Server",
       "perDomainEdge": "Assigned per domain",
-      "noEdge": "Not connected"
+      "noEdge": "Not connected",
+      "proxySetup": "Set up Proxy",
+      "proxyDescription": "Connect with dedicated credentials without registering an IP address."
     },
     "recentPayments": "Recent Payments",
     "noPayments": "No payments yet.",
@@ -588,8 +589,17 @@
       }
     },
     "events": {
-      "titles": {"activated": "Connection activated", "disconnected": "Connection disconnected", "gaming": "Connection mode changed to Gaming", "developer": "Connection mode changed to Developer"},
-      "states": {"success": "Completed", "warning": "Warning", "info": "Information"},
+      "titles": {
+        "activated": "Connection activated",
+        "disconnected": "Connection disconnected",
+        "gaming": "Connection mode changed to Gaming",
+        "developer": "Connection mode changed to Developer"
+      },
+      "states": {
+        "success": "Completed",
+        "warning": "Warning",
+        "info": "Information"
+      },
       "title": "Connection Events",
       "description": "Recent activity related to your WrapLink connection.",
       "connected": "Connected to DE-FRA-01",
@@ -659,6 +669,10 @@
       "developer": {
         "title": "Developer",
         "description": "Resolves domains according to their registered DNS policies."
+      },
+      "proxy": {
+        "title": "Proxy",
+        "description": "Connect with dedicated credentials without registering an IP address."
       }
     }
   },

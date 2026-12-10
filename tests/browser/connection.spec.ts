@@ -227,7 +227,7 @@ test("configures Proxy without registering a client IP", async ({page}) => {
         return route.fulfill({status: 201, json: {username: "test-credential", password: "test-secret"}});
     });
     await page.goto("/en/connection");
-    await page.getByText("Proxy", {exact: true}).click();
+    await page.locator("#proxy summary").click();
     await expect(page.getByText("proxy-fra.example.invalid:8443")).toBeVisible();
     await page.getByRole("button", {name: "Generate new credentials"}).click();
     await expect(page.getByText("test-credential")).toBeVisible();
@@ -281,7 +281,8 @@ test("dashboard switches account mode without activating a disconnected user", a
     const gaming = group.getByRole("button", {name: "Gaming"});
     const developer = group.getByRole("button", {name: "Developer"});
     await expect(gaming).toHaveAttribute("aria-pressed", "true");
-    await expect(group.getByRole("button", {name: /Proxy/})).toBeDisabled();
+    const proxy = group.getByRole("button", {name: "Proxy"});
+    await expect(proxy).toBeEnabled();
     const hold = deferred();
     state.holdMode = hold.promise;
     await developer.click();
@@ -294,6 +295,13 @@ test("dashboard switches account mode without activating a disconnected user", a
     expect(state.activationCount).toBe(0);
     await page.reload();
     await expect(developer).toHaveAttribute("aria-pressed", "true");
+    await proxy.click();
+    await expect(proxy).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Connect with dedicated credentials without registering an IP address.")).toBeVisible();
+    expect(state.modeWrites).toEqual(["developer", "proxy"]);
+    expect(state.activationCount).toBe(0);
+    await page.reload();
+    await expect(proxy).toHaveAttribute("aria-pressed", "true");
 });
 
 test("dashboard retains selected mode after failed update", async ({page}) => {
@@ -314,6 +322,6 @@ test("dashboard mode selector fits Persian mobile viewport", async ({page}) => {
     await page.goto("/dashboard");
     const group = page.getByRole("group", {name: "حالت اتصال"});
     await expect(group.getByRole("button", {name: "بازی"})).toHaveAttribute("aria-pressed", "true");
-    await expect(group.getByRole("button", {name: /پراکسی/})).toBeDisabled();
+    await expect(group.getByRole("button", {name: "پروکسی"})).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
