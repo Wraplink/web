@@ -22,7 +22,8 @@ function deferred() {
 
 async function intercept(page: Page, initiallyConnected = true) {
     const state = {
-        connected: initiallyConnected, ready: true, sse: 1, requests: [] as string[],
+        network: {ip: "8.8.4.4", name: "Home", description: "Gaming network"}, failMetadata: false,
+        connected: initiallyConnected, mode: "gaming", modeWrites: [] as string[], failMode: false, holdMode: Promise.resolve(), ready: true, sse: 1, requests: [] as string[],
         sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
         commandStatus: "pending", failHistory: false, holdHistory: Promise.resolve(),
         holdActivation: Promise.resolve(), holdDeactivation: Promise.resolve(), approvalRequired: false,
@@ -41,7 +42,21 @@ async function intercept(page: Page, initiallyConnected = true) {
             case "me": return url.pathname.includes("/admin/")
                 ? json({permissions: []})
                 : json({id: "test-user", full_name: "Test User", email: "test@example.invalid"});
-            case "mode": return json({mode: "gaming"});
+            case "mode":
+                if (method === "PUT") {
+                    const {mode} = route.request().postDataJSON();
+                    state.modeWrites.push(mode);
+                    await state.holdMode;
+                    if (state.failMode) return json({error: "Mode unavailable"}, 409);
+                    state.mode = mode;
+                }
+                return json({mode: state.mode});
+            case "dashboard": return json({
+                wallet: {currency: "USD", balanceMinor: 0},
+                access: {status: "active", planCode: "starter", dataLimitBytes: 102400, usedBytes: 0, remainingBytes: 102400, connection: {dnsServers: ["192.0.2.53"]}},
+                entitlement: state.connected ? {status: "active", clientIp} : null,
+                recentPayments: [],
+            });
             case "entitlement":
                 if (method === "POST") {
                     state.activationCount++;
@@ -60,7 +75,15 @@ async function intercept(page: Page, initiallyConnected = true) {
                 readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
                 connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
             });
-            case "saved-ips": return json({ips: [clientIp], detectedIp: clientIp});
+            case "saved-ips":
+                if (method === "PATCH") {
+                    if (state.failMetadata) return json({}, 503);
+                    const payload = route.request().postDataJSON();
+                    expect(payload.ip).toBe(state.network.ip);
+                    state.network = {...state.network, ...payload};
+                    return route.fulfill({status: 204});
+                }
+                return json({ips: [clientIp, state.network.ip], detectedIp: clientIp, networks: [{ip: clientIp, name: "", description: ""}, state.network]});
             case "ip-approvals": return json({id: "c77f3596-bd5a-4173-b312-ff92864ae160", expiresAt: "2099-12-09T12:15:00Z"});
             case "events": return json({events: [{id: "event1", type: "success", title: "Connection activated", time: sample.at}]});
             case "sessions": return json({items: state.sessionOnline ? [active] : [], truncated: false});
@@ -154,6 +177,7 @@ test("preserves IP approval, activation and deactivation transitions", async ({p
     await page.getByRole("button", {name: "Connect", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp).first()).toBeVisible();
+    await dialog.getByRole("radio", {name: "Use another IP address"}).check();
     await dialog.locator("#connection-ip").fill(clientIp);
     state.approvalRequired = true;
     await dialog.locator('button[type="submit"]').click();
@@ -213,4 +237,83 @@ test("configures Proxy without registering a client IP", async ({page}) => {
     await page.getByRole("button", {name: "Revoke credentials"}).click();
     await expect(page.getByText("test-credential")).toHaveCount(0);
     expect(state.activationCount).toBe(0);
+});
+
+test("saved networks are selectable without manual IP entry", async ({page}) => {
+    await intercept(page, false);
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
+    await expect(dialog.getByText("Gaming network", {exact: true})).toBeVisible();
+    await dialog.getByRole("radio", {name: /Home/}).check();
+    await expect(dialog.getByRole("radio", {name: /Home/})).toBeChecked();
+    await expect(dialog.locator("#connection-ip")).toHaveCount(0);
+    await expect(dialog.locator('button[type="submit"]')).toBeEnabled();
+});
+
+test("edits saved network metadata, handles failure and reloads persisted details", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
+    await dialog.getByRole("button", {name: "Manage saved networks"}).click();
+    await dialog.getByRole("button", {name: "Edit", exact: true}).last().click();
+    await dialog.getByLabel("Network name (optional)").fill("Office");
+    await dialog.getByLabel("Description (optional)").fill("Development");
+    state.failMetadata = true;
+    await dialog.getByRole("button", {name: "Save details"}).click();
+    await expect(dialog.getByRole("alert")).toContainText("Could not save network details");
+    state.failMetadata = false;
+    await dialog.getByRole("button", {name: "Save details"}).click();
+    await expect(dialog.getByText("Office", {exact: true})).toBeVisible();
+    expect(state.network.description).toBe("Development");
+    await page.reload();
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await expect(page.getByRole("dialog").getByText("Office", {exact: true})).toBeVisible();
+});
+
+test("dashboard switches account mode without activating a disconnected user", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/dashboard");
+    const group = page.getByRole("group", {name: "Connection mode"});
+    const gaming = group.getByRole("button", {name: "Gaming"});
+    const developer = group.getByRole("button", {name: "Developer"});
+    await expect(gaming).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", {name: /Proxy/})).toBeDisabled();
+    const hold = deferred();
+    state.holdMode = hold.promise;
+    await developer.click();
+    await expect(gaming).toBeDisabled();
+    await expect(group).toHaveAttribute("aria-busy", "true");
+    hold.release();
+    await expect(developer).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("status")).toContainText("Connection mode updated.");
+    expect(state.modeWrites).toEqual(["developer"]);
+    expect(state.activationCount).toBe(0);
+    await page.reload();
+    await expect(developer).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dashboard retains selected mode after failed update", async ({page}) => {
+    const state = await intercept(page);
+    state.failMode = true;
+    await page.goto("/en/dashboard");
+    const group = page.getByRole("group", {name: "Connection mode"});
+    await group.getByRole("button", {name: "Developer"}).click();
+    await expect(group.getByRole("alert")).toContainText("Could not change connection mode.");
+    await expect(group.getByRole("button", {name: "Gaming"})).toHaveAttribute("aria-pressed", "true");
+    expect(state.modeWrites).toEqual(["developer"]);
+});
+
+test("dashboard mode selector fits Persian mobile viewport", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await intercept(page);
+    await page.goto("/dashboard");
+    const group = page.getByRole("group", {name: "حالت اتصال"});
+    await expect(group.getByRole("button", {name: "بازی"})).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", {name: /پراکسی/})).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
