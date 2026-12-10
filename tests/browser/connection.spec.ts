@@ -22,7 +22,7 @@ function deferred() {
 
 async function intercept(page: Page, initiallyConnected = true) {
     const state = {
-        connected: initiallyConnected, ready: true, sse: 1, requests: [] as string[],
+        connected: initiallyConnected, mode: "gaming", modeWrites: [] as string[], failMode: false, holdMode: Promise.resolve(), ready: true, sse: 1, requests: [] as string[],
         sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
         commandStatus: "pending", failHistory: false, holdHistory: Promise.resolve(),
         holdActivation: Promise.resolve(), holdDeactivation: Promise.resolve(), approvalRequired: false,
@@ -41,7 +41,21 @@ async function intercept(page: Page, initiallyConnected = true) {
             case "me": return url.pathname.includes("/admin/")
                 ? json({permissions: []})
                 : json({id: "test-user", full_name: "Test User", email: "test@example.invalid"});
-            case "mode": return json({mode: "gaming"});
+            case "mode":
+                if (method === "PUT") {
+                    const {mode} = route.request().postDataJSON();
+                    state.modeWrites.push(mode);
+                    await state.holdMode;
+                    if (state.failMode) return json({error: "Mode unavailable"}, 409);
+                    state.mode = mode;
+                }
+                return json({mode: state.mode});
+            case "dashboard": return json({
+                wallet: {currency: "USD", balanceMinor: 0},
+                access: {status: "active", planCode: "starter", dataLimitBytes: 102400, usedBytes: 0, remainingBytes: 102400, connection: {dnsServers: ["192.0.2.53"]}},
+                entitlement: state.connected ? {status: "active", clientIp} : null,
+                recentPayments: [],
+            });
             case "entitlement":
                 if (method === "POST") {
                     state.activationCount++;
@@ -191,4 +205,48 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     if (process.env.CONNECTION_SCREENSHOTS) {
         await page.screenshot({path: `${process.env.CONNECTION_SCREENSHOTS}/connection-fa-mobile.png`, fullPage: true, style: "nextjs-portal { display: none; }"});
     }
+});
+
+test("dashboard switches account mode without activating a disconnected user", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/dashboard");
+    const group = page.getByRole("group", {name: "Connection mode"});
+    const gaming = group.getByRole("button", {name: "Gaming"});
+    const developer = group.getByRole("button", {name: "Developer"});
+    await expect(gaming).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", {name: /Proxy/})).toBeDisabled();
+    const hold = deferred();
+    state.holdMode = hold.promise;
+    await developer.click();
+    await expect(gaming).toBeDisabled();
+    await expect(group).toHaveAttribute("aria-busy", "true");
+    hold.release();
+    await expect(developer).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("status")).toContainText("Connection mode updated.");
+    expect(state.modeWrites).toEqual(["developer"]);
+    expect(state.activationCount).toBe(0);
+    await page.reload();
+    await expect(developer).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dashboard retains selected mode after failed update", async ({page}) => {
+    const state = await intercept(page);
+    state.failMode = true;
+    await page.goto("/en/dashboard");
+    const group = page.getByRole("group", {name: "Connection mode"});
+    await group.getByRole("button", {name: "Developer"}).click();
+    await expect(group.getByRole("alert")).toContainText("Could not change connection mode.");
+    await expect(group.getByRole("button", {name: "Gaming"})).toHaveAttribute("aria-pressed", "true");
+    expect(state.modeWrites).toEqual(["developer"]);
+});
+
+test("dashboard mode selector fits Persian mobile viewport", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await intercept(page);
+    await page.goto("/dashboard");
+    const group = page.getByRole("group", {name: "حالت اتصال"});
+    await expect(group.getByRole("button", {name: "بازی"})).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", {name: /پراکسی/})).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
