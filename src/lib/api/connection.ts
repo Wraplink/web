@@ -4,7 +4,8 @@ import {apiClient} from "@/lib/api/client";
 
 export type ConnectionMode =
     | "gaming"
-    | "developer";
+    | "developer"
+    | "proxy";
 
 export type ConnectionStatus = {
     connected: boolean;
