@@ -306,6 +306,15 @@
       "ticket": "تیکت پشتیبانی"
     },
     "connectionInfo": {
+      "modeLabel": "حالت اتصال",
+      "developer": "توسعه‌دهنده",
+      "gaming": "بازی",
+      "proxy": "پراکسی",
+      "proxyUnavailable": "به‌زودی",
+      "modeError": "تغییر حالت اتصال ناموفق بود.",
+      "modePending": "در حال تغییر حالت…",
+      "modeUnavailable": "حالت اتصال در دسترس نیست.",
+      "modeSuccess": "حالت اتصال به‌روزرسانی شد.",
       "title": "اطلاعات اتصال",
       "userIp": "IP شما",
       "primaryDns": "DNS اصلی",
