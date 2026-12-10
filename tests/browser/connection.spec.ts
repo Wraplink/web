@@ -281,7 +281,8 @@ test("dashboard switches account mode without activating a disconnected user", a
     const gaming = group.getByRole("button", {name: "Gaming"});
     const developer = group.getByRole("button", {name: "Developer"});
     await expect(gaming).toHaveAttribute("aria-pressed", "true");
-    await expect(group.getByRole("button", {name: /Proxy/})).toBeDisabled();
+    const proxy = group.getByRole("button", {name: "Proxy"});
+    await expect(proxy).toBeEnabled();
     const hold = deferred();
     state.holdMode = hold.promise;
     await developer.click();
@@ -294,6 +295,13 @@ test("dashboard switches account mode without activating a disconnected user", a
     expect(state.activationCount).toBe(0);
     await page.reload();
     await expect(developer).toHaveAttribute("aria-pressed", "true");
+    await proxy.click();
+    await expect(proxy).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Connect with dedicated credentials without registering an IP address.")).toBeVisible();
+    expect(state.modeWrites).toEqual(["developer", "proxy"]);
+    expect(state.activationCount).toBe(0);
+    await page.reload();
+    await expect(proxy).toHaveAttribute("aria-pressed", "true");
 });
 
 test("dashboard retains selected mode after failed update", async ({page}) => {
@@ -314,6 +322,6 @@ test("dashboard mode selector fits Persian mobile viewport", async ({page}) => {
     await page.goto("/dashboard");
     const group = page.getByRole("group", {name: "حالت اتصال"});
     await expect(group.getByRole("button", {name: "بازی"})).toHaveAttribute("aria-pressed", "true");
-    await expect(group.getByRole("button", {name: /پراکسی/})).toBeDisabled();
+    await expect(group.getByRole("button", {name: "پروکسی"})).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
