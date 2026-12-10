@@ -227,7 +227,7 @@ test("configures Proxy without registering a client IP", async ({page}) => {
         return route.fulfill({status: 201, json: {username: "test-credential", password: "test-secret"}});
     });
     await page.goto("/en/connection");
-    await page.getByText("Proxy", {exact: true}).click();
+    await page.locator("#proxy summary").click();
     await expect(page.getByText("proxy-fra.example.invalid:8443")).toBeVisible();
     await page.getByRole("button", {name: "Generate new credentials"}).click();
     await expect(page.getByText("test-credential")).toBeVisible();
