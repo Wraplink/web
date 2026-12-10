@@ -322,7 +322,7 @@
       "perDomainEdge": "Assigned per domain",
       "noEdge": "Not connected",
       "proxySetup": "Set up Proxy",
-      "proxyDescription": "Connect with dedicated credentials without registering an IP address."
+      "proxyDescription": "Authorize this network’s public IP for Proxy access."
     },
     "recentPayments": "Recent Payments",
     "noPayments": "No payments yet.",
@@ -332,12 +332,53 @@
     "loadError": "Could not load your dashboard.",
     "retry": "Retry"
   },
+  "AdminProxyNodes": {
+    "title": "Proxy nodes",
+    "error": "Could not complete the Proxy request.",
+    "noNodes": "No Proxy nodes are registered.",
+    "disabled": "Disabled",
+    "online": "Online",
+    "offline": "Offline",
+    "sessions": "{active} active / {capacity} capacity",
+    "traffic": "{up} uploaded / {down} downloaded",
+    "configure": "Configure",
+    "advertised": "Endpoints shown to users. Match these ports to the node deployment.",
+    "host": "Hostname",
+    "httpPort": "HTTP port",
+    "httpsPort": "HTTPS port",
+    "socksPort": "TLS SOCKS5 port",
+    "disable": "Disable node",
+    "save": "Save",
+    "cancel": "Cancel",
+    "authorizations": "Authorized Proxy IPs",
+    "manageSessions": "Manage and disconnect active sessions",
+    "noAuthorizations": "No active IP authorizations.",
+    "ip": "Public IP",
+    "user": "User ID",
+    "subscription": "Subscription ID",
+    "used": "Subscription usage",
+    "actions": "Actions",
+    "revoke": "Revoke",
+    "confirmRevoke": "Revoke Proxy authorization for {ip}?",
+    "next": "Next page",
+    "first": "First page"
+  },
   "ConnectionPage": {
     "proxy": {
+      "authorizedIp": "Authorized public IP",
+      "advanced": "Advanced credential settings",
+      "used": "{amount} used",
+      "ps5Title": "PS5 setup",
+      "ps5ProxyServer": "Proxy Server",
+      "ps5Use": "Use",
+      "ps5Address": "Address",
+      "ps5Port": "Port",
+      "ps5Instructions": "Click Connect from the console’s network. No username or password is required.",
+      "ps5Limitations": "The HTTP proxy carries supported TCP traffic. UDP and some games may bypass it.",
       "online": "Online",
       "offline": "Offline",
       "title": "Proxy",
-      "description": "Connect with dedicated credentials without registering an IP address.",
+      "description": "Authorize this network’s public IP for Proxy access.",
       "retry": "Retry",
       "loading": "Loading…",
       "inactive": "An active subscription with bandwidth is required to connect.",
@@ -345,7 +386,7 @@
       "remaining": "{amount} remaining",
       "server": "Endpoint",
       "instructions": "Select {protocol} in your client and enter the endpoint and credentials below. Use a client that supports TLS to the proxy.",
-      "unavailable": "No Proxy endpoint is configured.",
+      "unavailable": "No Proxy endpoint is currently available.",
       "rotate": "Generate new credentials",
       "revoke": "Revoke credentials",
       "username": "Username",
@@ -672,7 +713,7 @@
       },
       "proxy": {
         "title": "Proxy",
-        "description": "Connect with dedicated credentials without registering an IP address."
+        "description": "Authorize this network’s public IP for Proxy access."
       }
     }
   },

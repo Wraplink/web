@@ -1,4 +1,5 @@
 "use client";
+import AdminProxyNodes from "./AdminProxyNodes";
 import AdminIPReservations from "./AdminIPReservations";
 import {useAdminCapabilities} from "./adminCapabilities";
 import {Link} from "@/i18n/navigation";
@@ -114,6 +115,7 @@ export default function AdminNetworkContent(){
   <p className="mt-3"><Link href="/admin/network/online-users" className="text-cyan-300 underline">{locale==="fa"?"کاربران آنلاین شبکه":"Online network sessions"}</Link></p>
   {error&&<p role="alert" className="mt-4 text-red-400">{error}</p>}
   {permissions.includes("network_monitor")&&<AdminIPReservations canRelease={canManage} />}
+  {permissions.includes("network_monitor")&&<AdminProxyNodes canManage={canManage} />}
   <section className="mt-8 rounded-xl border border-white/15 p-5">
    <h2 className="font-semibold">{locale==="fa"?"وضعیت کنترلرهای DNS و عامل‌های شبکه":"DNS controllers and Edge Agents"}</h2>
    <p className="mt-2 text-sm text-gray-400">{locale==="fa"?"نمای یکپارچه وضعیت و آخرین فعالیت ثبت‌شده در بک‌اند":"Unified Backend-reported status and last activity"}</p>

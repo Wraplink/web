@@ -177,6 +177,20 @@ export default function ConnectionContent({
         return () => window.clearTimeout(timer);
     }, [loadConnection]);
 
+    useEffect(() => {
+        if (connection?.mode !== "proxy" || transition || modeLoading) return;
+        let current = true;
+        const timer = window.setInterval(() => {
+            void getConnectionStatus().then((status) => {
+                if (current) setConnection(status);
+            }).catch(() => undefined);
+        }, 5000);
+        return () => {
+            current = false;
+            window.clearInterval(timer);
+        };
+    }, [connection?.mode, transition, modeLoading]);
+
     const liveConnection = connection;
     const onlineSessions = sessionStatus?.onlineSessions ?? null;
     const overviewState = getConnectionState(connection, onlineSessions, transition);
@@ -189,7 +203,7 @@ export default function ConnectionContent({
 
     const handlePowerClick = () => {
         if (!connection || connectionLoading) return;
-        if (connection.connected) {
+        if (connection.connected || connection.mode === "proxy") {
             void changeConnection();
         } else {
             setError(null);
@@ -251,7 +265,8 @@ export default function ConnectionContent({
                     case "PUBLIC_IP_REQUIRED":
                     case "PUBLIC_IPV4_REQUIRED":
                         if (!clientIp) {
-                            setIpDialogError(t("ipDialog.publicIpRequired"));
+                            if (connection.mode === "proxy") setError(t("ipDialog.publicIpRequired"));
+                            else setIpDialogError(t("ipDialog.publicIpRequired"));
                             return;
                         }
                         try {
@@ -263,7 +278,14 @@ export default function ConnectionContent({
                         }
                         return;
                     case "CLIENT_IP_IN_USE":
-                        setIpDialogError(t("errors.ipInUse"));
+                        if (connection.mode === "proxy") {
+                            setError(t("errors.ipInUse"));
+                        } else {
+                            setIpDialogError(t("errors.ipInUse"));
+                        }
+                        return;
+                    case "PROXY_UNAVAILABLE":
+                        setError(t("proxy.unavailable"));
                         return;
                     case "NO_USABLE_SUBSCRIPTION":
                         setIpDialogOpen(false);
@@ -364,6 +386,9 @@ export default function ConnectionContent({
             );
 
             await updateConnectionMode(mode);
+            if (mode === "proxy" || previousMode === "proxy") {
+                setConnection(await getConnectionStatus());
+            }
             void refreshEvents();
         } catch (err) {
             console.error(
@@ -476,10 +501,10 @@ export default function ConnectionContent({
                                 <p className="text-sm text-muted-foreground">{t("modes.title")} · {t(`modes.${liveConnection.mode}.title`)}</p>
                                 {liveConnection.clientIp !== "-" && (
                                     <p className="mt-1 text-sm text-muted-foreground">
-                                        {t("connectionDetails.clientIp")} · <bdi className="break-all font-mono text-foreground">{liveConnection.clientIp}</bdi>
+                                        {t(liveConnection.mode === "proxy" ? "proxy.authorizedIp" : "connectionDetails.clientIp")} · <bdi className="break-all font-mono text-foreground">{liveConnection.clientIp}</bdi>
                                     </p>
                                 )}
-                                {liveConnection.connected && (
+                                {liveConnection.connected && liveConnection.mode !== "proxy" && (
                                     <div className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
                                         {(["dnsReady", "agentReady", "sniReady", "routeReady"] as const).map((field) => (
                                             <span key={field} className={`rounded-lg px-2 py-1 text-xs ${liveConnection[field]
@@ -588,7 +613,7 @@ export default function ConnectionContent({
                                 <ModeButton mode="proxy" currentMode={liveConnection.mode} loading={modeLoading} icon={<Network className="h-5 w-5"/>} title={t("modes.proxy.title")} description={t("modes.proxy.description")} onClick={handleModeChange}/>
                             </div>
                             <div className="mt-4">
-                                <ProxyConnection locale={locale}/>
+                                <ProxyConnection locale={locale} selectedMode={liveConnection.mode === "proxy"}/>
                             </div>
                         </section>
 
