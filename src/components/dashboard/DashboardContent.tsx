@@ -2,6 +2,7 @@
 
 import {
     Power,
+    Code2, Gamepad2, Network, Check, Loader2,
     Copy,
     Wallet,
     CalendarDays,
@@ -18,7 +19,7 @@ import {getDashboardSummary, getUserSessionStatus, streamUserSessionStatus, type
 
 import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import {Link} from "@/i18n/navigation";
-import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
+import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, getCurrentMode, updateConnectionMode, type ConnectionMode, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
 import ConnectionIpDialog from "@/components/connection/ConnectionIpDialog";
 import StarterTrialCard from "@/components/dashboard/StarterTrialCard";
 
@@ -37,6 +38,9 @@ export default function DashboardContent({locale}: Props) {
     const fa = locale === "fa";
     const [copied, setCopied] = useState<string | null>(null);
     const ct = useTranslations("ConnectionPage");
+    const [mode, setMode] = useState<ConnectionMode | null>(null);
+    const [modePending, setModePending] = useState<ConnectionMode | null>(null);
+    const [modeError, setModeError] = useState(false);
     const [ipOpen, setIpOpen] = useState(false);
     const [connecting, setConnecting] = useState(false);
     const [ipError, setIpError] = useState<string | null>(null);
@@ -91,6 +95,20 @@ export default function DashboardContent({locale}: Props) {
         finally { setDisconnecting(false); }
     };
 
+    const changeMode = async (next: ConnectionMode) => {
+        if (!mode || mode === next || modePending || connecting || disconnecting || ipOpen) return;
+        setModePending(next);
+        setModeError(false);
+        try {
+            await updateConnectionMode(next);
+            setMode(next);
+        } catch { setModeError(true); }
+        finally {
+            setModePending(null);
+            setReloadKey(key => key + 1);
+        }
+    };
+
     useEffect(() => startSessionLifecycle({
         stream: streamUserSessionStatus,
         poll: getUserSessionStatus,
@@ -110,8 +128,10 @@ export default function DashboardContent({locale}: Props) {
             pending = true;
             try {
                 const response = await getDashboardSummary();
+                const currentMode = await getCurrentMode().catch(() => null);
                 if (active) {
                     setData(response);
+                    setMode(currentMode);
                     setError(false);
                 }
             } catch {
@@ -189,7 +209,7 @@ export default function DashboardContent({locale}: Props) {
                     <div className="flex flex-col items-center gap-4 text-center">
                         <div className="relative grid size-40 place-items-center">
                             <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-2 ${connecting || disconnecting ? "border-violet-400/20 border-t-violet-400 motion-safe:animate-spin" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-400/50 motion-safe:animate-pulse" : "border-violet-400/50 motion-safe:animate-pulse" : "border-gray-400/20"}`}/>
-                            <button type="button" disabled={connecting || disconnecting || error || ipOpen}
+                            <button type="button" disabled={connecting || disconnecting || error || ipOpen || !!modePending}
                                 aria-label={connected ? t("live.disconnectService") : t("actions.connectNow")}
                                 onClick={() => {setCopied(null);setActionError(false);if (connected) void deactivate();else {setIpError(null);setApproval(null);setIpOpen(true);}}}
                                 className={`relative grid size-32 place-items-center rounded-full border-2 text-white transition duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-400 disabled:cursor-not-allowed disabled:opacity-70 ${actionError ? "border-red-400 bg-red-700" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-violet-300 bg-violet-700 shadow-[0_0_35px_rgba(139,92,246,0.35)]" : "border-gray-400 bg-slate-700"}`}>
@@ -209,6 +229,26 @@ export default function DashboardContent({locale}: Props) {
                             <Link href="/connection" locale={locale} className="text-sm font-semibold text-cyan-500 hover:underline">{t("live.manageConnection")}</Link>
                         </div>
                         <div className="space-y-4">
+                            <div className="space-y-2" role="group" aria-label={fa ? "حالت اتصال" : "Connection mode"} aria-busy={!!modePending}>
+                                <p className="text-sm font-medium">{fa ? "حالت اتصال" : "Connection mode"}</p>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {([{id:"developer", Icon:Code2, label:fa?"توسعه‌دهنده":"Developer"}, {id:"gaming", Icon:Gamepad2, label:fa?"بازی":"Gaming"}] as const).map(({id, Icon, label}) => (
+                                        <button key={id} type="button" aria-pressed={mode === id} disabled={!mode || !!modePending || connecting || disconnecting || ipOpen || error}
+                                            onClick={() => void changeMode(id)}
+                                            className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:opacity-60 ${mode === id ? "border-violet-400 bg-violet-500/15" : "border-white/10 hover:bg-white/10"}`}>
+                                            {modePending === id ? <Loader2 className="size-5 motion-safe:animate-spin" aria-hidden="true"/> : <Icon className="size-5" aria-hidden="true"/>}
+                                            <span className="break-words">{label}</span>
+                                            {mode === id && <Check className="size-3" aria-hidden="true"/>}
+                                        </button>
+                                    ))}
+                                    <button type="button" disabled className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-white/10 p-2 text-xs opacity-50">
+                                        <Network className="size-5" aria-hidden="true"/>{fa?"پراکسی":"Proxy"}
+                                        <span>{fa?"به‌زودی":"Coming soon"}</span>
+                                    </button>
+                                </div>
+                                {modeError && <p role="alert" className="text-sm text-red-400">{fa?"تغییر حالت اتصال ناموفق بود.":"Could not change connection mode."}</p>}
+                                <p role="status" className="text-xs opacity-80">{modePending ? (fa?"در حال تغییر حالت…":"Changing mode…") : !mode ? (fa?"حالت اتصال در دسترس نیست.":"Connection mode unavailable.") : ""}</p>
+                            </div>
                             <InfoRow label={t("connectionInfo.userIp")} value={connection.ip}/>
                             {([["primaryDns", connection.dns1], ["secondaryDns", connection.dns2]] as const).map(([key, value]) => (
                                 <div key={key} className="flex items-center gap-2">
