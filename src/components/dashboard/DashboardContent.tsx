@@ -212,9 +212,9 @@ export default function DashboardContent({locale}: Props) {
                     <div className="flex flex-col items-center gap-4 text-center">
                         <div className="relative grid size-40 place-items-center">
                             <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-2 ${connecting || disconnecting ? "border-violet-400/20 border-t-violet-400 motion-safe:animate-spin" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-400/50 motion-safe:animate-pulse" : "border-violet-400/50 motion-safe:animate-pulse" : "border-gray-400/20"}`}/>
-                            <button type="button" disabled={connecting || disconnecting || error || ipOpen || !!modePending}
-                                aria-label={connected ? t("live.disconnectService") : t("actions.connectNow")}
-                                onClick={() => {setCopied(null);setActionError(false);if (connected) void deactivate();else {setIpError(null);setApproval(null);setIpOpen(true);}}}
+                            <button type="button" disabled={connecting || disconnecting || error || ipOpen || !!modePending || !mode}
+                                aria-label={mode === "proxy" ? t("connectionInfo.proxySetup") : connected ? t("live.disconnectService") : t("actions.connectNow")}
+                                onClick={() => {setCopied(null);setActionError(false);if (mode === "proxy") {document.getElementById("dashboard-proxy-setup")?.focus();return;} if (connected) void deactivate();else {setIpError(null);setApproval(null);setIpOpen(true);}}}
                                 className={`relative grid size-32 place-items-center rounded-full border-2 text-white transition duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-400 disabled:cursor-not-allowed disabled:opacity-70 ${actionError ? "border-red-400 bg-red-700" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-violet-300 bg-violet-700 shadow-[0_0_35px_rgba(139,92,246,0.35)]" : "border-gray-400 bg-slate-700"}`}>
                                 <Power className="size-12" aria-hidden="true"/>
                             </button>
@@ -223,7 +223,7 @@ export default function DashboardContent({locale}: Props) {
                             <h2 className="text-xl font-bold">{disconnecting ? t("live.disconnecting") : connecting ? (fa ? "در حال اتصال" : "Connecting") : sessionStatus && sessionStatus.onlineSessions > 0 ? t("live.activeSession") : !connected ? t("live.serviceInactive") : !sessionStatus ? t("live.sessionUnknown") : t("live.noOnlineSessions")}</h2>
                             <p className="mt-1 text-sm text-gray-400">{sessionStatus ? t("live.onlineSessions") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : t("live.waitingStatus")}</p>
                         </div>
-                        <span className="text-sm font-semibold">{connected ? t("live.disconnectService") : t("actions.connectNow")}</span>
+                        <span className="text-sm font-semibold">{mode === "proxy" ? t("connectionInfo.proxySetup") : connected ? t("live.disconnectService") : t("actions.connectNow")}</span>
                         {actionError && <p role="alert" className="text-red-400">{t("live.disconnectFailed")}</p>}
                     </div>
                     <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6">
@@ -238,7 +238,7 @@ export default function DashboardContent({locale}: Props) {
                             <div className="space-y-2" role="group" aria-label={t("connectionInfo.modeLabel")} aria-busy={!!modePending}>
                                 <p className="text-sm font-medium">{t("connectionInfo.modeLabel")}</p>
                                 <div className="grid grid-cols-3 gap-2">
-                                    {([{id:"developer", Icon:Code2, label:t("connectionInfo.developer")}, {id:"gaming", Icon:Gamepad2, label:t("connectionInfo.gaming")}] as const).map(({id, Icon, label}) => (
+                                    {([{id:"developer", Icon:Code2, label:t("connectionInfo.developer")}, {id:"gaming", Icon:Gamepad2, label:t("connectionInfo.gaming")}, {id:"proxy", Icon:Network, label:t("connectionInfo.proxy")}] as const).map(({id, Icon, label}) => (
                                         <button key={id} type="button" aria-pressed={mode === id} disabled={!mode || !!modePending || connecting || disconnecting || ipOpen || error}
                                             onClick={() => void changeMode(id)}
                                             className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:opacity-60 ${mode === id ? "border-violet-400 bg-violet-500/15" : "border-white/10 hover:bg-white/10"}`}>
@@ -247,22 +247,18 @@ export default function DashboardContent({locale}: Props) {
                                             {mode === id && <Check className="size-3" aria-hidden="true"/>}
                                         </button>
                                     ))}
-                                    <button type="button" disabled className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-white/10 p-2 text-xs opacity-50">
-                                        <Network className="size-5" aria-hidden="true"/>{t("connectionInfo.proxy")}
-                                        <span>{t("connectionInfo.proxyUnavailable")}</span>
-                                    </button>
                                 </div>
                                 {modeError && <p role="alert" className="text-sm text-red-400">{t("connectionInfo.modeError")}</p>}
                                 <p role="status" className="text-xs opacity-80">{modePending ? t("connectionInfo.modePending") : !mode ? t("connectionInfo.modeUnavailable") : modeSuccess ? t("connectionInfo.modeSuccess") : ""}</p>
                             </div>
-                            <InfoRow label={t("connectionInfo.userIp")} value={connection.ip}/>
+                            {mode === "proxy" ? <div className="space-y-3"><p className="text-sm text-gray-400">{t("connectionInfo.proxyDescription")}</p><Link id="dashboard-proxy-setup" href="/connection#proxy" locale={locale} className="flex min-h-11 items-center justify-center rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 text-sm font-semibold text-cyan-500 hover:bg-cyan-500/20">{t("connectionInfo.proxySetup")}</Link></div> : <><InfoRow label={t("connectionInfo.userIp")} value={connection.ip}/>
                             {([["primaryDns", connection.dns1], ["secondaryDns", connection.dns2]] as const).map(([key, value]) => (
                                 <div key={key} className="flex items-center gap-2">
                                     <div className="min-w-0 flex-1"><InfoRow label={t(`connectionInfo.${key}`)} value={value}/></div>
                                     <button type="button" disabled={value === "-"} aria-label={(fa ? "کپی " : "Copy ") + t(`connectionInfo.${key}`)} onClick={async () => {try {await navigator.clipboard.writeText(value);setCopied(key);} catch {setCopied("error");}}} className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 text-cyan-500 hover:bg-cyan-500/10 disabled:opacity-40"><Copy className="size-4"/></button>
                                 </div>
                             ))}
-                            <InfoRow label={t("connectionInfo.edgeServer")} value={connection.edge}/>
+                            <InfoRow label={t("connectionInfo.edgeServer")} value={connection.edge}/></>}
                             <p role="status" className="text-sm text-gray-400">{copied === "error" ? (fa ? "کپی انجام نشد" : "Copy failed") : copied ? (fa ? "کپی شد" : "Copied") : ""}</p>
                         </div>
                     </div>
