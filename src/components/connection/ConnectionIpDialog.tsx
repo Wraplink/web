@@ -25,6 +25,9 @@ export default function ConnectionIpDialog({
 }: Props) {
     const t = useTranslations("ConnectionPage.ipDialog");
     const [clientIp, setClientIp] = useState("");
+    const [selection, setSelection] = useState<"detected" | "saved" | "manual">("detected");
+    const [search, setSearch] = useState("");
+    const [manage, setManage] = useState(false);
     const [detectedIp, setDetectedIp] = useState<string>();
     const [savedIps, setSavedIps] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
@@ -35,6 +38,9 @@ export default function ConnectionIpDialog({
     const approvalLinkInput = useRef<HTMLInputElement>(null);
     const [copyResult, setCopyResult] = useState<{url: string; copied: boolean} | null>(null);
     const busy = connecting || deleting !== null;
+    const visibleIps = [...new Set(savedIps)].filter(ip => ip !== detectedIp && ip.includes(search.trim()));
+    const fa = locale === "fa";
+    const label = (en: string, persian: string) => fa ? persian : en;
     const approvalUrl = approval && new URL(
         `${locale === routing.defaultLocale ? "" : `/${locale}`}/connection#approve-ip=${approval.id}`,
         window.location.origin,
@@ -71,7 +77,7 @@ export default function ConnectionIpDialog({
         try {
             await deleteSavedConnectionIp(ip);
             setSavedIps((current) => current.filter((savedIp) => savedIp !== ip));
-            if (clientIp.trim() === ip) selectIp("");
+            if (clientIp.trim() === ip) { selectIp(""); setSelection("detected"); }
         } catch {
             setDeleteFailed(true);
         } finally {
@@ -93,7 +99,7 @@ export default function ConnectionIpDialog({
 
     const submitIp = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!busy && clientIp.trim()) void onConnect(clientIp.trim());
+        if (!busy && (selection === "detected" || clientIp.trim())) void onConnect(selection === "detected" ? undefined : clientIp.trim());
     };
 
     return (
@@ -101,25 +107,40 @@ export default function ConnectionIpDialog({
             <DialogContent dir={locale === "fa" ? "rtl" : "ltr"} showCloseButton={false} className="wraplink-user-dialog max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-md">
                 <DialogTitle>{t("title")}</DialogTitle>
                 <DialogDescription>{t("description")}</DialogDescription>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void onConnect()}>
-                    {t("automatic")} {detectedIp && <bdi className="font-mono">{detectedIp}</bdi>}
-                </Button>
-                <form onSubmit={submitIp} className="space-y-2">
-                    <label htmlFor="connection-ip" className="font-medium">{t("manual")}</label>
-                    <Input
-                        id="connection-ip"
-                        dir="ltr"
-                        value={clientIp}
-                        autoComplete="off"
-                        spellCheck={false}
-                        disabled={busy}
-                        onChange={(event) => selectIp(event.target.value)}
-                    />
-                    <Button type="submit" className="w-full" disabled={busy || !clientIp.trim()}>
-                        {t("connect")}
+                <form onSubmit={submitIp} className="space-y-4">
+                    <fieldset disabled={busy} className="space-y-3">
+                        <legend className="mb-2 font-medium">{label("Choose a network", "انتخاب شبکه")}</legend>
+                        <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-violet-500 has-[:checked]:bg-violet-500/10">
+                            <input type="radio" name="network" checked={selection === "detected"} onChange={() => { setSelection("detected"); selectIp(""); }} className="size-5 accent-violet-600"/>
+                            <span className="flex min-w-0 flex-col gap-1">
+                                <strong>{label("Current network (recommended)", "شبکه فعلی (پیشنهادی)")}</strong>
+                                {detectedIp && <bdi className="font-mono">{detectedIp}</bdi>}
+                                <span className="text-sm text-muted-foreground">{label("Use the public IP of your current connection.", "از آدرس عمومی اینترنت فعلی خود استفاده کنید.")}</span>
+                            </span>
+                        </label>
+                        {savedIps.some(ip => ip !== detectedIp) && <section className="space-y-2">
+                            <h3 className="font-medium">{label("Use a saved network", "استفاده از شبکه ذخیره‌شده")}</h3>
+                            <p className="text-sm text-muted-foreground">{label("Select a saved IP below. You do not need to enter it again, even when using another internet connection.", "یک آدرس ذخیره‌شده را انتخاب کنید. حتی با اینترنت دیگر، نیازی به وارد کردن دوباره آدرس نیست.")}</p>
+                            {savedIps.length > 3 && <Input aria-label={label("Search saved IPs", "جستجوی آدرس‌های ذخیره‌شده")} value={search} onChange={event => setSearch(event.target.value)} placeholder={label("Search saved IPs", "جستجوی آدرس‌ها")}/>}
+                            <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border p-1">
+                                {visibleIps.map(ip => <label key={ip} className="flex cursor-pointer items-center gap-3 rounded-lg p-3 has-[:checked]:bg-violet-500/10">
+                                    <input type="radio" name="network" checked={selection === "saved" && clientIp === ip} onChange={() => { setSelection("saved"); selectIp(ip); }} className="size-5 accent-violet-600"/>
+                                    <bdi className="font-mono">{ip}</bdi>
+                                </label>)}
+                                {!visibleIps.length && <p className="p-2 text-sm text-muted-foreground">{label("No matching networks", "شبکه‌ای یافت نشد")}</p>}
+                            </div>
+                        </section>}
+                        <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-violet-500">
+                            <input type="radio" name="network" checked={selection === "manual"} onChange={() => { setSelection("manual"); selectIp(""); }} className="size-5 accent-violet-600"/>
+                            <span>{label("Use another IP address", "استفاده از آدرس IP دیگر")}</span>
+                        </label>
+                        {selection === "manual" && <Input id="connection-ip" aria-label={t("manual")} dir="ltr" value={clientIp} autoComplete="off" spellCheck={false} onChange={event => selectIp(event.target.value)}/>}
+                    </fieldset>
+                    {selection !== "detected" && <p className="text-sm text-muted-foreground">{label("Approval from the selected network may be required.", "ممکن است تأیید از شبکه انتخاب‌شده لازم باشد.")}</p>}
+                    <Button type="submit" className="min-h-11 w-full" disabled={busy || (selection !== "detected" && !clientIp.trim())}>
+                        {selection === "detected" ? label("Connect to current network", "اتصال به شبکه فعلی") : t("connect")}
                     </Button>
                     {connecting && <p role="status">{t("connecting")}</p>}
-
                 </form>
                 {approvalUrl && (
                     <section className="space-y-2 border-t pt-3">
@@ -143,7 +164,7 @@ export default function ConnectionIpDialog({
                 )}
                 {error && <p role="alert" className="text-destructive">{error}</p>}
                 <section className="space-y-2 border-t pt-3">
-                    <h3 className="font-medium">{t("saved")}</h3>
+                    <Button type="button" variant="ghost" disabled={busy} onClick={() => setManage(value => !value)} aria-expanded={manage}>{label("Manage saved networks", "مدیریت شبکه‌های ذخیره‌شده")}</Button>
                     {loading && <p role="status">{t("loading")}</p>}
                     {loadFailed && (
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -156,19 +177,11 @@ export default function ConnectionIpDialog({
                         </div>
                     )}
                     {!loading && !loadFailed && savedIps.length === 0 && <p>{t("empty")}</p>}
-                    {savedIps.length > 0 && (
+                    {manage && savedIps.length > 0 && (
                         <ul className="max-h-44 space-y-1 overflow-auto">
                             {savedIps.map((ip) => (
                                 <li key={ip} className="flex items-center justify-between gap-2">
-                                    <Button
-                                        type="button"
-                                        variant={clientIp === ip ? "secondary" : "ghost"}
-                                        aria-pressed={clientIp === ip}
-                                        disabled={busy}
-                                        onClick={() => selectIp(ip)}
-                                    >
-                                        <bdi className="font-mono">{ip}</bdi>
-                                    </Button>
+                                    <bdi className="font-mono">{ip}</bdi>
                                     <Button type="button" size="sm" variant="outline" disabled={busy}
                                         aria-label={t("deleteIp", {ip})} onClick={() => void removeIp(ip)}>
                                         {t(deleting === ip ? "deleting" : "delete")}
