@@ -431,6 +431,11 @@
       }
     },
     "ipDialog": {
+      "editNetwork": "ویرایش",
+      "networkName": "نام شبکه (اختیاری)",
+      "networkDescription": "توضیحات (اختیاری)",
+      "metadataFailed": "ذخیره اطلاعات شبکه ناموفق بود. دوباره تلاش کنید.",
+      "saveMetadata": "ذخیره اطلاعات",
       "chooseNetwork": "انتخاب شبکه",
       "currentRecommended": "شبکه فعلی (پیشنهادی)",
       "currentHint": "از آدرس عمومی اینترنت فعلی خود استفاده کنید.",
