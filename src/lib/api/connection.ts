@@ -260,7 +260,7 @@ export async function getCurrentMode(): Promise<ConnectionMode> {
     const mode = response.data.mode;
     if (mode === "smart") return "gaming";
     if (mode === "streaming") return "developer";
-    if (mode !== "gaming" && mode !== "developer") {
+    if (mode !== "gaming" && mode !== "developer" && mode !== "proxy") {
         throw new Error("Unsupported connection mode returned by backend");
     }
     return mode;
