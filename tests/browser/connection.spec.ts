@@ -60,7 +60,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
                 connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
             });
-            case "saved-ips": return json({ips: [clientIp], detectedIp: clientIp});
+            case "saved-ips": return json({ips: [clientIp, "8.8.4.4"], detectedIp: clientIp, networks: [{ip: clientIp, name: "", description: ""}, {ip: "8.8.4.4", name: "Home", description: "Gaming network"}]});
             case "ip-approvals": return json({id: "c77f3596-bd5a-4173-b312-ff92864ae160", expiresAt: "2099-12-09T12:15:00Z"});
             case "events": return json({events: [{id: "event1", type: "success", title: "Connection activated", time: sample.at}]});
             case "sessions": return json({items: state.sessionOnline ? [active] : [], truncated: false});
@@ -154,6 +154,7 @@ test("preserves IP approval, activation and deactivation transitions", async ({p
     await page.getByRole("button", {name: "Connect", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp).first()).toBeVisible();
+    await dialog.getByRole("radio", {name: "Use another IP address"}).check();
     await dialog.locator("#connection-ip").fill(clientIp);
     state.approvalRequired = true;
     await dialog.locator('button[type="submit"]').click();
@@ -191,4 +192,17 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     if (process.env.CONNECTION_SCREENSHOTS) {
         await page.screenshot({path: `${process.env.CONNECTION_SCREENSHOTS}/connection-fa-mobile.png`, fullPage: true, style: "nextjs-portal { display: none; }"});
     }
+});
+
+ test("saved networks are selectable without manual IP entry", async ({page}) => {
+    await intercept(page, false);
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
+    await expect(dialog.getByText("Gaming network", {exact: true})).toBeVisible();
+    await dialog.getByRole("radio", {name: /Home/}).check();
+    await expect(dialog.getByRole("radio", {name: /Home/})).toBeChecked();
+    await expect(dialog.locator("#connection-ip")).toHaveCount(0);
+    await expect(dialog.locator('button[type="submit"]')).toBeEnabled();
 });
