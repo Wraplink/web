@@ -91,7 +91,7 @@ test("updates live count and distinguishes history loading, errors, zero and mis
     await page.goto("/en/connection");
     await expect(page.getByText("Loading session history…")).toBeVisible();
     await expect(page.getByRole("heading", {name: "Connected", exact: true})).toBeVisible();
-    expect(state.requests).toEqual(["24h"]);
+    await expect.poll(() => state.requests).toEqual(["24h"]);
     hold.release();
     const chart = page.getByRole("region", {name: "Session activity"});
     const slider = chart.getByRole("slider");
