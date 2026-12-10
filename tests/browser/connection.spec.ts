@@ -22,6 +22,7 @@ function deferred() {
 
 async function intercept(page: Page, initiallyConnected = true) {
     const state = {
+        network: {ip: "8.8.4.4", name: "Home", description: "Gaming network"}, failMetadata: false,
         connected: initiallyConnected, mode: "gaming", modeWrites: [] as string[], failMode: false, holdMode: Promise.resolve(), ready: true, sse: 1, requests: [] as string[],
         sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
         commandStatus: "pending", failHistory: false, holdHistory: Promise.resolve(),
@@ -74,7 +75,15 @@ async function intercept(page: Page, initiallyConnected = true) {
                 readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
                 connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
             });
-            case "saved-ips": return json({ips: [clientIp], detectedIp: clientIp});
+            case "saved-ips":
+                if (method === "PATCH") {
+                    if (state.failMetadata) return json({}, 503);
+                    const payload = route.request().postDataJSON();
+                    expect(payload.ip).toBe(state.network.ip);
+                    state.network = {...state.network, ...payload};
+                    return route.fulfill({status: 204});
+                }
+                return json({ips: [clientIp, state.network.ip], detectedIp: clientIp, networks: [{ip: clientIp, name: "", description: ""}, state.network]});
             case "ip-approvals": return json({id: "c77f3596-bd5a-4173-b312-ff92864ae160", expiresAt: "2099-12-09T12:15:00Z"});
             case "events": return json({events: [{id: "event1", type: "success", title: "Connection activated", time: sample.at}]});
             case "sessions": return json({items: state.sessionOnline ? [active] : [], truncated: false});
@@ -168,6 +177,7 @@ test("preserves IP approval, activation and deactivation transitions", async ({p
     await page.getByRole("button", {name: "Connect", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp).first()).toBeVisible();
+    await dialog.getByRole("radio", {name: "Use another IP address"}).check();
     await dialog.locator("#connection-ip").fill(clientIp);
     state.approvalRequired = true;
     await dialog.locator('button[type="submit"]').click();
@@ -205,6 +215,41 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     if (process.env.CONNECTION_SCREENSHOTS) {
         await page.screenshot({path: `${process.env.CONNECTION_SCREENSHOTS}/connection-fa-mobile.png`, fullPage: true, style: "nextjs-portal { display: none; }"});
     }
+});
+
+ test("saved networks are selectable without manual IP entry", async ({page}) => {
+    await intercept(page, false);
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
+    await expect(dialog.getByText("Gaming network", {exact: true})).toBeVisible();
+    await dialog.getByRole("radio", {name: /Home/}).check();
+    await expect(dialog.getByRole("radio", {name: /Home/})).toBeChecked();
+    await expect(dialog.locator("#connection-ip")).toHaveCount(0);
+    await expect(dialog.locator('button[type="submit"]')).toBeEnabled();
+});
+
+test("edits saved network metadata, handles failure and reloads persisted details", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
+    await dialog.getByRole("button", {name: "Manage saved networks"}).click();
+    await dialog.getByRole("button", {name: "Edit", exact: true}).last().click();
+    await dialog.getByLabel("Network name (optional)").fill("Office");
+    await dialog.getByLabel("Description (optional)").fill("Development");
+    state.failMetadata = true;
+    await dialog.getByRole("button", {name: "Save details"}).click();
+    await expect(dialog.getByRole("alert")).toContainText("Could not save network details");
+    state.failMetadata = false;
+    await dialog.getByRole("button", {name: "Save details"}).click();
+    await expect(dialog.getByText("Office", {exact: true})).toBeVisible();
+    expect(state.network.description).toBe("Development");
+    await page.reload();
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await expect(page.getByRole("dialog").getByText("Office", {exact: true})).toBeVisible();
 });
 
 test("dashboard switches account mode without activating a disconnected user", async ({page}) => {

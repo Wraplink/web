@@ -202,9 +202,16 @@ export async function confirmConnectionIpApproval(id: string): Promise<void> {
     await postConnectionChange("/api/v1/me/network/ip-approvals/confirm", {id});
 }
 
-export async function getSavedConnectionIps(): Promise<{ips: string[]; detectedIp?: string}> {
-    const {data} = await apiClient.get<{ips: string[]; detectedIp?: string}>("/api/v1/me/network/saved-ips");
+export type SavedNetwork = {ip: string; name: string; description: string};
+export type SavedConnectionIps = {ips: string[]; detectedIp?: string; networks?: SavedNetwork[]};
+
+export async function getSavedConnectionIps(): Promise<SavedConnectionIps> {
+    const {data} = await apiClient.get<SavedConnectionIps>("/api/v1/me/network/saved-ips");
     return data;
+}
+
+export async function updateSavedNetwork(ip: string, metadata: Partial<Pick<SavedNetwork, "name" | "description">>): Promise<void> {
+    await apiClient.patch("/api/v1/me/network/saved-ips", {ip, ...metadata});
 }
 
 export async function deleteSavedConnectionIp(clientIp: string): Promise<void> {
