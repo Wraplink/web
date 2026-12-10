@@ -14,6 +14,7 @@ export type ActiveSession = {
     id: string;
     agentId: string;
     region?: string;
+    mode?: "sni" | "route" | "proxy";
     protocol: string;
     clientIp: string;
     connectedAt: string;

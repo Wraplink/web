@@ -94,11 +94,11 @@ export default function ActiveSessions({locale, count}: {locale: string; count: 
                                 </p>
                                 <dl className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
                                     <div><dt className="text-muted-foreground">{t("ip")}</dt><dd><bdi className="break-all font-mono">{session.clientIp}</bdi></dd></div>
-                                    <div><dt className="text-muted-foreground">{t("protocol")}</dt><dd>{session.protocol.toUpperCase()}</dd></div>
+                                    <div><dt className="text-muted-foreground">{t("protocol")}</dt><dd>{session.mode === "proxy" ? t("proxyProtocol", {transport: session.protocol.toUpperCase()}) : session.protocol.toUpperCase()}</dd></div>
                                     <div><dt className="text-muted-foreground">{t("duration")}</dt><dd>{t("minutes", {count: Math.max(0, Math.floor((Date.parse(session.lastHeartbeat) - Date.parse(session.connectedAt)) / 60_000))})}</dd></div>
                                     <div><dt className="text-muted-foreground">{t("started")}</dt><dd><time dateTime={session.connectedAt}>{dateTime.format(new Date(session.connectedAt))}</time></dd></div>
                                     <div><dt className="text-muted-foreground">{t("heartbeat")}</dt><dd><time dateTime={session.lastHeartbeat}>{dateTime.format(new Date(session.lastHeartbeat))}</time></dd></div>
-                                    <div><dt className="text-muted-foreground">{t("traffic")}</dt><dd>{traffic.format((session.uploadBytes + session.downloadBytes) / 1_000_000)}</dd></div>
+                                    <div><dt className="text-muted-foreground">{t("traffic")}</dt><dd>{session.mode === "proxy" ? t("proxyTraffic", {upload: traffic.format(session.uploadBytes / 1_000_000), download: traffic.format(session.downloadBytes / 1_000_000)}) : traffic.format((session.uploadBytes + session.downloadBytes) / 1_000_000)}</dd></div>
                                 </dl>
                                 <p className="mt-2 break-all text-xs text-muted-foreground">{t("id")} <bdi className="font-mono">{session.id}</bdi></p>
                             </div>

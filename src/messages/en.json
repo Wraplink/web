@@ -332,6 +332,31 @@
     "retry": "Retry"
   },
   "ConnectionPage": {
+    "proxy": {
+      "online": "Online",
+      "offline": "Offline",
+      "title": "Proxy",
+      "description": "Connect with dedicated credentials without registering an IP address.",
+      "retry": "Retry",
+      "loading": "Loading…",
+      "inactive": "An active subscription with bandwidth is required to connect.",
+      "unlimited": "Unlimited bandwidth",
+      "remaining": "{amount} remaining",
+      "server": "Endpoint",
+      "instructions": "Select {protocol} in your client and enter the endpoint and credentials below. Use a client that supports TLS to the proxy.",
+      "unavailable": "No Proxy endpoint is configured.",
+      "rotate": "Generate new credentials",
+      "revoke": "Revoke credentials",
+      "username": "Username",
+      "password": "Password",
+      "copy": "Copy",
+      "show": "Reveal",
+      "hide": "Hide",
+      "saved": "New credentials generated. The previous credentials have been revoked.",
+      "revoked": "Credentials revoked.",
+      "failed": "The Proxy request failed.",
+      "copied": "Copied."
+    },
     "overview": {
       "loading": "Loading connection…",
       "unlimited": "Unlimited",
@@ -352,6 +377,8 @@
       }
     },
     "sessions": {
+      "proxyProtocol": "Proxy / {transport}",
+      "proxyTraffic": "↑ {upload} · ↓ {download}",
       "timeline": "Session activity",
       "range": "Time range",
       "ranges": {

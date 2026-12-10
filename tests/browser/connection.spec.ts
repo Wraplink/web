@@ -114,7 +114,7 @@ test("updates live count and distinguishes history loading, errors, zero and mis
     await page.goto("/en/connection");
     await expect(page.getByText("Loading session history…")).toBeVisible();
     await expect(page.getByRole("heading", {name: "Connected", exact: true})).toBeVisible();
-    expect(state.requests).toEqual(["24h"]);
+    await expect.poll(() => state.requests).toEqual(["24h"]);
     hold.release();
     const chart = page.getByRole("region", {name: "Session activity"});
     const slider = chart.getByRole("slider");
@@ -217,7 +217,29 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     }
 });
 
- test("saved networks are selectable without manual IP entry", async ({page}) => {
+test("configures Proxy without registering a client IP", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
+        {id: "proxy-fra", host: "proxy-fra.example.invalid", socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
+    ]}));
+    await page.route("**/api/v1/me/proxy/credentials", (route) => {
+        if (route.request().method() === "DELETE") return route.fulfill({status: 204});
+        return route.fulfill({status: 201, json: {username: "test-credential", password: "test-secret"}});
+    });
+    await page.goto("/en/connection");
+    await page.getByText("Proxy", {exact: true}).click();
+    await expect(page.getByText("proxy-fra.example.invalid:8443")).toBeVisible();
+    await page.getByRole("button", {name: "Generate new credentials"}).click();
+    await expect(page.getByText("test-credential")).toBeVisible();
+    await expect(page.getByText("test-secret")).toHaveCount(0);
+    await page.getByRole("button", {name: "Reveal"}).click();
+    await expect(page.getByText("test-secret")).toBeVisible();
+    await page.getByRole("button", {name: "Revoke credentials"}).click();
+    await expect(page.getByText("test-credential")).toHaveCount(0);
+    expect(state.activationCount).toBe(0);
+});
+
+test("saved networks are selectable without manual IP entry", async ({page}) => {
     await intercept(page, false);
     await page.goto("/en/connection");
     await page.getByRole("button", {name: "Connect", exact: true}).click();

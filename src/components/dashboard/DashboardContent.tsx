@@ -220,7 +220,7 @@ export default function DashboardContent({locale}: Props) {
                             </button>
                         </div>
                         <div role="status" aria-live="polite">
-                            <h2 className="text-xl font-bold">{disconnecting ? t("live.disconnecting") : connecting ? (fa ? "در حال اتصال" : "Connecting") : !connected ? t("live.serviceInactive") : !sessionStatus ? t("live.sessionUnknown") : sessionStatus.onlineSessions > 0 ? t("live.activeSession") : t("live.noOnlineSessions")}</h2>
+                            <h2 className="text-xl font-bold">{disconnecting ? t("live.disconnecting") : connecting ? (fa ? "در حال اتصال" : "Connecting") : sessionStatus && sessionStatus.onlineSessions > 0 ? t("live.activeSession") : !connected ? t("live.serviceInactive") : !sessionStatus ? t("live.sessionUnknown") : t("live.noOnlineSessions")}</h2>
                             <p className="mt-1 text-sm text-gray-400">{sessionStatus ? t("live.onlineSessions") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : t("live.waitingStatus")}</p>
                         </div>
                         <span className="text-sm font-semibold">{connected ? t("live.disconnectService") : t("actions.connectNow")}</span>
@@ -229,7 +229,10 @@ export default function DashboardContent({locale}: Props) {
                     <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6">
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                             <h2 className="text-xl font-bold">{t("connectionInfo.title")}</h2>
-                            <Link href="/connection" locale={locale} className="text-sm font-semibold text-cyan-500 hover:underline">{t("live.manageConnection")}</Link>
+                            <div className="flex flex-wrap gap-3 text-sm font-semibold text-cyan-500">
+                                <Link href="/connection" locale={locale} className="hover:underline">{t("live.manageConnection")}</Link>
+                                <Link href="/connection#proxy" locale={locale} className="hover:underline">{fa ? "تنظیم پروکسی" : "Set up Proxy"}</Link>
+                            </div>
                         </div>
                         <div className="space-y-4">
                             <div className="space-y-2" role="group" aria-label={t("connectionInfo.modeLabel")} aria-busy={!!modePending}>

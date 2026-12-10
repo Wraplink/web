@@ -30,6 +30,7 @@ import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import ConnectionIpDialog from "./ConnectionIpDialog";
 import ConfirmConnectionIpDialog from "./ConfirmConnectionIpDialog";
 import ActiveSessions from "./ActiveSessions";
+import ProxyConnection from "./ProxyConnection";
 import SessionTimeline from "./SessionTimeline";
 import {getConnectionState} from "./session-presentation";
 
@@ -540,7 +541,7 @@ export default function ConnectionContent({
                                 )}
                             />
 
-                            <div className="mt-4 grid gap-4 md:grid-cols-2">
+                            <div className="mt-4 grid gap-4 md:grid-cols-3">
                                 <ModeButton
                                     mode="gaming"
                                     currentMode={
@@ -584,6 +585,7 @@ export default function ConnectionContent({
                                         handleModeChange
                                     }
                                 />
+                                <ProxyConnection locale={locale}/>
                             </div>
                         </section>
 
