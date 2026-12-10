@@ -431,6 +431,11 @@
       }
     },
     "ipDialog": {
+      "editNetwork": "Edit",
+      "networkName": "Network name (optional)",
+      "networkDescription": "Description (optional)",
+      "metadataFailed": "Could not save network details. Try again.",
+      "saveMetadata": "Save details",
       "chooseNetwork": "Choose a network",
       "currentRecommended": "Current network (recommended)",
       "currentHint": "Use the public IP of your current connection.",
