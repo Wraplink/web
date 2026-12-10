@@ -585,6 +585,9 @@ export default function ConnectionContent({
                                         handleModeChange
                                     }
                                 />
+                                <ModeButton mode="proxy" currentMode={liveConnection.mode} loading={modeLoading} icon={<Network className="h-5 w-5"/>} title={t("modes.proxy.title")} description={t("modes.proxy.description")} onClick={handleModeChange}/>
+                            </div>
+                            <div className="mt-4">
                                 <ProxyConnection locale={locale}/>
                             </div>
                         </section>
