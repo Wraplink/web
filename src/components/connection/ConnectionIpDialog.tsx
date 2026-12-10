@@ -39,8 +39,6 @@ export default function ConnectionIpDialog({
     const [copyResult, setCopyResult] = useState<{url: string; copied: boolean} | null>(null);
     const busy = connecting || deleting !== null;
     const visibleIps = [...new Set(savedIps)].filter(ip => ip !== detectedIp && ip.includes(search.trim()));
-    const fa = locale === "fa";
-    const label = (en: string, persian: string) => fa ? persian : en;
     const approvalUrl = approval && new URL(
         `${locale === routing.defaultLocale ? "" : `/${locale}`}/connection#approve-ip=${approval.id}`,
         window.location.origin,
@@ -109,36 +107,36 @@ export default function ConnectionIpDialog({
                 <DialogDescription>{t("description")}</DialogDescription>
                 <form onSubmit={submitIp} className="space-y-4">
                     <fieldset disabled={busy} className="space-y-3">
-                        <legend className="mb-2 font-medium">{label("Choose a network", "انتخاب شبکه")}</legend>
+                        <legend className="mb-2 font-medium">{t("chooseNetwork")}</legend>
                         <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-violet-500 has-[:checked]:bg-violet-500/10">
                             <input type="radio" name="network" checked={selection === "detected"} onChange={() => { setSelection("detected"); selectIp(""); }} className="size-5 accent-violet-600"/>
                             <span className="flex min-w-0 flex-col gap-1">
-                                <strong>{label("Current network (recommended)", "شبکه فعلی (پیشنهادی)")}</strong>
+                                <strong>{t("currentRecommended")}</strong>
                                 {detectedIp && <bdi className="font-mono">{detectedIp}</bdi>}
-                                <span className="text-sm text-muted-foreground">{label("Use the public IP of your current connection.", "از آدرس عمومی اینترنت فعلی خود استفاده کنید.")}</span>
+                                <span className="text-sm text-muted-foreground">{t("currentHint")}</span>
                             </span>
                         </label>
                         {savedIps.some(ip => ip !== detectedIp) && <section className="space-y-2">
-                            <h3 className="font-medium">{label("Use a saved network", "استفاده از شبکه ذخیره‌شده")}</h3>
-                            <p className="text-sm text-muted-foreground">{label("Select a saved IP below. You do not need to enter it again, even when using another internet connection.", "یک آدرس ذخیره‌شده را انتخاب کنید. حتی با اینترنت دیگر، نیازی به وارد کردن دوباره آدرس نیست.")}</p>
-                            {savedIps.length > 3 && <Input aria-label={label("Search saved IPs", "جستجوی آدرس‌های ذخیره‌شده")} value={search} onChange={event => setSearch(event.target.value)} placeholder={label("Search saved IPs", "جستجوی آدرس‌ها")}/>}
+                            <h3 className="font-medium">{t("useSaved")}</h3>
+                            <p className="text-sm text-muted-foreground">{t("savedHint")}</p>
+                            {savedIps.length > 3 && <Input aria-label={t("searchSaved")} value={search} onChange={event => setSearch(event.target.value)} placeholder={t("searchPlaceholder")}/>}
                             <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border p-1">
                                 {visibleIps.map(ip => <label key={ip} className="flex cursor-pointer items-center gap-3 rounded-lg p-3 has-[:checked]:bg-violet-500/10">
                                     <input type="radio" name="network" checked={selection === "saved" && clientIp === ip} onChange={() => { setSelection("saved"); selectIp(ip); }} className="size-5 accent-violet-600"/>
                                     <bdi className="font-mono">{ip}</bdi>
                                 </label>)}
-                                {!visibleIps.length && <p className="p-2 text-sm text-muted-foreground">{label("No matching networks", "شبکه‌ای یافت نشد")}</p>}
+                                {!visibleIps.length && <p className="p-2 text-sm text-muted-foreground">{t("noMatches")}</p>}
                             </div>
                         </section>}
                         <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-violet-500">
                             <input type="radio" name="network" checked={selection === "manual"} onChange={() => { setSelection("manual"); selectIp(""); }} className="size-5 accent-violet-600"/>
-                            <span>{label("Use another IP address", "استفاده از آدرس IP دیگر")}</span>
+                            <span>{t("anotherIp")}</span>
                         </label>
                         {selection === "manual" && <Input id="connection-ip" aria-label={t("manual")} dir="ltr" value={clientIp} autoComplete="off" spellCheck={false} onChange={event => selectIp(event.target.value)}/>}
                     </fieldset>
-                    {selection !== "detected" && <p className="text-sm text-muted-foreground">{label("Approval from the selected network may be required.", "ممکن است تأیید از شبکه انتخاب‌شده لازم باشد.")}</p>}
+                    {selection !== "detected" && <p className="text-sm text-muted-foreground">{t("approvalHint")}</p>}
                     <Button type="submit" className="min-h-11 w-full" disabled={busy || (selection !== "detected" && !clientIp.trim())}>
-                        {selection === "detected" ? label("Connect to current network", "اتصال به شبکه فعلی") : t("connect")}
+                        {selection === "detected" ? t("connectCurrent") : t("connect")}
                     </Button>
                     {connecting && <p role="status">{t("connecting")}</p>}
                 </form>
@@ -164,7 +162,7 @@ export default function ConnectionIpDialog({
                 )}
                 {error && <p role="alert" className="text-destructive">{error}</p>}
                 <section className="space-y-2 border-t pt-3">
-                    <Button type="button" variant="ghost" disabled={busy} onClick={() => setManage(value => !value)} aria-expanded={manage}>{label("Manage saved networks", "مدیریت شبکه‌های ذخیره‌شده")}</Button>
+                    <Button type="button" variant="ghost" disabled={busy} onClick={() => setManage(value => !value)} aria-expanded={manage}>{t("manageSaved")}</Button>
                     {loading && <p role="status">{t("loading")}</p>}
                     {loadFailed && (
                         <div className="flex flex-wrap items-center justify-between gap-2">
