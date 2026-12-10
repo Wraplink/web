@@ -30,6 +30,7 @@ import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import ConnectionIpDialog from "./ConnectionIpDialog";
 import ConfirmConnectionIpDialog from "./ConfirmConnectionIpDialog";
 import ActiveSessions from "./ActiveSessions";
+import ProxyConnection from "./ProxyConnection";
 import SessionTimeline from "./SessionTimeline";
 import {getConnectionState} from "./session-presentation";
 
@@ -584,14 +585,7 @@ export default function ConnectionContent({
                                         handleModeChange
                                     }
                                 />
-                                <div aria-disabled="true" className="rounded-xl border border-white/10 bg-white/5 p-4 opacity-70">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <ShieldCheck className="h-5 w-5"/>
-                                        <span className="rounded-full bg-white/10 px-2 py-1 text-xs">{locale==="fa"?"به‌زودی":"Coming soon"}</span>
-                                    </div>
-                                    <h3 className="mt-3 font-semibold">{locale==="fa"?"پروکسی":"Proxy"}</h3>
-                                    <p className="mt-1 text-sm text-white/60">{locale==="fa"?"اتصال با نام کاربری و رمز اختصاصی از طریق SOCKS5 و HTTP CONNECT":"Connect using dedicated credentials over SOCKS5 and HTTP CONNECT."}</p>
-                                </div>
+                                <ProxyConnection locale={locale}/>
                             </div>
                         </section>
 

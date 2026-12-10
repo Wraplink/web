@@ -10,6 +10,10 @@ type Session = {
   AgentID: string;
   AgentSessionID: string;
   UserID: string;
+  SubscriptionID: string;
+  ConnectedAt: string;
+  UploadBytes: number;
+  DownloadBytes: number;
   ClientIP: string;
   Mode: string;
   Protocol: string;
@@ -22,6 +26,8 @@ export default function AdminOnlineUsersContent() {
   const canManage = useAdminCapabilities().includes("network_manage");
   const locale = useLocale();
   const fa = locale === "fa";
+  const bytes = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});
+  const minutes = new Intl.NumberFormat(locale, {style: "unit", unit: "minute"});
   const [sessions, setSessions] = useState<Session[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -51,7 +57,7 @@ export default function AdminOnlineUsersContent() {
 
   async function disconnect(session: Session) {
     if (busy || !reason.trim()) return;
-    const confirmText = fa ? "اتصال انتخاب‌شده قطع شود؟" : "Disconnect this SNI connection?";
+    const confirmText = fa ? "اتصال انتخاب‌شده قطع شود؟" : "Disconnect this connection?";
     if (!window.confirm(confirmText)) return;
     setBusy(session.ID);
     try {
@@ -100,17 +106,18 @@ export default function AdminOnlineUsersContent() {
           <thead><tr className="border-b border-white/15 text-start">
             <th className="p-3">{fa ? "کاربر" : "User"}</th>
             <th className="p-3">IP</th><th className="p-3">{fa ? "عامل" : "Agent"}</th>
-            <th className="p-3">{fa ? "حالت" : "Mode"}</th><th className="p-3">{fa ? "آخرین گزارش" : "Last report"}</th>
+            <th className="p-3">{fa ? "حالت" : "Mode"}</th><th className="p-3">{fa ? "مصرف و مدت" : "Usage and duration"}</th><th className="p-3">{fa ? "آخرین گزارش" : "Last report"}</th>
             {canManage && <th className="p-3">{fa ? "عملیات" : "Action"}</th>}
           </tr></thead>
           <tbody>{sessions.map(session => <tr key={session.ID} className="border-b border-white/10">
-            <td className="p-3 font-mono text-xs">{session.UserID}</td>
+            <td className="p-3 font-mono text-xs">{session.UserID}<div title={fa ? "اشتراک" : "Subscription"} className="mt-1 text-muted-foreground">{session.SubscriptionID}</div></td>
             <td className="p-3">{session.ClientIP}</td>
             <td className="p-3">{session.AgentID}</td>
             <td className="p-3">{session.Mode}/{session.Protocol}</td>
+            <td className="p-3"><bdi>↑ {bytes.format(session.UploadBytes / 1e6)} · ↓ {bytes.format(session.DownloadBytes / 1e6)}</bdi><div>{minutes.format(Math.max(0, Math.floor((Date.parse(session.LastReportAt) - Date.parse(session.ConnectedAt)) / 60000)))}</div></td>
             <td className="p-3">{new Date(session.LastReportAt).toLocaleString(locale)}</td>
             {canManage && <td className="p-3">
-              {session.Mode === "sni" && session.Protocol === "tcp" && session.State === "online" &&
+              {(session.Mode === "sni" || session.Mode === "proxy") && session.Protocol === "tcp" && session.State === "online" &&
                 <button type="button" disabled={!!busy || !reason.trim() || commands[session.ID]?.status === "pending"}
                   onClick={() => void disconnect(session)} className="rounded border px-3 py-1 disabled:opacity-50">
                   {fa ? "قطع اتصال" : "Disconnect"}
