@@ -1,0 +1,194 @@
+import {expect, test, type Page} from "@playwright/test";
+
+const sessionID = "9a7a5aaa-1c1c-4600-9103-8dbceac64ca7";
+const commandID = "04811c53-939c-4c97-81ce-234df39ed41d";
+const clientIp = "203.0.113.15";
+const active = {
+    id: sessionID, agentId: "fra-edge-1", region: "Frankfurt", protocol: "tcp", clientIp,
+    connectedAt: "2026-12-09T12:15:00Z", lastHeartbeat: "2026-12-09T12:24:30Z",
+    status: "online", canDisconnect: true, uploadBytes: 120_000, downloadBytes: 2_000_000, pendingCommandId: null,
+};
+const sample = {at: "2026-12-09T12:00:00Z", count: 2, observations: 10};
+const confirmedZero = {at: "2026-12-09T12:05:00Z", count: 0, observations: 10};
+const missing = {at: "2026-12-09T12:10:00Z", count: null, observations: 0};
+const anotherSample = {at: "2026-12-09T12:15:00Z", count: 1, observations: 10};
+const history = {points: [sample, confirmedZero, missing, anotherSample], peak: 2, average: 1, bucketSeconds: 300};
+
+function deferred() {
+    let release!: () => void;
+    const promise = new Promise<void>((resolve) => { release = resolve; });
+    return {promise, release};
+}
+
+async function intercept(page: Page, initiallyConnected = true) {
+    const state = {
+        connected: initiallyConnected, ready: true, sse: 1, requests: [] as string[],
+        sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
+        commandStatus: "pending", failHistory: false, holdHistory: Promise.resolve(),
+        holdActivation: Promise.resolve(), holdDeactivation: Promise.resolve(), approvalRequired: false,
+    };
+    await page.route("**/api/v1/**", async (route) => {
+        const url = new URL(route.request().url());
+        const method = route.request().method();
+        const leaf = url.pathname.split("/").filter(Boolean).at(-1);
+        if (leaf === "session-stream") {
+            const status = {onlineSessions: state.sessionOnline ? state.sse : 0, lastAdminDisconnectAt: null};
+            return route.fulfill({contentType: "text/event-stream", body: `data: ${JSON.stringify(status)}\n\n`});
+        }
+        const json = (body: object, status = 200) => route.fulfill({status, json: body});
+        switch (leaf) {
+            case "refresh": return json({accessToken: "browser-test-token"});
+            case "me": return url.pathname.includes("/admin/")
+                ? json({permissions: []})
+                : json({id: "test-user", full_name: "Test User", email: "test@example.invalid"});
+            case "mode": return json({mode: "gaming"});
+            case "entitlement":
+                if (method === "POST") {
+                    state.activationCount++;
+                    await state.holdActivation;
+                    if (state.approvalRequired) return json({code: "CLIENT_IP_MISMATCH"}, 409);
+                    state.connected = true;
+                }
+                if (method === "DELETE") {
+                    await state.holdDeactivation;
+                    state.connected = false;
+                    return json({});
+                }
+                return state.connected ? json({status: "active", clientIp, planCode: "starter", remainingBytes: 102400, expiresAt: "2027-01-09T00:00:00Z"}) : json({}, 404);
+            case "access": return json({
+                status: "active", dnsRegistryReady: state.ready, planCode: "starter", remainingBytes: 102400,
+                readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
+                connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
+            });
+            case "saved-ips": return json({ips: [clientIp], detectedIp: clientIp});
+            case "ip-approvals": return json({id: "c77f3596-bd5a-4173-b312-ff92864ae160", expiresAt: "2099-12-09T12:15:00Z"});
+            case "events": return json({events: [{id: "event1", type: "success", title: "Connection activated", time: sample.at}]});
+            case "sessions": return json({items: state.sessionOnline ? [active] : [], truncated: false});
+            case "session-history": {
+                const range = url.searchParams.get("range");
+                state.requests.push(range ?? "");
+                await state.holdHistory;
+                if (state.failHistory) return json({}, 503);
+                if (range === "7d") return json({...history, points: [missing], peak: null, average: null});
+                if (range === "30d") return json({...history, points: [confirmedZero, missing], peak: 0, average: 0});
+                return json(history);
+            }
+            case "disconnect":
+                expect(route.request().headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
+                state.postCount++;
+                return json({commandId: commandID, status: "pending"}, 202);
+            case commandID: return json({commandId: commandID, status: state.commandStatus});
+            default: return json({});
+        }
+    });
+    return state;
+}
+
+test("updates live count and distinguishes history loading, errors, zero and missing observations", async ({page}) => {
+    const state = await intercept(page);
+    const hold = deferred();
+    state.holdHistory = hold.promise;
+    await page.goto("/en/connection");
+    await expect(page.getByText("Loading session history…")).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Connected", exact: true})).toBeVisible();
+    expect(state.requests).toEqual(["24h"]);
+    hold.release();
+    const chart = page.getByRole("region", {name: "Session activity"});
+    const slider = chart.getByRole("slider");
+    await slider.focus();
+    await slider.press("Home");
+    await expect(slider).toHaveAttribute("aria-valuetext", /2 active at peak/);
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", /0 active at peak/);
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", /No observation/);
+    if (process.env.CONNECTION_SCREENSHOTS) {
+        await page.screenshot({path: `${process.env.CONNECTION_SCREENSHOTS}/connection-en-desktop.png`, fullPage: true, style: "nextjs-portal { display: none; }"});
+    }
+
+    state.sse = 2;
+    await expect(chart.getByText("Active now").locator("..").getByText("2", {exact: true})).toBeVisible();
+    await chart.getByRole("button", {name: "7 days"}).click();
+    await expect(chart.getByText("No observations in this time range.")).toBeVisible();
+    state.failHistory = true;
+    await chart.getByRole("button", {name: "30 days"}).click();
+    await expect(chart.getByRole("alert")).toContainText("Could not load session history.");
+    state.failHistory = false;
+    await chart.getByRole("button", {name: "Retry"}).click();
+    await expect(chart.getByText("Peak", {exact: true}).locator("..").getByText("0", {exact: true})).toBeVisible();
+    await expect(chart.getByRole("slider")).toBeVisible();
+    expect(state.requests).toEqual(["24h", "7d", "30d", "30d"]);
+});
+
+test("confirms disconnect, handles a failed attempt and refreshes after acknowledgement", async ({page}) => {
+    const state = await intercept(page);
+    await page.goto("/en/connection");
+    const list = page.getByRole("region", {name: "Active sessions"});
+    const button = list.getByRole("button", {name: "Disconnect session on fra-edge-1"});
+    await button.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", {name: "Cancel"})).toBeFocused();
+    await dialog.getByRole("button", {name: "Cancel"}).click();
+    expect(state.postCount).toBe(0);
+    await button.click();
+    await dialog.getByRole("button", {name: "Disconnect session", exact: true}).click();
+    await expect(list.getByRole("status")).toContainText("Disconnect pending");
+    state.commandStatus = "failed";
+    await expect(list.getByText("The edge could not disconnect this session.")).toBeVisible();
+    await button.click();
+    state.commandStatus = "pending";
+    await dialog.getByRole("button", {name: "Disconnect session", exact: true}).click();
+    await expect(list.getByRole("status")).toContainText("Disconnect pending");
+    state.commandStatus = "succeeded";
+    state.sessionOnline = false;
+    await expect(list.getByText("Session disconnected.")).toBeVisible();
+    await expect(list.getByText("There are no active sessions.")).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Access provisioned · no active sessions"})).toBeVisible();
+    expect(state.postCount).toBe(2);
+});
+
+test("preserves IP approval, activation and deactivation transitions", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/connection");
+    await expect(page.getByRole("heading", {name: "Disconnected", exact: true})).toBeVisible();
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(clientIp).first()).toBeVisible();
+    await dialog.locator("#connection-ip").fill(clientIp);
+    state.approvalRequired = true;
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog.locator("#ip-approval-link")).toHaveValue(/#approve-ip=/);
+    const connect = deferred();
+    state.holdActivation = connect.promise;
+    state.approvalRequired = false;
+    await dialog.locator('button[type="submit"]').click();
+    await expect(page.locator("main h2", {hasText: "Connecting…"})).toBeVisible();
+    connect.release();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("heading", {name: "Access provisioned · no active sessions"})).toBeVisible();
+    const disconnect = deferred();
+    state.holdDeactivation = disconnect.promise;
+    await page.getByRole("button", {name: "Disconnect", exact: true}).click();
+    await expect(page.getByRole("heading", {name: "Disconnecting…", exact: true})).toBeVisible();
+    disconnect.release();
+    await expect(page.getByRole("heading", {name: "Disconnected", exact: true})).toBeVisible();
+    expect(state.activationCount).toBe(2);
+});
+
+test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await page.addInitScript(() => localStorage.setItem("wraplink-theme", "arctic-frost"));
+    const state = await intercept(page);
+    state.ready = false;
+    await page.goto("/connection");
+    await expect(page.locator("main.wraplink-connection")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByRole("heading", {name: "آمادگی محدود"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "فعالیت نشست‌ها"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "نشست‌های فعال"})).toBeVisible();
+    await expect(page.getByRole("slider")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    if (process.env.CONNECTION_SCREENSHOTS) {
+        await page.screenshot({path: `${process.env.CONNECTION_SCREENSHOTS}/connection-fa-mobile.png`, fullPage: true, style: "nextjs-portal { display: none; }"});
+    }
+});

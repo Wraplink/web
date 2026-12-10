@@ -25,6 +25,7 @@ export type ConnectionStatus = {
     clientIp: string;
     planCode: string;
     remainingBytes: number | null;
+    unlimitedBandwidth?: boolean;
     expiresAt: string | null;
 };
 
@@ -67,6 +68,7 @@ type BackendAccessInfo = {
     dataLimitBytes: number;
     usedBytes: number;
     remainingBytes: number;
+    unlimitedBandwidth?: boolean;
     startsAt: string;
     expiresAt: string;
     connection?: {
@@ -88,6 +90,7 @@ type BackendEntitlement = {
     dataLimitBytes: number;
     usedBytes: number;
     remainingBytes: number;
+    unlimitedBandwidth?: boolean;
     startsAt: string;
     expiresAt: string;
     activatedAt: string;
@@ -161,6 +164,7 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
         clientIp: entitlement.clientIp,
         planCode: access?.planCode ?? entitlement.planCode,
         remainingBytes: access?.remainingBytes ?? entitlement.remainingBytes,
+        unlimitedBandwidth: access?.unlimitedBandwidth ?? entitlement.unlimitedBandwidth,
         expiresAt: access?.expiresAt ?? entitlement.expiresAt,
     };
 }

@@ -48,3 +48,9 @@ jobs:
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:7080
         run: npm run build
+
+      - name: Install Chromium for connection browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Test connection management in Chromium
+        run: npx playwright test
