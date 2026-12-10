@@ -242,7 +242,8 @@ html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-su
 .wraplink-user-zone .bg-cyan-400 {background-color:var(--wl-accent)}
 .wraplink-user-zone .bg-white\/5 {background-color:color-mix(in srgb,var(--wl-surface) 82%,white 8%)}
 
-/* User dialogs are portaled to the body and inherit the dashboard palette from html. */
+/* The connection page and portaled dialogs use the selected dashboard skin. */
+.wraplink-connection,
 .wraplink-user-dialog {
   --foreground: #f8fafc;
   --background: var(--wl-bg);
@@ -260,9 +261,22 @@ html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-su
   --destructive: #fda4af;
 }
 
-html[data-wraplink-theme="arctic-frost"] .wraplink-user-dialog {
+.wraplink-connection {
+  --card: color-mix(in srgb, var(--wl-surface) 85%, var(--wl-bg));
+  --card-foreground: var(--foreground);
+  --connection-accent: #c4b5fd;
+  --connection-cyan: #67e8f9;
+  --connection-success: #6ee7b7;
+  --connection-warning: #fde68a;
+}
+
+html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-user-dialog) {
   --foreground: #142338;
   --destructive: #9f1239;
+  --connection-accent: #5b21b6;
+  --connection-cyan: #0e7490;
+  --connection-success: #047857;
+  --connection-warning: #92400e;
 }
 
 /* Persian customer area only: Vazirmatn with accessible dashboard typography. */

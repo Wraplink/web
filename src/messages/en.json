@@ -323,6 +323,75 @@
     "retry": "Retry"
   },
   "ConnectionPage": {
+    "overview": {
+      "loading": "Loading connection…",
+      "unlimited": "Unlimited",
+      "states": {
+        "active": "Connected",
+        "provisioned": "Access provisioned · no active sessions",
+        "degraded": "Limited readiness",
+        "disconnected": "Disconnected",
+        "connecting": "Connecting…",
+        "disconnecting": "Disconnecting…",
+        "unavailable": "Status unavailable"
+      },
+      "readiness": {
+        "dnsReady": "DNS",
+        "agentReady": "Edge agent",
+        "sniReady": "SNI",
+        "routeReady": "Full route"
+      }
+    },
+    "sessions": {
+      "timeline": "Session activity",
+      "range": "Time range",
+      "ranges": {
+        "24h": "24 hours",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "current": "Active now",
+      "peak": "Peak",
+      "average": "Average",
+      "historyError": "Could not load session history.",
+      "retry": "Retry",
+      "historyEmpty": "No observations in this time range.",
+      "unavailable": "Session history unavailable.",
+      "loadingHistory": "Loading session history…",
+      "bucketPeak": "Observed peak per interval",
+      "explore": "Select a time on the chart",
+      "noObservation": "No observation",
+      "tooltipCount": "{count, number} active at peak · {observations, plural, one {# observation} other {# observations}}",
+      "activeList": "Active sessions",
+      "commandPending": "Disconnect pending…",
+      "commandUnavailable": "Checking disconnect status. The last check failed.",
+      "command": {
+        "pending": "Disconnect pending…",
+        "succeeded": "Session disconnected.",
+        "failed": "The edge could not disconnect this session.",
+        "expired": "The disconnect request expired."
+      },
+      "loadingSessions": "Loading active sessions…",
+      "noActive": "There are no active sessions.",
+      "listError": "Could not refresh active sessions.",
+      "truncated": "Showing the 100 most recently started sessions.",
+      "online": "Online",
+      "ip": "Client IP",
+      "protocol": "Protocol",
+      "duration": "Reported duration",
+      "minutes": "{count, plural, =0 {Less than a minute} one {# minute} other {# minutes}}",
+      "started": "Started",
+      "heartbeat": "Last heartbeat",
+      "traffic": "Reported traffic",
+      "id": "Session ID",
+      "disconnectFor": "Disconnect session on {agent}",
+      "disconnect": "Disconnect session",
+      "unsupported": "Individual disconnect unavailable",
+      "confirmTitle": "Disconnect this session?",
+      "confirmDescription": "This will ask edge agent {agent} to end the selected session. Your network access remains active.",
+      "submitError": "Could not request the disconnect. Try again.",
+      "cancel": "Cancel"
+    },
     "powerCard": {
       "connect": "Connect",
       "disconnect": "Disconnect",
@@ -466,6 +535,8 @@
       }
     },
     "events": {
+      "titles": {"activated": "Connection activated", "disconnected": "Connection disconnected", "gaming": "Connection mode changed to Gaming", "developer": "Connection mode changed to Developer"},
+      "states": {"success": "Completed", "warning": "Warning", "info": "Information"},
       "title": "Connection Events",
       "description": "Recent activity related to your WrapLink connection.",
       "connected": "Connected to DE-FRA-01",
@@ -530,11 +601,11 @@
       "title": "Connection Mode",
       "gaming": {
         "title": "Gaming",
-        "description": "Direct DNS address answers to available WrapLink edges."
+        "description": "Uses WrapLink DNS routing by default, with exceptions for blocked domains and domains set to normal resolution."
       },
       "developer": {
         "title": "Developer",
-        "description": "Selective routing based on configured domain policies."
+        "description": "Resolves domains according to their registered DNS policies."
       }
     }
   },

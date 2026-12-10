@@ -4,6 +4,7 @@ import {
     Activity,
     CheckCircle2,
     Clipboard,
+    ChevronDown,
     Cloud,
     Globe2,
     Loader2,
@@ -24,8 +25,13 @@ import {
 import {useTranslations} from "next-intl";
 import {z} from "zod";
 
+import {getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus} from "@/lib/api/dashboard";
+import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import ConnectionIpDialog from "./ConnectionIpDialog";
 import ConfirmConnectionIpDialog from "./ConfirmConnectionIpDialog";
+import ActiveSessions from "./ActiveSessions";
+import SessionTimeline from "./SessionTimeline";
+import {getConnectionState} from "./session-presentation";
 
 import {
     connect,
@@ -58,6 +64,14 @@ export default function ConnectionContent({
     locale,
 }: Props) {
     const t = useTranslations("ConnectionPage");
+    const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
+    useEffect(() => startSessionLifecycle({
+        stream: streamUserSessionStatus,
+        poll: getUserSessionStatus,
+        onStatus: setSessionStatus,
+        onDisconnect: () => { setSessionStatus(null); },
+    }), []);
+
 
     const [connection, setConnection] =
         useState<ConnectionStatus | null>(null);
@@ -75,6 +89,8 @@ export default function ConnectionContent({
 
     const [connectionLoading, setConnectionLoading] =
         useState(false);
+
+    const [transition, setTransition] = useState<"connecting" | "disconnecting" | null>(null);
 
     const [error, setError] =
         useState<string | null>(null);
@@ -94,13 +110,6 @@ export default function ConnectionContent({
     const [modeLoading, setModeLoading] =
         useState(false);
 
-    /*
-     * BACKEND TODO:
-     * Replace initial API loading with the real Go backend.
-     *
-     * GET /api/v1/connection/status
-     * GET /api/v1/connection/events
-     */
     const refreshEvents = useCallback(async () => {
         setEventsLoading(true);
         try {
@@ -167,23 +176,9 @@ export default function ConnectionContent({
         return () => window.clearTimeout(timer);
     }, [loadConnection]);
 
-    /*
-     * Realtime connection information.
-     *
-     * BACKEND TODO:
-     * Replace the mock realtime hook with:
-     *
-     * WebSocket:
-     * wss://api.wraplink.com/api/v1/connection/stream
-     *
-     * or:
-     *
-     * SSE:
-     * GET /api/v1/connection/stream
-     */
-    // No client telemetry is available yet. Preserve the backend's assigned
-    // edge information instead of replacing it with a mock value.
-    const liveConnection: ConnectionStatus | null = connection;
+    const liveConnection = connection;
+    const onlineSessions = sessionStatus?.onlineSessions ?? null;
+    const overviewState = getConnectionState(connection, onlineSessions, transition);
     const [dnsTestServer, secondaryDnsTestServer] = liveConnection?.connected
         ? [liveConnection.primaryDns, liveConnection.secondaryDns]
             .map((address) => address.trim())
@@ -209,6 +204,7 @@ export default function ConnectionContent({
 
         try {
             setConnectionLoading(true);
+            setTransition(connection.connected ? "disconnecting" : "connecting");
             setError(null);
             setConnectErrorCode(null);
             setIpDialogError(null);
@@ -285,6 +281,7 @@ export default function ConnectionContent({
             setError(t("errors.connectionFailedDetailed"));
         } finally {
             setConnectionLoading(false);
+            setTransition(null);
         }
     };
 
@@ -413,12 +410,12 @@ export default function ConnectionContent({
 
     if (loading) {
         return (
-            <ConnectionLoading/>
+            <ConnectionLoading locale={locale}/>
         );
     }
 
     return (
-        <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+        <main dir={locale === "fa" ? "rtl" : "ltr"} className="wraplink-connection min-h-screen text-foreground px-4 py-8 sm:px-6 lg:px-8">
             <ConfirmConnectionIpDialog locale={locale} onApproved={async () => {
                 setIpDialogOpen(false);
                 setIpApproval(null);
@@ -437,28 +434,18 @@ export default function ConnectionContent({
                 />
             )}
             <div className="mx-auto max-w-7xl">
-                {/* Header */}
-                <div
-                    className={
-                        locale === "fa"
-                            ? "mb-8 text-right"
-                            : "mb-8 text-left"
-                    }
-                >
-                    <div className="mb-2 flex items-center gap-3">
-                        <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-2">
-                            <Wifi className="h-6 w-6 text-cyan-400"/>
+                <header className="mb-8 text-start">
+                    <div className="mb-2 flex items-center gap-3 ps-14 lg:ps-0">
+                        <div className="hidden rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-2 lg:block">
+                            <Wifi className="h-6 w-6 text-cyan-400" aria-hidden="true"/>
                         </div>
-
-                        <h1 className="text-3xl font-bold tracking-tight">
-                            {t("title")}
-                        </h1>
+                        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("title")}</h1>
                     </div>
 
-                    <p className="text-sm text-white/50">
+                    <p className="text-sm text-muted-foreground">
                         {t("subtitle")}
                     </p>
-                </div>
+                </header>
 
                 {/* Error */}
                 {error && (
@@ -471,7 +458,7 @@ export default function ConnectionContent({
                                 ) : (
                                     <>
                                         <button type="button" onClick={() => void loadConnection()} disabled={connectionLoading} className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50">{t("errors.tryAgain")}</button>
-                                        <a href={`/${locale}/support`} className="rounded-lg border border-white/30 px-4 py-2">{t("errors.supportTicket")}</a>
+                                        <a href={`/${locale}/support`} className="rounded-lg border border-border px-4 py-2">{t("errors.supportTicket")}</a>
                                     </>
                                 )}
                             </div>
@@ -479,71 +466,51 @@ export default function ConnectionContent({
                     </div>
                 )}
 
-                {!liveConnection && !loading && (
-                    <div className="mb-5 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4" role="status">
-                        <p className="mb-3 text-sm text-amber-100">Connection status is unavailable. No connection state is assumed.</p>
-                        <button type="button" onClick={() => void loadConnection()} className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950">
-                            Retry status check
-                        </button>
-                    </div>
-                )}
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                    <ConnectionPowerCard state={overviewState} connected={liveConnection?.connected ?? false}
+                                         disabled={connectionLoading || !liveConnection} onToggle={handlePowerClick}
+                                         count={onlineSessions} locale={locale}>
+                        {liveConnection ? (
+                            <>
+                                <p className="text-sm text-muted-foreground">{t("modes.title")} · {t(`modes.${liveConnection.mode}.title`)}</p>
+                                {liveConnection.clientIp !== "-" && (
+                                    <p className="mt-1 text-sm text-muted-foreground">
+                                        {t("connectionDetails.clientIp")} · <bdi className="break-all font-mono text-foreground">{liveConnection.clientIp}</bdi>
+                                    </p>
+                                )}
+                                {liveConnection.connected && (
+                                    <div className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
+                                        {(["dnsReady", "agentReady", "sniReady", "routeReady"] as const).map((field) => (
+                                            <span key={field} className={`rounded-lg px-2 py-1 text-xs ${liveConnection[field]
+                                                ? "bg-emerald-500/10 text-(--connection-success)"
+                                                : "bg-amber-500/10 text-(--connection-warning)"}`}>
+                                                {t(`overview.readiness.${field}`)} · {t(liveConnection[field] ? "readiness.available" : "readiness.unavailable")}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <button type="button" onClick={() => void loadConnection()} className="mt-3 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950">
+                                {t("errors.tryAgain")}
+                            </button>
+                        )}
+                    </ConnectionPowerCard>
+                    <DnsCard primaryDns={liveConnection?.primaryDns ?? "-"} secondaryDns={liveConnection?.secondaryDns ?? "-"} onCopy={copyValue}/>
+                </div>
 
-                {liveConnection?.connected && !liveConnection.dnsReady && (
-                    <div className="mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100" role="status">
-                        {t("errors.dnsNotReady")}
-                    </div>
-                )}
-
-                {liveConnection?.connected && (
-                    <div className="mb-5 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/70" role="status">
-                        <p>{t("readiness.edgeAgent")}: {t(liveConnection.agentReady ? "readiness.available" : "readiness.unavailableOrUnverified")}</p>
-                        <p>{t("readiness.sni")}: {t(liveConnection.sniReady ? "readiness.available" : "readiness.unavailable")} · {t("readiness.fullRoute")}: {t(liveConnection.routeReady ? "readiness.available" : "readiness.unavailable")}</p>
-                        <p className="text-xs text-white/40">{t("readiness.controlPlaneNote")}</p>
-                    </div>
-                )}
+                <SessionTimeline locale={locale} current={onlineSessions}/>
+                <ActiveSessions locale={locale} count={onlineSessions}/>
 
                 {liveConnection && (
                     <>
-                        {/* Top grid */}
-                        <div className="grid gap-6 lg:grid-cols-3">
-                            <ConnectionPowerCard
-                                connected={
-                                    liveConnection.connected
-                                }
-                                dnsReady={liveConnection.dnsReady}
-                                loading={
-                                    connectionLoading
-                                }
-                                onToggle={
-                                    handlePowerClick
-                                }
-                            />
-
-                            <StatusCard
-                                connection={
-                                    liveConnection
-                                }
-                            />
-
-                            <DnsCard
-                                primaryDns={liveConnection.primaryDns}
-                                secondaryDns={liveConnection.secondaryDns}
-                                onCopy={copyValue}
-                            />
-                        </div>
-
                         {/* Connection details sourced from the account's network access. */}
                         <section className="mt-6">
                             <SectionHeader
                                 icon={<Globe2 className="h-5 w-5"/>}
                                 title={t("connectionDetails.title")}
                             />
-                            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <InfoCard
-                                    icon={<Network className="h-5 w-5"/>}
-                                    label={t("connectionDetails.clientIp")}
-                                    value={liveConnection.clientIp}
-                                />
+                            <div className="mt-4 grid gap-4 sm:grid-cols-3">
                                 <InfoCard
                                     icon={<ShieldCheck className="h-5 w-5"/>}
                                     label={t("connectionDetails.plan")}
@@ -552,7 +519,7 @@ export default function ConnectionContent({
                                 <InfoCard
                                     icon={<Activity className="h-5 w-5"/>}
                                     label={t("connectionDetails.remainingData")}
-                                    value={formatConnectionBytes(liveConnection.remainingBytes, locale)}
+                                    value={liveConnection.unlimitedBandwidth ? t("overview.unlimited") : formatConnectionBytes(liveConnection.remainingBytes, locale)}
                                 />
                                 <InfoCard
                                     icon={<RefreshCw className="h-5 w-5"/>}
@@ -560,9 +527,6 @@ export default function ConnectionContent({
                                     value={formatConnectionExpiry(liveConnection.expiresAt, locale)}
                                 />
                             </div>
-                            <p className="mt-3 text-xs text-white/40">
-                                {t("connectionDetails.note")}
-                            </p>
                         </section>
 
                         {/* Connection mode */}
@@ -632,16 +596,13 @@ export default function ConnectionContent({
                         </section>
 
                         {/* Diagnostics */}
-                        <section id="connection-diagnostics" className="mt-8 scroll-mt-24">
-                            <SectionHeader
-                                icon={
-                                    <ShieldCheck className="h-5 w-5"/>
-                                }
-                                title={t(
-                                    "diagnostics.title"
-                                )}
-                            />
-                            <p className="mt-3 text-sm text-white/40">
+                        <details id="connection-diagnostics" className="group mt-8 scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-violet-500">
+                                <ShieldCheck className="size-5 text-(--connection-cyan)" aria-hidden="true"/>
+                                {t("diagnostics.title")}
+                                <ChevronDown className="ms-auto size-5 motion-safe:transition-transform group-open:rotate-180" aria-hidden="true"/>
+                            </summary>
+                            <p className="mt-3 text-sm text-muted-foreground">
                                 {t("diagnostics.scopeNote")}
                             </p>
 
@@ -704,7 +665,7 @@ export default function ConnectionContent({
                                     runningLabel={t("diagnostics.running")}
                                 />
                             </div>
-                        </section>
+                        </details>
                     </>
                 )}
 
@@ -720,17 +681,17 @@ export default function ConnectionContent({
                     />
 
                     {eventsLoading && events.length === 0 ? (
-                        <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-8 text-center text-sm text-white/40">
+                        <div className="mt-4 rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
                             {t("events.loading")}
                         </div>
                     ) : events.length === 0 && !eventsError ? (
-                        <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-8 text-center text-sm text-white/40">
+                        <div className="mt-4 rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
                             {t(
                                 "events.empty"
                             )}
                         </div>
                     ) : (
-                        <div className="mt-4 space-y-3">
+                        <ol className="mt-4 space-y-3 border-s border-border ms-3 ps-5">
                             {events.map(
                                 (event) => (
                                     <EventCard
@@ -744,10 +705,10 @@ export default function ConnectionContent({
                                     />
                                 )
                             )}
-                        </div>
+                        </ol>
                     )}
                     {eventsError && (
-                        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/5 px-5 py-3 text-sm text-yellow-200">
+                        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/5 px-5 py-3 text-sm text-(--connection-warning)">
                             <span>{t("events.loadError")}</span>
                             <button type="button" onClick={() => void refreshEvents()} className="rounded-lg border border-yellow-400/30 px-3 py-1 hover:bg-yellow-400/10">
                                 {t("events.retry")}
@@ -756,7 +717,7 @@ export default function ConnectionContent({
                     )}
                     {eventsCursor && !eventsLoading && (
                         <div className="mt-4 flex justify-center">
-                            <button type="button" onClick={() => void loadMoreEvents()} disabled={eventsLoadingMore} className="rounded-xl border border-white/15 bg-white/5 px-5 py-2 text-sm text-white/80 hover:bg-white/10 disabled:opacity-50">
+                            <button type="button" onClick={() => void loadMoreEvents()} disabled={eventsLoadingMore} className="rounded-xl border border-border bg-muted px-5 py-2 text-sm text-foreground hover:bg-white/10 disabled:opacity-50">
                                 {eventsLoadingMore ? t("events.loading") : t("events.loadMore")}
                             </button>
                         </div>
@@ -771,15 +732,16 @@ export default function ConnectionContent({
 /* Loading                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function ConnectionLoading() {
+function ConnectionLoading({locale}: {locale: string}) {
+    const t = useTranslations("ConnectionPage.overview");
     return (
-        <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+        <main dir={locale === "fa" ? "rtl" : "ltr"} className="wraplink-connection min-h-screen text-foreground px-4 py-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-7xl">
                 <div className="flex min-h-[60vh] items-center justify-center">
-                    <div className="flex items-center gap-3 text-white/60">
-                        <Loader2 className="h-6 w-6 animate-spin text-cyan-400"/>
+                    <div className="flex items-center gap-3 text-muted-foreground">
+                        <Loader2 className="h-6 w-6 motion-safe:animate-spin text-cyan-400"/>
                         <span>
-                            Loading connection...
+                            {t("loading")}
                         </span>
                     </div>
                 </div>
@@ -804,7 +766,7 @@ function ErrorBanner({
             <div className="flex items-center gap-3">
                 <XCircle className="h-5 w-5 shrink-0 text-red-400"/>
 
-                <p className="text-sm text-red-200">
+                <p className="text-sm text-destructive">
                     {message}
                 </p>
             </div>
@@ -812,7 +774,7 @@ function ErrorBanner({
             <button
                 type="button"
                 onClick={onClose}
-                className="text-xs text-white/50 transition hover:text-white"
+                className="text-xs text-muted-foreground transition hover:text-foreground"
             >
                 ×
             </button>
@@ -849,221 +811,47 @@ function SectionHeader({
 /* -------------------------------------------------------------------------- */
 
 function ConnectionPowerCard({
-                                 connected,
-                                 dnsReady,
-                                 loading,
-                                 onToggle,
-                             }: {
+    state, connected, disabled, count, locale, onToggle, children,
+}: {
+    state: ReturnType<typeof getConnectionState>;
     connected: boolean;
-    dnsReady: boolean;
-    loading: boolean;
+    disabled: boolean;
+    count: number | null;
+    locale: string;
     onToggle: () => void;
+    children: React.ReactNode;
 }) {
     const t = useTranslations("ConnectionPage");
-    const state = connected ? (dnsReady ? "ready" : "dnsUnavailable") : "inactive";
+    const busy = state === "connecting" || state === "disconnecting";
+    const active = state === "active";
+    const accent = active ? "text-(--connection-success)" : state === "degraded"
+        ? "text-(--connection-warning)" : "text-(--connection-accent)";
 
     return (
-        <section className="rounded-3xl border border-white/10 bg-black/20 p-6">
-            <div className="flex flex-col items-center justify-center py-6">
-                <div className="relative">
-                    {/* Outer animated rings */}
-                    {connected && dnsReady && (
-                        <>
-                            <span
-                                className="
-                                    absolute
-                                    inset-0
-                                    rounded-full
-                                    border
-                                    border-cyan-400/50
-                                    animate-ping
-                                    pointer-events-none
-                                "
-                            />
-
-                            <span
-                                className="
-                                    absolute
-                                    -inset-3
-                                    rounded-full
-                                    border
-                                    border-cyan-400/20
-                                    animate-pulse
-                                    pointer-events-none
-                                "
-                            />
-                        </>
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={onToggle}
-                        disabled={loading}
+        <section className="grid items-center gap-6 rounded-3xl border border-border bg-card bg-linear-to-br from-violet-500/10 via-transparent to-cyan-500/10 p-5 text-card-foreground sm:p-7 lg:grid-cols-[auto_1fr]">
+            <div className="relative mx-auto">
+                {active && <span className="pointer-events-none absolute inset-0 rounded-full border border-emerald-500/50 motion-safe:animate-ping"/>}
+                <button type="button" disabled={disabled} onClick={onToggle}
                         aria-label={t(connected ? "powerCard.disconnect" : "powerCard.connect")}
-                        className={`
-                            relative
-                            z-10
-                            flex
-                            h-32
-                            w-32
-                            items-center
-                            justify-center
-                            rounded-full
-                            border
-                            transition-all
-                            duration-300
-
-                            ${
-                            connected && dnsReady
-                                ? `
-                                        border-cyan-400/70
-                                        bg-cyan-400/10
-                                        shadow-[0_0_50px_rgba(34,211,238,0.45)]
-                                    `
-                                : `
-                                        border-white/10
-                                        bg-white/5
-                                        hover:border-cyan-400/50
-                                        hover:bg-cyan-400/5
-                                        hover:shadow-[0_0_30px_rgba(34,211,238,0.15)]
-                                    `
-                        }
-
-                            disabled:cursor-not-allowed
-                            disabled:opacity-60
-                        `}
-                    >
-                        {/* Inner glow */}
-                        {connected && dnsReady && (
-                            <span
-                                className="
-                                    absolute
-                                    inset-3
-                                    rounded-full
-                                    bg-cyan-400/10
-                                    animate-pulse
-                                "
-                            />
-                        )}
-
-                        {/* Inner border */}
-                        <span
-                            className={`
-                                absolute
-                                inset-3
-                                rounded-full
-                                border
-                                transition-colors
-                                ${
-                                connected && dnsReady
-                                    ? "border-cyan-400/40"
-                                    : "border-white/10"
-                            }
-                            `}
-                        />
-
-                        {/* Power icon */}
-                        {loading ? (
-                            <Loader2
-                                className="
-                                    relative
-                                    z-20
-                                    h-10
-                                    w-10
-                                    animate-spin
-                                    text-cyan-400
-                                "
-                            />
-                        ) : (
-                            <Power
-                                className={`
-                                    relative
-                                    z-20
-                                    h-12
-                                    w-12
-                                    transition-all
-                                    duration-300
-                                    ${
-                                    connected && dnsReady
-                                        ? "text-cyan-400 drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]"
-                                        : "text-white/50 group-hover:text-cyan-400"
-                                }
-                                `}
-                            />
-                        )}
-                    </button>
+                        className={`relative grid size-28 place-items-center rounded-full border-2 border-current bg-card shadow-lg motion-safe:transition sm:size-32 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500 disabled:opacity-70 ${accent}`}>
+                    {busy ? <Loader2 className="size-10 motion-safe:animate-spin" aria-hidden="true"/>
+                        : <Power className="size-10" aria-hidden="true"/>}
+                </button>
+            </div>
+            <div className="min-w-0 text-center lg:text-start">
+                <div role="status">
+                    <h2 className={`text-xl font-semibold ${accent}`}>{t(`overview.states.${state}`)}</h2>
                 </div>
-
-                <div className="mt-7 text-center">
-                    <div
-                        className={`
-                            mx-auto
-                            mb-3
-                            h-2.5
-                            w-2.5
-                            rounded-full
-                            transition-all
-                            ${
-                            connected && dnsReady
-                                ? "bg-cyan-400 shadow-[0_0_15px_rgba(34,211,238,1)] animate-pulse"
-                                : "bg-white/20"
-                        }
-                        `}
-                    />
-
-                    <h2 className="text-xl font-semibold">
-                        {t(`statusCard.states.${state}.title`)}
-                    </h2>
-
-                    <p className="mt-1 text-sm text-white/40">
-                        {t(`powerCard.descriptions.${state}`)}
-                    </p>
-                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                    {t("sessions.current")} · <strong className="font-semibold tabular-nums text-foreground">
+                        {count === null ? "—" : new Intl.NumberFormat(locale).format(count)}
+                    </strong>
+                </p>
+                {children}
             </div>
         </section>
     );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Status card                                                                 */
-/* -------------------------------------------------------------------------- */
-
-function StatusCard({
-    connection,
-}: {
-    connection: ConnectionStatus;
-}) {
-    const t = useTranslations("ConnectionPage.statusCard");
-    const status = !connection.connected ? "inactive"
-        : connection.readinessReason === "READINESS_UNAVAILABLE" ? "unknown"
-        : connection.dnsReady ? "ready" : "dnsUnavailable";
-
-    return (
-        <section className="rounded-3xl border border-white/10 bg-black/20 p-6">
-            <div className="flex items-start justify-between gap-4">
-                <div>
-                    <p className="text-sm text-white/70">{t("label")}</p>
-                    <h3 className="mt-1 text-xl font-semibold">{t(`states.${status}.title`)}</h3>
-                </div>
-                {status === "ready" ? (
-                    <CheckCircle2 aria-hidden="true" className="h-7 w-7 shrink-0 text-cyan-400"/>
-                ) : (
-                    <XCircle aria-hidden="true" className="h-7 w-7 shrink-0 text-white/50"/>
-                )}
-            </div>
-            <p className="mt-4 text-sm leading-6 text-white/75">{t(`states.${status}.description`)}</p>
-            {status === "ready" && (
-                <a href="#connection-diagnostics" className="mt-3 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-cyan-300 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-400">
-                    {t("diagnostics")}
-                </a>
-            )}
-        </section>
-    );
-}
-
-/* -------------------------------------------------------------------------- */
-/* DNS card                                                                    */
-/* -------------------------------------------------------------------------- */
 
 function DnsCard({
     primaryDns,
@@ -1077,17 +865,13 @@ function DnsCard({
     const t = useTranslations("ConnectionPage.dnsCard");
 
     return (
-        <section className="rounded-3xl border border-white/10 bg-black/20 p-6">
+        <section className="rounded-3xl border border-border bg-card p-6">
             <div className="mb-5 flex items-center gap-3">
                 <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-2">
                     <Network className="h-5 w-5 text-cyan-400"/>
                 </div>
 
                 <div>
-                    <p className="text-sm text-white/40">
-                        DNS
-                    </p>
-
                     <h3 className="font-semibold">
                         {t("title")}
                     </h3>
@@ -1143,16 +927,17 @@ function ModeButton({
         <button
             type="button"
             disabled={loading}
+            aria-pressed={active}
             onClick={() => onClick(mode)}
             className={`
 relative rounded-2xl border p-5
-text-left transition-all
+text-start motion-safe:transition-all
 disabled:cursor-not-allowed
 disabled:opacity-60
 ${
     active
         ? "border-cyan-400/40 bg-cyan-400/10 shadow-[0_0_30px_rgba(34,211,238,0.08)]"
-        : "border-white/10 bg-black/20 hover:border-white/20 hover:bg-white/5"
+        : "border-border bg-card hover:border-cyan-500/50 hover:bg-muted"
 }
 `}
         >
@@ -1163,7 +948,7 @@ rounded-xl p-3
 ${
     active
         ? "bg-cyan-400/10 text-cyan-400"
-        : "bg-white/5 text-white/50"
+        : "bg-muted text-muted-foreground"
 }
 `}
                 >
@@ -1181,7 +966,7 @@ ${
                         )}
                     </div>
 
-                    <p className="mt-1 text-sm leading-6 text-white/40">
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
                         {description}
                     </p>
                 </div>
@@ -1218,14 +1003,14 @@ function DnsTestCard({
     };
 
     return (
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 sm:p-5">
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
             <div className="flex items-start gap-3">
                 <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-cyan-400">
                     <Network aria-hidden="true" className="h-5 w-5"/>
                 </div>
                 <div className="min-w-0 flex-1">
                     <h3 className="font-semibold">{t("title")}</h3>
-                    <p className="mt-1 text-sm leading-6 text-white/75">
+                    <p className="mt-1 text-sm leading-6 text-foreground">
                         {t("description", {domain: dnsTestDomain})}
                     </p>
                 </div>
@@ -1235,7 +1020,7 @@ function DnsTestCard({
                 <>
                     <div className="mt-4 space-y-3">
                         {commands.map(({label, command}) => (
-                            <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-3">
+                            <div key={label} className="min-w-0 rounded-xl border border-border bg-muted p-3">
                                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                     <p className="text-sm font-medium"><bdi dir="ltr">{label}</bdi></p>
                                     <button
@@ -1248,18 +1033,18 @@ function DnsTestCard({
                                         {t("copy")}
                                     </button>
                                 </div>
-                                <code dir="ltr" className="mt-2 block select-all rounded-lg bg-black/25 p-3 text-left text-xs leading-relaxed text-white/90 wrap-anywhere">
+                                <code dir="ltr" className="mt-2 block select-all rounded-lg bg-black/25 p-3 text-left text-xs leading-relaxed text-foreground wrap-anywhere">
                                     {command}
                                 </code>
-                                <div role="status" aria-atomic="true" className="text-sm text-white/85">
+                                <div role="status" aria-atomic="true" className="text-sm text-foreground">
                                     {copyStatus?.command === command && <p className="mt-2">{t(copyStatus.result)}</p>}
                                 </div>
                             </div>
                         ))}
                     </div>
-                    <p className="mt-4 text-sm leading-6 text-white/75">{t("mobile")}</p>
-                    <details className="mt-3 text-sm text-white/70">
-                        <summary className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-3 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400">{t("console.title")}</summary>
+                    <p className="mt-4 text-sm leading-6 text-foreground">{t("mobile")}</p>
+                    <details className="mt-3 text-sm text-muted-foreground">
+                        <summary className="min-h-11 cursor-pointer rounded-lg border border-border px-3 py-3 font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400">{t("console.title")}</summary>
                         <dl className="mt-2 space-y-1">
                             <div className="flex flex-wrap gap-x-2">
                                 <dt>{t("console.primary")}</dt>
@@ -1272,15 +1057,15 @@ function DnsTestCard({
                                 </div>
                             )}
                         </dl>
-                        <h4 className="mt-3 font-medium text-white">PS4</h4>
+                        <h4 className="mt-3 font-medium text-foreground">PS4</h4>
                         <p className="mt-1">{t("console.ps4")}</p>
-                        <h4 className="mt-3 font-medium text-white">PS5</h4>
+                        <h4 className="mt-3 font-medium text-foreground">PS5</h4>
                         <p className="mt-1">{t("console.ps5")}</p>
                         <p className="mt-2">{t("console.test")}</p>
                     </details>
                 </>
             ) : (
-                <p className="mt-4 text-sm text-white/60">{t("unavailable")}</p>
+                <p className="mt-4 text-sm text-muted-foreground">{t("unavailable")}</p>
             )}
         </div>
     );
@@ -1310,7 +1095,7 @@ function DiagnosticCard({
     runningLabel: string;
 }) {
     return (
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
+        <div className="rounded-2xl border border-border bg-card p-5">
             <div className="flex items-start gap-4">
                 <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 p-3 text-cyan-400">
                     {icon}
@@ -1321,24 +1106,24 @@ function DiagnosticCard({
                         {title}
                     </h3>
 
-                    <p className="mt-1 text-sm leading-6 text-white/40">
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
                         {description}
                     </p>
                 </div>
             </div>
 
             {result && (
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
+                <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
                     {result.success ? (
                         <CheckCircle2 className="h-4 w-4 text-cyan-400"/>
                     ) : (
                         <XCircle className="h-4 w-4 text-red-400"/>
                     )}
 
-                    <div className="min-w-0 text-sm text-white/70">
+                    <div className="min-w-0 text-sm text-muted-foreground">
                         <p className="break-words">{result.value}</p>
                         {typeof result.latency === "number" && result.success && (
-                            <p className="mt-1 text-xs text-white/40">
+                            <p className="mt-1 text-xs text-muted-foreground">
                                 {result.latency.toFixed(1)} ms
                             </p>
                         )}
@@ -1350,11 +1135,11 @@ function DiagnosticCard({
                 type="button"
                 disabled={loading}
                 onClick={() => onRun(type)}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium transition hover:border-cyan-400/30 hover:bg-cyan-400/5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-muted px-4 py-2.5 text-sm font-medium transition hover:border-cyan-400/30 hover:bg-cyan-400/5 disabled:cursor-not-allowed disabled:opacity-50"
             >
                 {loading ? (
                     <>
-                        <Loader2 className="h-4 w-4 animate-spin"/>
+                        <Loader2 className="h-4 w-4 motion-safe:animate-spin"/>
                         {runningLabel}
                     </>
                 ) : (
@@ -1382,13 +1167,13 @@ function InfoCard({
     value: string;
 }) {
     return (
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
+        <div className="rounded-2xl border border-border bg-card p-5">
             <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-lg bg-white/5 p-2 text-cyan-400">
+                <div className="rounded-lg bg-muted p-2 text-cyan-400">
                     {icon}
                 </div>
 
-                <span className="text-sm text-white/40">
+                <span className="text-sm text-muted-foreground">
                     {label}
                 </span>
             </div>
@@ -1416,14 +1201,14 @@ function DnsRow({
     onCopy: (value: string) => void;
 }) {
     return (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-3">
             <div className="min-w-0">
-                <p className="text-xs text-white/40">
+                <p className="text-xs text-muted-foreground">
                     {label}
                 </p>
 
                 <p className="mt-1 min-h-5 truncate font-mono text-sm">
-                    {value === "-" ? "" : value}
+                    <bdi>{value === "-" ? "—" : value}</bdi>
                 </p>
             </div>
 
@@ -1431,7 +1216,7 @@ function DnsRow({
                 type="button"
                 disabled={value === "-"}
                 onClick={() => onCopy(value)}
-                className="shrink-0 rounded-lg p-2 text-white/40 transition hover:bg-white/5 hover:text-cyan-400 disabled:cursor-not-allowed disabled:opacity-30"
+                className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-cyan-400 disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={copyLabel}
             >
                 <Clipboard className="h-4 w-4"/>
@@ -1451,35 +1236,31 @@ function EventCard({
     event: ConnectionEvent;
     locale: string;
 }) {
-    const icon =
-        event.type === "success"
-            ? (
-                <CheckCircle2 className="h-5 w-5 text-cyan-400"/>
-            )
-            : event.type === "warning"
-                ? (
-                    <XCircle className="h-5 w-5 text-yellow-400"/>
-                )
-                : (
-                    <Activity className="h-5 w-5 text-white/50"/>
-                );
+    const t = useTranslations("ConnectionPage.events");
+    const titleKey = {
+        "Connection activated": "activated",
+        "Connection disconnected": "disconnected",
+        "Connection mode changed to gaming": "gaming",
+        "Connection mode changed to developer": "developer",
+    } as const;
+    const eventTitle = Object.hasOwn(titleKey, event.title) ? t(`titles.${titleKey[event.title as keyof typeof titleKey]}`) : event.title;
+    const Icon = event.type === "success" ? CheckCircle2 : event.type === "warning" ? XCircle : Activity;
+    const color = event.type === "success" ? "text-(--connection-success)"
+        : event.type === "warning" ? "text-(--connection-warning)" : "text-muted-foreground";
 
     return (
-        <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-black/20 px-5 py-4">
-            <div className="shrink-0">
-                {icon}
+        <li className="relative rounded-2xl border border-border bg-card px-4 py-3">
+            <span className={`absolute -start-9 top-3 grid size-7 place-items-center rounded-full border border-border bg-card ${color}`}>
+                <Icon className="size-4" aria-hidden="true"/>
+            </span>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="break-words text-sm font-medium">{eventTitle}</p>
+                <span className={`text-xs ${color}`}>{t(`states.${event.type}`)}</span>
             </div>
-
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                    {event.title}
-                </p>
-
-                <p className="mt-1 text-xs text-white/40">
-                    {formatConnectionEventTime(event.time, locale)}
-                </p>
-            </div>
-        </div>
+            <time className="mt-1 block text-xs text-muted-foreground" dateTime={event.time}>
+                {formatConnectionEventTime(event.time, locale)}
+            </time>
+        </li>
     );
 }
 
