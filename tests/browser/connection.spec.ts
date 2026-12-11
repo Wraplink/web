@@ -25,6 +25,8 @@ async function intercept(page: Page, initiallyConnected = true) {
         network: {ip: "8.8.4.4", name: "Home", description: "Gaming network"}, failMetadata: false,
         connected: initiallyConnected, mode: "gaming", modeWrites: [] as string[], failMode: false, holdMode: Promise.resolve(), ready: true, sse: 1, requests: [] as string[],
         sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
+        requestedIps: [] as (string | undefined)[],
+        extraNetworks: [] as {ip: string; name: string; description: string}[],
         commandStatus: "pending", failHistory: false, holdHistory: Promise.resolve(),
         holdActivation: Promise.resolve(), holdDeactivation: Promise.resolve(), approvalRequired: false,
     };
@@ -60,6 +62,7 @@ async function intercept(page: Page, initiallyConnected = true) {
             case "entitlement":
                 if (method === "POST") {
                     state.activationCount++;
+                    state.requestedIps.push(route.request().postDataJSON()?.clientIp);
                     await state.holdActivation;
                     if (state.approvalRequired) return json({code: "CLIENT_IP_MISMATCH"}, 409);
                     state.connected = true;
@@ -75,7 +78,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
                 connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
             });
-            case "saved-ips":
+            case "saved-ips": {
                 if (method === "PATCH") {
                     if (state.failMetadata) return json({}, 503);
                     const payload = route.request().postDataJSON();
@@ -83,7 +86,9 @@ async function intercept(page: Page, initiallyConnected = true) {
                     state.network = {...state.network, ...payload};
                     return route.fulfill({status: 204});
                 }
-                return json({ips: [clientIp, state.network.ip], detectedIp: clientIp, networks: [{ip: clientIp, name: "", description: ""}, state.network]});
+                const networks = [{ip: clientIp, name: "", description: ""}, state.network, ...state.extraNetworks];
+                return json({ips: networks.map(network => network.ip), detectedIp: clientIp, networks});
+            }
             case "ip-approvals": return json({id: "c77f3596-bd5a-4173-b312-ff92864ae160", expiresAt: "2099-12-09T12:15:00Z"});
             case "nodes": return json([]);
             case "events": return json({events: [{id: "event1", type: "success", title: "Connection activated", time: sample.at}]});
@@ -241,7 +246,7 @@ test("configures Proxy without registering a client IP", async ({page}) => {
     expect(state.activationCount).toBe(0);
 });
 
-test("connects Proxy directly and displays credential-free PS5 settings", async ({page}) => {
+test("confirms the Proxy IP and displays credential-free PS5 settings", async ({page}) => {
     const state = await intercept(page, false);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
@@ -252,6 +257,10 @@ test("connects Proxy directly and displays credential-free PS5 settings", async 
     await page.getByRole("button", {name: /^Proxy/}).click();
     await expect(page.getByRole("heading", {name: "PS5 setup"})).toBeVisible();
     await page.getByRole("button", {name: "Connect", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
+    expect(state.activationCount).toBe(0);
+    await dialog.getByRole("button", {name: "Connect to current network"}).click();
     await expect(page.getByRole("button", {name: "Disconnect", exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("No username or password is required.", {exact: false})).toBeVisible();
@@ -341,11 +350,45 @@ test("dashboard power button authorizes and revokes the Proxy IP", async ({page}
     await page.goto("/en/dashboard");
     await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
     await page.getByRole("button", {name: "Connect Now", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
+    expect(state.activationCount).toBe(0);
+    await dialog.getByRole("button", {name: "Connect to current network"}).click();
     await expect(page.getByText("Authorized public IP", {exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(state.activationCount).toBe(1);
     await page.getByRole("button", {name: "Disconnect service"}).click();
     await expect(page.getByRole("button", {name: "Connect Now", exact: true})).toBeVisible();
+});
+
+test("dashboard submits only the chosen saved network in Gaming mode", async ({page}) => {
+    const state = await intercept(page, false);
+    state.extraNetworks.push({ip: "9.9.9.9", name: "Office", description: ""});
+    await page.goto("/en/dashboard");
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("radio", {name: /Home/})).toBeVisible();
+    await dialog.getByRole("radio", {name: /Office/}).check();
+    expect(state.activationCount).toBe(0);
+    await dialog.getByRole("button", {name: "Connect with this IP"}).click();
+    await expect(page.getByRole("button", {name: "Disconnect service"})).toBeVisible();
+    expect(state.requestedIps).toEqual(["9.9.9.9"]);
+});
+
+test("dashboard allows manual IP and approval in Developer mode", async ({page}) => {
+    const state = await intercept(page, false);
+    state.mode = "developer";
+    state.approvalRequired = true;
+    await page.goto("/en/dashboard");
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", {name: "Use another IP address"}).check();
+    await dialog.getByRole("textbox", {name: "Public IP address"}).fill("1.1.1.1");
+    expect(state.activationCount).toBe(0);
+    await dialog.getByRole("button", {name: "Connect with this IP"}).click();
+    await expect(dialog.getByLabel("Approval link", {exact: true})).toBeVisible();
+    expect(state.requestedIps).toEqual(["1.1.1.1"]);
+    expect(state.connected).toBe(false);
 });
 
 test("dashboard retains selected mode after failed update", async ({page}) => {
