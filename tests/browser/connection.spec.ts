@@ -85,6 +85,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 }
                 return json({ips: [clientIp, state.network.ip], detectedIp: clientIp, networks: [{ip: clientIp, name: "", description: ""}, state.network]});
             case "ip-approvals": return json({id: "c77f3596-bd5a-4173-b312-ff92864ae160", expiresAt: "2099-12-09T12:15:00Z"});
+            case "nodes": return json([]);
             case "events": return json({events: [{id: "event1", type: "success", title: "Connection activated", time: sample.at}]});
             case "sessions": return json({items: state.sessionOnline ? [active] : [], truncated: false});
             case "session-history": {
@@ -227,8 +228,9 @@ test("configures Proxy without registering a client IP", async ({page}) => {
         return route.fulfill({status: 201, json: {username: "test-credential", password: "test-secret"}});
     });
     await page.goto("/en/connection");
-    await page.locator("#proxy summary").click();
+    await page.locator("#proxy > summary").click();
     await expect(page.getByText("proxy-fra.example.invalid:8443")).toBeVisible();
+    await page.getByText("Advanced credential settings").click();
     await page.getByRole("button", {name: "Generate new credentials"}).click();
     await expect(page.getByText("test-credential")).toBeVisible();
     await expect(page.getByText("test-secret")).toHaveCount(0);
@@ -237,6 +239,36 @@ test("configures Proxy without registering a client IP", async ({page}) => {
     await page.getByRole("button", {name: "Revoke credentials"}).click();
     await expect(page.getByText("test-credential")).toHaveCount(0);
     expect(state.activationCount).toBe(0);
+});
+
+test("connects Proxy directly and displays credential-free PS5 settings", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
+        {id: "proxy-fra", host: "proxy-fra.example.invalid", publicIpv4: "1.1.1.1", httpPort: 8080, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
+        {id: "proxy-ams", host: "proxy-ams.example.invalid", publicIpv4: "8.8.8.8", httpPort: 8081, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Amsterdam", online: true},
+    ]}));
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: /^Proxy/}).click();
+    await expect(page.getByRole("heading", {name: "PS5 setup"})).toBeVisible();
+    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Disconnect", exact: true})).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText("No username or password is required.", {exact: false})).toBeVisible();
+    const ps5 = page.getByRole("heading", {name: "PS5 setup"}).locator("..");
+    const editor = page.getByRole("combobox", {name: "Endpoint"});
+    await expect(ps5.locator("dd").filter({hasText: "1.1.1.1"})).toBeVisible();
+    await editor.selectOption("proxy-ams");
+    await expect(ps5.locator("dd").filter({hasText: "8.8.8.8"})).toBeVisible();
+    await expect(page.getByText("proxy-ams.example.invalid:8443")).toBeVisible();
+    await page.getByRole("button", {name: "Copy server IPv4 address"}).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8.8.8.8");
+    await page.getByRole("button", {name: "Copy HTTP proxy port"}).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8081");
+    await expect(page.getByText(clientIp, {exact: true}).first()).toBeVisible();
+    expect(state.activationCount).toBe(1);
+    await page.getByRole("button", {name: "Disconnect", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Connect", exact: true})).toBeVisible();
 });
 
 test("saved networks are selectable without manual IP entry", async ({page}) => {
@@ -297,11 +329,23 @@ test("dashboard switches account mode without activating a disconnected user", a
     await expect(developer).toHaveAttribute("aria-pressed", "true");
     await proxy.click();
     await expect(proxy).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Connect with dedicated credentials without registering an IP address.")).toBeVisible();
+    await expect(page.getByText("Authorize this network’s public IP for Proxy access.")).toBeVisible();
     expect(state.modeWrites).toEqual(["developer", "proxy"]);
     expect(state.activationCount).toBe(0);
     await page.reload();
     await expect(proxy).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dashboard power button authorizes and revokes the Proxy IP", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/dashboard");
+    await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
+    await expect(page.getByText("Authorized public IP", {exact: true})).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(state.activationCount).toBe(1);
+    await page.getByRole("button", {name: "Disconnect service"}).click();
+    await expect(page.getByRole("button", {name: "Connect Now", exact: true})).toBeVisible();
 });
 
 test("dashboard retains selected mode after failed update", async ({page}) => {

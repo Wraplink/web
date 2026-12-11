@@ -1,11 +1,12 @@
 export function getConnectionState(
-    connection: {connected: boolean; dnsReady: boolean; agentReady: boolean; sniReady: boolean; routeReady: boolean} | null,
+    connection: {mode?: string; connected: boolean; dnsReady: boolean; agentReady: boolean; sniReady: boolean; routeReady: boolean} | null,
     onlineSessions: number | null,
     transition: "connecting" | "disconnecting" | null,
 ) {
     if (transition) return transition;
     if (!connection) return "unavailable";
     if (!connection.connected) return "disconnected";
+    if (connection.mode === "proxy") return onlineSessions && onlineSessions > 0 ? "active" : "provisioned";
     if (!connection.dnsReady || !connection.agentReady || !connection.sniReady || !connection.routeReady) return "degraded";
     if (onlineSessions === null) return "unavailable";
     return onlineSessions > 0 ? "active" : "provisioned";

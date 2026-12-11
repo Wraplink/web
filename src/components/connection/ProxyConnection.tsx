@@ -5,13 +5,14 @@ import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
 import {useSessionResource} from "./useSessionResource";
 
-type Node = {id: string; host: string; socksPort: number; httpsPort: number; region: string; online: boolean};
+type Node = {id: string; host: string; publicIpv4?: string; socksPort: number; httpsPort: number; httpPort?: number; httpReady?: boolean; region: string; online: boolean};
 type Credential = {username: string; password: string};
 type Access = {
     status: string;
     planCode: string;
     unlimitedBandwidth?: boolean;
     remainingBytes: number;
+    usedBytes?: number;
     connection?: {proxy?: {host: string; port: number; protocol: string}};
 };
 
@@ -21,16 +22,19 @@ async function getAccess(signal: AbortSignal) {
 }
 
 async function getNodes(signal: AbortSignal) {
-    return (await apiClient.get<Node[]>("/api/v1/me/proxy/nodes", {signal})).data;
+    const {data} = await apiClient.get<Node[]>("/api/v1/me/proxy/nodes", {signal});
+    return Array.isArray(data) ? data : [];
 }
 
-export default function ProxyConnection({locale}: {locale: string}) {
+export default function ProxyConnection({locale, selectedMode}: {locale: string; selectedMode: boolean}) {
     const t = useTranslations("ConnectionPage.proxy");
-    const {data, error, refresh} = useSessionResource(getAccess, 15_000);
+    const {data, error, refresh} = useSessionResource(getAccess, selectedMode ? 5_000 : 15_000);
     const nodes = useSessionResource(getNodes, 15_000);
     const [credential, setCredential] = useState<Credential>();
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState<"saved" | "revoked" | "failed" | "copied">();
+    const [endpointCopy, setEndpointCopy] = useState<"copied" | "failed">();
+    const [selectedNode, setSelectedNode] = useState("");
     const [visible, setVisible] = useState(false);
     const request = useRef<AbortController | null>(null);
     useEffect(() => () => request.current?.abort(), []);
@@ -68,24 +72,68 @@ export default function ProxyConnection({locale}: {locale: string}) {
         }
     }
 
+    async function copyEndpoint(value: string) {
+        try {
+            await navigator.clipboard.writeText(value);
+            setEndpointCopy("copied");
+        } catch {
+            setEndpointCopy("failed");
+        }
+    }
+
+    const ps5Nodes = nodes.data?.filter((node): node is Node & {publicIpv4: string; httpPort: number} => Boolean(node.httpReady && node.httpPort && node.publicIpv4)) ?? [];
+    const ps5Node = ps5Nodes.find((node) => node.id === selectedNode) ?? ps5Nodes[0];
     const server = data?.connection?.proxy;
     const active = data?.status === "active";
     const bandwidth = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});
     return (
-        <details id="proxy" className="scroll-mt-24 rounded-xl border border-border bg-card p-4">
+        <details id="proxy" open={selectedMode || undefined} className="scroll-mt-24 rounded-xl border border-border bg-card p-4">
             <summary className="cursor-pointer font-semibold">{t("title")}</summary>
-            <p className="mt-2 text-sm text-muted-foreground">{t("description")}</p>
+
             <div className="mt-3 space-y-3 text-sm">
                 {error ? <p role="alert">{t("failed")} <Button variant="outline" size="sm" onClick={refresh}>{t("retry")}</Button></p> :
                     !data ? <p role="status">{t("loading")}</p> :
                     !active ? <p>{t("inactive")}</p> :
-                    <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: bandwidth.format(data.remainingBytes / 1_000_000)})}</p>}
+                    <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: bandwidth.format(data.remainingBytes / 1_000_000)})}
+                        {typeof data.usedBytes === "number" && <> · {t("used", {amount: bandwidth.format(data.usedBytes / 1_000_000)})}</>}</p>}
+                {ps5Node && (
+                    <section className="space-y-2 rounded-lg border border-border p-3">
+                        <h3 className="font-semibold">{t("ps5Title")}</h3>
+                        <label className="block">
+                            {t("server")}
+                            <select className="ms-2 rounded-md border border-border bg-background p-1" value={ps5Node.id}
+                                onChange={(event) => {setSelectedNode(event.target.value); setEndpointCopy(undefined);}}>
+                                {ps5Nodes.map((node) => <option value={node.id} key={node.id}>{node.publicIpv4} · {node.region}</option>)}
+                            </select>
+                        </label>
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                            <dt>{t("ps5ProxyServer")}</dt><dd>{t("ps5Use")}</dd>
+                            <dt className="self-center">{t("ps5Address")}</dt>
+                            <dd className="flex flex-wrap items-center gap-2">
+                                <bdi className="font-mono text-lg font-semibold">{ps5Node.publicIpv4}</bdi>
+                                <Button type="button" size="sm" variant="outline" aria-label={t("copyServerIp")}
+                                    onClick={() => void copyEndpoint(ps5Node.publicIpv4)}>{t("copy")}</Button>
+                            </dd>
+                            <dt className="self-center">{t("ps5Port")}</dt>
+                            <dd className="flex flex-wrap items-center gap-2">
+                                <bdi className="font-mono">{ps5Node.httpPort}</bdi>
+                                <Button type="button" size="sm" variant="outline" aria-label={t("copyPort")}
+                                    onClick={() => void copyEndpoint(String(ps5Node.httpPort))}>{t("copy")}</Button>
+                            </dd>
+                        </dl>
+                        {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
+                        <p>{t("ps5Instructions")}</p>
+                        <p className="text-muted-foreground">{t("ps5Limitations")}</p>
+                    </section>
+                )}
+                {selectedMode && nodes.data && !ps5Node && <p>{t("unavailable")}</p>}
                 {nodes.data && nodes.data.length > 0 ? <>
                     <p>{t("instructions", {protocol: "SOCKS5 / HTTPS CONNECT"})}</p>
                     <ul className="space-y-2">
                         {nodes.data.map((node) => <li key={node.id} className="rounded-lg border border-border p-2">
                             <p><bdi>{node.id}</bdi> {node.region && <bdi>· {node.region}</bdi>} · {t(node.online ? "online" : "offline")}</p>
-                            <p>SOCKS5 <bdi className="break-all font-mono">{node.host}:{node.socksPort}</bdi></p>
+                            <p>TLS SOCKS5 <bdi className="break-all font-mono">{node.host}:{node.socksPort}</bdi></p>
+                            {node.httpPort && node.publicIpv4 ? <p>HTTP <bdi className="break-all font-mono">{node.publicIpv4}:{node.httpPort}</bdi></p> : null}
                             <p>HTTPS CONNECT <bdi className="break-all font-mono">{node.host}:{node.httpsPort}</bdi></p>
                         </li>)}
                     </ul>
@@ -93,6 +141,8 @@ export default function ProxyConnection({locale}: {locale: string}) {
                     <p>{t("server")} <bdi className="break-all font-mono">{server.host}:{server.port}</bdi></p>
                     <p>{t("instructions", {protocol: server.protocol})}</p>
                 </> : data && !error && <p>{t("unavailable")}</p>}
+                <details>
+                <summary className="cursor-pointer font-semibold">{t("advanced")}</summary>
                 {(server || Boolean(nodes.data?.length)) && (
                     <div className="flex flex-wrap gap-2">
                         <Button type="button" size="sm" disabled={busy || !active} onClick={() => void changeCredential(false)}>{t("rotate")}</Button>
@@ -115,6 +165,7 @@ export default function ProxyConnection({locale}: {locale: string}) {
                     </dl>
                 )}
                 {(busy || feedback) && <p role="status">{t(busy ? "loading" : feedback!)}</p>}
+                </details>
             </div>
         </details>
     );
