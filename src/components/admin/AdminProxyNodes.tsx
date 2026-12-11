@@ -93,10 +93,10 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
                 {node.host && <p className="break-all"><bdi>{node.host}</bdi></p>}
                 <p><bdi>HTTP {node.httpPort || "—"} · HTTPS {node.httpsPort || "—"} · SOCKS5 {node.socksPort || "—"}</bdi></p>
                 <p>{t("sessions", {active: node.sessions, capacity: node.capacity})} · {t("traffic", {up: bytes.format(node.uploadBytes / 1e6), down: bytes.format(node.downloadBytes / 1e6)})}</p>
-                {canManage && <Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => setEditing(node)}>{t("configure")}</Button>}
+                {canManage && <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" type="button" disabled={busy} onClick={() => setEditing(node)}>{t("configure")}</Button>}
             </li>)}
         </ul>}
-        {editing && <form className="mt-4 grid gap-2 rounded-lg border border-white/10 p-3 sm:grid-cols-2"
+        {editing && <form className="mt-4 grid gap-3 rounded-lg border border-white/10 p-3 sm:grid-cols-2 [&>label]:min-w-0"
             onSubmit={(event) => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
@@ -110,18 +110,18 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
                 }));
             }} key={editing.id}>
             <p className="sm:col-span-2"><bdi>{editing.id}</bdi> · {t("advertised")}</p>
-            <label>{t("host")} <input required name="host" className="block w-full rounded border border-white/20 bg-background p-2" defaultValue={editing.host}/></label>
+            <label>{t("host")} <input required name="host" className="block w-full min-w-0 rounded-lg border border-slate-600 bg-slate-950 p-2 text-slate-100 placeholder:text-slate-400 focus-visible:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/40 [color-scheme:dark]" defaultValue={editing.host}/></label>
             <label>{t("publicIpv4")} <input name="publicIpv4" inputMode="decimal" maxLength={15}
-                className="block w-full rounded border border-white/20 bg-background p-2" dir="ltr" defaultValue={editing.publicIpv4}/></label>
+                className="block w-full min-w-0 rounded-lg border border-slate-600 bg-slate-950 p-2 text-slate-100 placeholder:text-slate-400 focus-visible:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/40 [color-scheme:dark]" dir="ltr" defaultValue={editing.publicIpv4}/></label>
             {(["httpPort", "httpsPort", "socksPort"] as const).map((field) => <label key={field}>{t(field)}
                 <input required name={field} type="number" min={field === "httpPort" ? 0 : 1} max={65535}
-                    className="block w-full rounded border border-white/20 bg-background p-2"
+                    className="block w-full min-w-0 rounded-lg border border-slate-600 bg-slate-950 p-2 text-slate-100 placeholder:text-slate-400 focus-visible:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/40 [color-scheme:dark]"
                     defaultValue={editing[field] || {httpPort: 0, httpsPort: 8443, socksPort: 1080}[field]}/>
             </label>)}
             <label className="flex items-center gap-2"><input name="disabled" type="checkbox" defaultChecked={editing.disabled}/> {t("disable")}</label>
             <div className="flex gap-2">
-                <Button type="submit" disabled={busy}>{t("save")}</Button>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setEditing(undefined)}>{t("cancel")}</Button>
+                <Button type="submit" className="bg-cyan-400 text-slate-950 hover:bg-cyan-300" disabled={busy}>{t("save")}</Button>
+                <Button type="button" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" disabled={busy} onClick={() => setEditing(undefined)}>{t("cancel")}</Button>
             </div>
         </form>}
         <h3 className="mt-5 font-semibold">{t("authorizations")}</h3>
@@ -135,7 +135,7 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
                     <td className="p-2"><bdi>{row.userId}</bdi></td>
                     <td className="p-2"><bdi>{row.subscriptionId}</bdi></td>
                     <td className="p-2">{bytes.format(row.usedBytes / 1e6)}</td>
-                    {canManage && <td className="p-2"><Button size="sm" type="button" variant="outline" disabled={busy}
+                    {canManage && <td className="p-2"><Button size="sm" type="button" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" disabled={busy}
                         onClick={() => {
                             if (window.confirm(t("confirmRevoke", {ip: row.ip}))) {
                                 void mutate(() => apiClient.delete(path + "/authorizations/" + row.id));
@@ -145,8 +145,8 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
             </table>
         </div>}
         <div className="mt-2 flex gap-2">
-            {after && <Button size="sm" variant="outline" onClick={() => setAfter("")}>{t("first")}</Button>}
-            {authorizations?.next && <Button size="sm" variant="outline" onClick={() => setAfter(authorizations.next)}>{t("next")}</Button>}
+            {after && <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => setAfter("")}>{t("first")}</Button>}
+            {authorizations?.next && <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => setAfter(authorizations.next)}>{t("next")}</Button>}
         </div>
     </section>;
 }
