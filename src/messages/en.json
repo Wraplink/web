@@ -333,6 +333,7 @@
     "retry": "Retry"
   },
   "AdminProxyNodes": {
+    "plainSocks5": "Plain SOCKS5 (TCP)",
     "title": "Proxy nodes",
     "error": "Could not complete the Proxy request.",
     "noNodes": "No Proxy nodes are registered.",
@@ -366,6 +367,7 @@
   },
   "ConnectionPage": {
     "proxy": {
+      "plainSocks5": "Plain SOCKS5 (TCP)",
       "authorizedIp": "Authorized public IP",
       "advanced": "Advanced credential settings",
       "used": "{amount} used",

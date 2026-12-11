@@ -333,6 +333,7 @@
     "retry": "تلاش مجدد"
   },
   "AdminProxyNodes": {
+    "plainSocks5": "پراکسی SOCKS5 بدون TLS (TCP)",
     "title": "نودهای پراکسی",
     "error": "درخواست پراکسی انجام نشد.",
     "noNodes": "هیچ نود پراکسی ثبت نشده است.",
@@ -366,6 +367,7 @@
   },
   "ConnectionPage": {
     "proxy": {
+      "plainSocks5": "پراکسی SOCKS5 بدون TLS (TCP)",
       "authorizedIp": "آدرس IP عمومی مجاز",
       "advanced": "تنظیمات پیشرفتهٔ نام کاربری و رمز عبور",
       "used": "{amount} مصرف‌شده",

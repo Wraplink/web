@@ -5,7 +5,7 @@ import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
 import {useSessionResource} from "./useSessionResource";
 
-type Node = {id: string; host: string; publicIpv4?: string; socksPort: number; httpsPort: number; httpPort?: number; httpReady?: boolean; region: string; online: boolean};
+type Node = {id: string; host: string; publicIpv4?: string; socksPort: number; socks5Port?: number; socks5Ready?: boolean; httpsPort: number; httpPort?: number; httpReady?: boolean; region: string; online: boolean};
 type Credential = {username: string; password: string};
 type Access = {
     status: string;
@@ -133,6 +133,9 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                     <ul className="space-y-2">
                         {nodes.data.map((node) => <li key={node.id} className="rounded-lg border border-slate-600 p-2">
                             <p><bdi>{node.id}</bdi> {node.region && <bdi>· {node.region}</bdi>} · {t(node.online ? "online" : "offline")}</p>
+                            {node.socks5Ready && node.publicIpv4 && node.socks5Port ? (
+                                <p>{t("plainSocks5")} <bdi className="break-all font-mono">{node.publicIpv4}:{node.socks5Port}</bdi></p>
+                            ) : null}
                             <p>TLS SOCKS5 <bdi className="break-all font-mono">{node.host}:{node.socksPort}</bdi></p>
                             {node.httpPort && node.publicIpv4 ? <p>HTTP <bdi className="break-all font-mono">{node.publicIpv4}:{node.httpPort}</bdi> · {t(node.httpReady ? "httpReady" : "httpNotReady")}</p> : null}
                             <p>HTTPS CONNECT <bdi className="break-all font-mono">{node.host}:{node.httpsPort}</bdi></p>

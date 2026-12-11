@@ -13,6 +13,8 @@ type Node = {
     httpPort: number;
     httpsPort: number;
     socksPort: number;
+    socks5Port?: number;
+    socks5Ready?: boolean;
     online: boolean;
     disabled: boolean;
     capacity: number;
@@ -92,6 +94,7 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
                 {node.publicIpv4 && <p>{t("publicIpv4")} <bdi>{node.publicIpv4}</bdi></p>}
                 {node.host && <p className="break-all"><bdi>{node.host}</bdi></p>}
                 <p><bdi>HTTP {node.httpPort || "—"} · HTTPS {node.httpsPort || "—"} · SOCKS5 {node.socksPort || "—"}</bdi></p>
+                {node.socks5Port ? <p>{t("plainSocks5")} <bdi>{node.socks5Port}</bdi> · {t(node.socks5Ready ? "online" : "offline")}</p> : null}
                 <p>{t("sessions", {active: node.sessions, capacity: node.capacity})} · {t("traffic", {up: bytes.format(node.uploadBytes / 1e6), down: bytes.format(node.downloadBytes / 1e6)})}</p>
                 {canManage && <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" type="button" disabled={busy} onClick={() => setEditing(node)}>{t("configure")}</Button>}
             </li>)}
