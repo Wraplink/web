@@ -265,7 +265,7 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("No username or password is required.", {exact: false})).toBeVisible();
     const ps5 = page.getByRole("heading", {name: "PS5 setup"}).locator("..");
-    const editor = page.getByRole("combobox", {name: "Endpoint"});
+    const editor = ps5.getByRole("combobox", {name: "Endpoint"});
     await expect(ps5.locator("dd").filter({hasText: "1.1.1.1"})).toBeVisible();
     await editor.selectOption("proxy-ams");
     await expect(ps5.locator("dd").filter({hasText: "8.8.8.8"})).toBeVisible();
