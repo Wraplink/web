@@ -87,21 +87,21 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
     const active = data?.status === "active";
     const bandwidth = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});
     return (
-        <details id="proxy" open={selectedMode || undefined} className="scroll-mt-24 rounded-xl border border-border bg-card p-4">
+        <details id="proxy" open={selectedMode || undefined} className="scroll-mt-24 rounded-xl border border-slate-600 bg-slate-950 text-slate-100 p-4">
             <summary className="cursor-pointer font-semibold">{t("title")}</summary>
 
             <div className="mt-3 space-y-3 text-sm">
-                {error ? <p role="alert">{t("failed")} <Button variant="outline" size="sm" onClick={refresh}>{t("retry")}</Button></p> :
+                {error ? <p role="alert">{t("failed")} <Button variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" size="sm" onClick={refresh}>{t("retry")}</Button></p> :
                     !data ? <p role="status">{t("loading")}</p> :
                     !active ? <p>{t("inactive")}</p> :
                     <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: bandwidth.format(data.remainingBytes / 1_000_000)})}
                         {typeof data.usedBytes === "number" && <> · {t("used", {amount: bandwidth.format(data.usedBytes / 1_000_000)})}</>}</p>}
                 {ps5Node && (
-                    <section className="space-y-2 rounded-lg border border-border p-3">
+                    <section className="space-y-2 rounded-lg border border-slate-600 p-3">
                         <h3 className="font-semibold">{t("ps5Title")}</h3>
                         <label className="block">
                             {t("server")}
-                            <select className="ms-2 rounded-md border border-border bg-background p-1" value={ps5Node.id}
+                            <select className="ms-2 rounded-md border border-slate-600 bg-slate-900 text-slate-100 p-1 [color-scheme:dark]" value={ps5Node.id}
                                 onChange={(event) => {setSelectedNode(event.target.value); setEndpointCopy(undefined);}}>
                                 {ps5Nodes.map((node) => <option value={node.id} key={node.id}>{node.publicIpv4} · {node.region}</option>)}
                             </select>
@@ -111,29 +111,30 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                             <dt className="self-center">{t("ps5Address")}</dt>
                             <dd className="flex flex-wrap items-center gap-2">
                                 <bdi className="font-mono text-lg font-semibold">{ps5Node.publicIpv4}</bdi>
-                                <Button type="button" size="sm" variant="outline" aria-label={t("copyServerIp")}
+                                <Button type="button" size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" aria-label={t("copyServerIp")}
                                     onClick={() => void copyEndpoint(ps5Node.publicIpv4)}>{t("copy")}</Button>
                             </dd>
                             <dt className="self-center">{t("ps5Port")}</dt>
                             <dd className="flex flex-wrap items-center gap-2">
                                 <bdi className="font-mono">{ps5Node.httpPort}</bdi>
-                                <Button type="button" size="sm" variant="outline" aria-label={t("copyPort")}
+                                <Button type="button" size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" aria-label={t("copyPort")}
                                     onClick={() => void copyEndpoint(String(ps5Node.httpPort))}>{t("copy")}</Button>
                             </dd>
                         </dl>
                         {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
                         <p>{t("ps5Instructions")}</p>
-                        <p className="text-muted-foreground">{t("ps5Limitations")}</p>
+                        <p className="text-slate-400">{t("ps5Limitations")}</p>
                     </section>
                 )}
-                {selectedMode && nodes.data && !ps5Node && <p>{t("unavailable")}</p>}
+                {selectedMode && nodes.error && <p role="alert">{t("failed")}</p>}
+                {selectedMode && nodes.data && !ps5Node && nodes.data.length > 0 && <p role="status" className="text-amber-300">{t(nodes.data.some(node => node.online) ? "httpNotReady" : "nodesOffline")}</p>}
                 {nodes.data && nodes.data.length > 0 ? <>
                     <p>{t("instructions", {protocol: "SOCKS5 / HTTPS CONNECT"})}</p>
                     <ul className="space-y-2">
-                        {nodes.data.map((node) => <li key={node.id} className="rounded-lg border border-border p-2">
+                        {nodes.data.map((node) => <li key={node.id} className="rounded-lg border border-slate-600 p-2">
                             <p><bdi>{node.id}</bdi> {node.region && <bdi>· {node.region}</bdi>} · {t(node.online ? "online" : "offline")}</p>
                             <p>TLS SOCKS5 <bdi className="break-all font-mono">{node.host}:{node.socksPort}</bdi></p>
-                            {node.httpPort && node.publicIpv4 ? <p>HTTP <bdi className="break-all font-mono">{node.publicIpv4}:{node.httpPort}</bdi></p> : null}
+                            {node.httpPort && node.publicIpv4 ? <p>HTTP <bdi className="break-all font-mono">{node.publicIpv4}:{node.httpPort}</bdi> · {t(node.httpReady ? "httpReady" : "httpNotReady")}</p> : null}
                             <p>HTTPS CONNECT <bdi className="break-all font-mono">{node.host}:{node.httpsPort}</bdi></p>
                         </li>)}
                     </ul>
@@ -146,7 +147,7 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                 {(server || Boolean(nodes.data?.length)) && (
                     <div className="flex flex-wrap gap-2">
                         <Button type="button" size="sm" disabled={busy || !active} onClick={() => void changeCredential(false)}>{t("rotate")}</Button>
-                        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void changeCredential(true)}>{t("revoke")}</Button>
+                        <Button type="button" size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" disabled={busy} onClick={() => void changeCredential(true)}>{t("revoke")}</Button>
                     </div>
                 )}
                 {credential && (
@@ -154,13 +155,13 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                         <dt>{t("username")}</dt>
                         <dd className="flex flex-wrap items-center gap-2">
                             <bdi className="font-mono">{credential.username}</bdi>
-                            <Button size="sm" variant="outline" onClick={() => void copy(credential.username)}>{t("copy")}</Button>
+                            <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => void copy(credential.username)}>{t("copy")}</Button>
                         </dd>
                         <dt>{t("password")}</dt>
                         <dd className="flex flex-wrap items-center gap-2">
                             <bdi className="font-mono">{visible ? credential.password : "••••••••"}</bdi>
-                            <Button size="sm" variant="outline" onClick={() => setVisible(!visible)}>{t(visible ? "hide" : "show")}</Button>
-                            <Button size="sm" variant="outline" onClick={() => void copy(credential.password)}>{t("copy")}</Button>
+                            <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => setVisible(!visible)}>{t(visible ? "hide" : "show")}</Button>
+                            <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => void copy(credential.password)}>{t("copy")}</Button>
                         </dd>
                     </dl>
                 )}
