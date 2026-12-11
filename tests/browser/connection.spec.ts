@@ -251,7 +251,7 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
         {id: "proxy-fra", host: "proxy-fra.example.invalid", publicIpv4: "1.1.1.1", httpPort: 8080, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
-        {id: "proxy-ams", host: "proxy-ams.example.invalid", publicIpv4: "8.8.8.8", socks5Ready: true, socks5Port: 1081, httpPort: 8081, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Amsterdam", online: true},
+        {id: "proxy-ams", host: "proxy-ams.example.invalid", publicIpv4: "8.8.8.8", socks5Ready: true, socks5UdpReady: true, socks5Port: 1081, httpPort: 8081, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Amsterdam", online: true},
     ]}));
     await page.goto("/en/connection");
     await page.getByRole("button", {name: /^Proxy/}).click();
@@ -271,6 +271,7 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await expect(ps5.locator("dd").filter({hasText: "8.8.8.8"})).toBeVisible();
     await expect(page.getByText("proxy-ams.example.invalid:8443")).toBeVisible();
     await expect(page.getByText("8.8.8.8:1081", {exact: true})).toBeVisible();
+    await expect(page.getByText(/UDP requires an authorized client IP/)).toBeVisible();
     await page.getByRole("button", {name: "Copy server IPv4 address"}).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8.8.8.8");
     await page.getByRole("button", {name: "Copy HTTP proxy port"}).click();

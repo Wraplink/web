@@ -117,7 +117,7 @@ export default function AdminOnlineUsersContent() {
             <td className="p-3"><bdi>↑ {bytes.format(session.UploadBytes / 1e6)} · ↓ {bytes.format(session.DownloadBytes / 1e6)}</bdi><div>{minutes.format(Math.max(0, Math.floor((Date.parse(session.LastReportAt) - Date.parse(session.ConnectedAt)) / 60000)))}</div></td>
             <td className="p-3">{new Date(session.LastReportAt).toLocaleString(locale)}</td>
             {canManage && <td className="p-3">
-              {(session.Mode === "sni" || session.Mode === "proxy") && session.Protocol === "tcp" && session.State === "online" &&
+              {(session.Mode === "proxy" || (session.Mode === "sni" && session.Protocol === "tcp")) && session.State === "online" &&
                 <button type="button" disabled={!!busy || !reason.trim() || commands[session.ID]?.status === "pending"}
                   onClick={() => void disconnect(session)} className="rounded border px-3 py-1 disabled:opacity-50">
                   {fa ? "قطع اتصال" : "Disconnect"}
