@@ -375,7 +375,8 @@
     "proxy": {
       "plainSocks5": "Plain SOCKS5",
       "socks5Instructions": "Use remote DNS in your SOCKS5 client. TCP traffic is supported.",
-      "socks5UdpInstructions": "Use remote DNS. UDP requires an authorized client IP or credentials with a known UDP source port. A ready report does not verify external reachability.",
+      "socks5Endpoint": "SOCKS5 endpoint",
+      "socks5UdpInstructions": "Use remote DNS. UDP requires an authorized client IP and a client that declares its public UDP source port. A ready report does not verify external reachability.",
       "authorizedIp": "Authorized public IP",
       "advanced": "Advanced credential settings",
       "used": "{amount} used",
