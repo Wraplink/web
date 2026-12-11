@@ -8,6 +8,7 @@ import {Link} from "@/i18n/navigation";
 type Node = {
     id: string;
     host: string;
+    publicIpv4: string;
     region: string;
     httpPort: number;
     httpsPort: number;
@@ -88,6 +89,7 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
         {nodes && <ul className="mt-3 grid gap-3 md:grid-cols-2">
             {nodes.map((node) => <li key={node.id} className="min-w-0 space-y-2 rounded-lg border border-white/10 p-3 text-sm">
                 <p><bdi>{node.id}</bdi> · <bdi>{node.region || "—"}</bdi> · {t(node.disabled ? "disabled" : node.online ? "online" : "offline")}</p>
+                {node.publicIpv4 && <p>{t("publicIpv4")} <bdi>{node.publicIpv4}</bdi></p>}
                 {node.host && <p className="break-all"><bdi>{node.host}</bdi></p>}
                 <p><bdi>HTTP {node.httpPort || "—"} · HTTPS {node.httpsPort || "—"} · SOCKS5 {node.socksPort || "—"}</bdi></p>
                 <p>{t("sessions", {active: node.sessions, capacity: node.capacity})} · {t("traffic", {up: bytes.format(node.uploadBytes / 1e6), down: bytes.format(node.downloadBytes / 1e6)})}</p>
@@ -100,6 +102,7 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
                 const data = new FormData(event.currentTarget);
                 void mutate(() => apiClient.put(path + "/nodes/" + encodeURIComponent(editing.id), {
                     host: String(data.get("host")).trim(),
+                    publicIpv4: String(data.get("publicIpv4")).trim(),
                     httpPort: Number(data.get("httpPort")),
                     httpsPort: Number(data.get("httpsPort")),
                     socksPort: Number(data.get("socksPort")),
@@ -108,6 +111,8 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
             }} key={editing.id}>
             <p className="sm:col-span-2"><bdi>{editing.id}</bdi> · {t("advertised")}</p>
             <label>{t("host")} <input required name="host" className="block w-full rounded border border-white/20 bg-background p-2" defaultValue={editing.host}/></label>
+            <label>{t("publicIpv4")} <input name="publicIpv4" inputMode="decimal" maxLength={15}
+                className="block w-full rounded border border-white/20 bg-background p-2" dir="ltr" defaultValue={editing.publicIpv4}/></label>
             {(["httpPort", "httpsPort", "socksPort"] as const).map((field) => <label key={field}>{t(field)}
                 <input required name={field} type="number" min={field === "httpPort" ? 0 : 1} max={65535}
                     className="block w-full rounded border border-white/20 bg-background p-2"

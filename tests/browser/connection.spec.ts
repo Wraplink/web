@@ -243,8 +243,10 @@ test("configures Proxy without registering a client IP", async ({page}) => {
 
 test("connects Proxy directly and displays credential-free PS5 settings", async ({page}) => {
     const state = await intercept(page, false);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
-        {id: "proxy-fra", host: "proxy-fra.example.invalid", httpPort: 8080, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
+        {id: "proxy-fra", host: "proxy-fra.example.invalid", publicIpv4: "1.1.1.1", httpPort: 8080, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
+        {id: "proxy-ams", host: "proxy-ams.example.invalid", publicIpv4: "8.8.8.8", httpPort: 8081, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Amsterdam", online: true},
     ]}));
     await page.goto("/en/connection");
     await page.getByRole("button", {name: /^Proxy/}).click();
@@ -253,6 +255,17 @@ test("connects Proxy directly and displays credential-free PS5 settings", async 
     await expect(page.getByRole("button", {name: "Disconnect", exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("No username or password is required.", {exact: false})).toBeVisible();
+    const ps5 = page.getByRole("heading", {name: "PS5 setup"}).locator("..");
+    const editor = page.getByRole("combobox", {name: "Endpoint"});
+    await expect(ps5.locator("dd").filter({hasText: "1.1.1.1"})).toBeVisible();
+    await editor.selectOption("proxy-ams");
+    await expect(ps5.locator("dd").filter({hasText: "8.8.8.8"})).toBeVisible();
+    await expect(page.getByText("proxy-ams.example.invalid:8443")).toBeVisible();
+    await page.getByRole("button", {name: "Copy server IPv4 address"}).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8.8.8.8");
+    await page.getByRole("button", {name: "Copy HTTP proxy port"}).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8081");
+    await expect(page.getByText(clientIp, {exact: true}).first()).toBeVisible();
     expect(state.activationCount).toBe(1);
     await page.getByRole("button", {name: "Disconnect", exact: true}).click();
     await expect(page.getByRole("button", {name: "Connect", exact: true})).toBeVisible();

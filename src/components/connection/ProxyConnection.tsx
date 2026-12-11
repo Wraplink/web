@@ -5,7 +5,7 @@ import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
 import {useSessionResource} from "./useSessionResource";
 
-type Node = {id: string; host: string; socksPort: number; httpsPort: number; httpPort?: number; httpReady?: boolean; region: string; online: boolean};
+type Node = {id: string; host: string; publicIpv4?: string; socksPort: number; httpsPort: number; httpPort?: number; httpReady?: boolean; region: string; online: boolean};
 type Credential = {username: string; password: string};
 type Access = {
     status: string;
@@ -33,6 +33,7 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
     const [credential, setCredential] = useState<Credential>();
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState<"saved" | "revoked" | "failed" | "copied">();
+    const [endpointCopy, setEndpointCopy] = useState<"copied" | "failed">();
     const [selectedNode, setSelectedNode] = useState("");
     const [visible, setVisible] = useState(false);
     const request = useRef<AbortController | null>(null);
@@ -71,7 +72,16 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
         }
     }
 
-    const ps5Nodes = nodes.data?.filter((node) => node.httpReady && node.httpPort) ?? [];
+    async function copyEndpoint(value: string) {
+        try {
+            await navigator.clipboard.writeText(value);
+            setEndpointCopy("copied");
+        } catch {
+            setEndpointCopy("failed");
+        }
+    }
+
+    const ps5Nodes = nodes.data?.filter((node): node is Node & {publicIpv4: string; httpPort: number} => Boolean(node.httpReady && node.httpPort && node.publicIpv4)) ?? [];
     const ps5Node = ps5Nodes.find((node) => node.id === selectedNode) ?? ps5Nodes[0];
     const server = data?.connection?.proxy;
     const active = data?.status === "active";
@@ -92,15 +102,26 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                         <label className="block">
                             {t("server")}
                             <select className="ms-2 rounded-md border border-border bg-background p-1" value={ps5Node.id}
-                                onChange={(event) => setSelectedNode(event.target.value)}>
-                                {ps5Nodes.map((node) => <option value={node.id} key={node.id}>{node.host} · {node.region}</option>)}
+                                onChange={(event) => {setSelectedNode(event.target.value); setEndpointCopy(undefined);}}>
+                                {ps5Nodes.map((node) => <option value={node.id} key={node.id}>{node.publicIpv4} · {node.region}</option>)}
                             </select>
                         </label>
                         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                             <dt>{t("ps5ProxyServer")}</dt><dd>{t("ps5Use")}</dd>
-                            <dt>{t("ps5Address")}</dt><dd><bdi className="break-all font-mono">{ps5Node.host}</bdi></dd>
-                            <dt>{t("ps5Port")}</dt><dd><bdi className="font-mono">{ps5Node.httpPort}</bdi></dd>
+                            <dt className="self-center">{t("ps5Address")}</dt>
+                            <dd className="flex flex-wrap items-center gap-2">
+                                <bdi className="font-mono text-lg font-semibold">{ps5Node.publicIpv4}</bdi>
+                                <Button type="button" size="sm" variant="outline" aria-label={t("copyServerIp")}
+                                    onClick={() => void copyEndpoint(ps5Node.publicIpv4)}>{t("copy")}</Button>
+                            </dd>
+                            <dt className="self-center">{t("ps5Port")}</dt>
+                            <dd className="flex flex-wrap items-center gap-2">
+                                <bdi className="font-mono">{ps5Node.httpPort}</bdi>
+                                <Button type="button" size="sm" variant="outline" aria-label={t("copyPort")}
+                                    onClick={() => void copyEndpoint(String(ps5Node.httpPort))}>{t("copy")}</Button>
+                            </dd>
                         </dl>
+                        {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
                         <p>{t("ps5Instructions")}</p>
                         <p className="text-muted-foreground">{t("ps5Limitations")}</p>
                     </section>
@@ -112,7 +133,7 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                         {nodes.data.map((node) => <li key={node.id} className="rounded-lg border border-border p-2">
                             <p><bdi>{node.id}</bdi> {node.region && <bdi>· {node.region}</bdi>} · {t(node.online ? "online" : "offline")}</p>
                             <p>TLS SOCKS5 <bdi className="break-all font-mono">{node.host}:{node.socksPort}</bdi></p>
-                            {node.httpPort ? <p>HTTP <bdi className="break-all font-mono">{node.host}:{node.httpPort}</bdi></p> : null}
+                            {node.httpPort && node.publicIpv4 ? <p>HTTP <bdi className="break-all font-mono">{node.publicIpv4}:{node.httpPort}</bdi></p> : null}
                             <p>HTTPS CONNECT <bdi className="break-all font-mono">{node.host}:{node.httpsPort}</bdi></p>
                         </li>)}
                     </ul>
