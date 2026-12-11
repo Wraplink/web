@@ -180,6 +180,17 @@ export default function DashboardContent({locale}: Props) {
     }
 
     const connected = data.entitlement?.status === "active" && data.access?.status === "active";
+    const handlePowerClick = () => {
+        setCopied(null);
+        setActionError(false);
+        if (connected) {
+            void deactivate();
+            return;
+        }
+        setIpError(null);
+        setApproval(null);
+        setIpOpen(true);
+    };
     const summary = {
         wallet: formatMoney(data.wallet.balanceMinor, data.wallet.currency, locale),
         plan: data.access?.planCode ?? t("noPlan"),
@@ -217,7 +228,7 @@ export default function DashboardContent({locale}: Props) {
                             <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-2 ${connecting || disconnecting ? "border-violet-400/20 border-t-violet-400 motion-safe:animate-spin" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-400/50 motion-safe:animate-pulse" : "border-violet-400/50 motion-safe:animate-pulse" : "border-gray-400/20"}`}/>
                             <button type="button" disabled={connecting || disconnecting || error || ipOpen || !!modePending || !mode}
                                 aria-label={connected ? t("live.disconnectService") : t("actions.connectNow")}
-                                onClick={() => {setCopied(null);setActionError(false);setIpError(null); if (connected) void deactivate(); else if (mode === "proxy") void activate(); else {setIpError(null);setApproval(null);setIpOpen(true);}}}
+                                onClick={handlePowerClick}
                                 className={`relative grid size-32 place-items-center rounded-full border-2 text-white transition duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-400 disabled:cursor-not-allowed disabled:opacity-70 ${actionError ? "border-red-400 bg-red-700" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-violet-300 bg-violet-700 shadow-[0_0_35px_rgba(139,92,246,0.35)]" : "border-gray-400 bg-slate-700"}`}>
                                 <Power className="size-12" aria-hidden="true"/>
                             </button>
@@ -227,7 +238,6 @@ export default function DashboardContent({locale}: Props) {
                             <p className="mt-1 text-sm text-gray-400">{sessionStatus ? t("live.onlineSessions") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : t("live.waitingStatus")}</p>
                         </div>
                         <span className="text-sm font-semibold">{connected ? t("live.disconnectService") : t("actions.connectNow")}</span>
-                        {mode === "proxy" && ipError && <p role="alert" className="text-red-400">{ipError}</p>}
                         {actionError && <p role="alert" className="text-red-400">{t("live.disconnectFailed")}</p>}
                     </div>
                     <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6">

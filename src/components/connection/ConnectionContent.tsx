@@ -203,7 +203,7 @@ export default function ConnectionContent({
 
     const handlePowerClick = () => {
         if (!connection || connectionLoading) return;
-        if (connection.connected || connection.mode === "proxy") {
+        if (connection.connected) {
             void changeConnection();
         } else {
             setError(null);
@@ -265,8 +265,7 @@ export default function ConnectionContent({
                     case "PUBLIC_IP_REQUIRED":
                     case "PUBLIC_IPV4_REQUIRED":
                         if (!clientIp) {
-                            if (connection.mode === "proxy") setError(t("ipDialog.publicIpRequired"));
-                            else setIpDialogError(t("ipDialog.publicIpRequired"));
+                            setIpDialogError(t("ipDialog.publicIpRequired"));
                             return;
                         }
                         try {
@@ -278,14 +277,10 @@ export default function ConnectionContent({
                         }
                         return;
                     case "CLIENT_IP_IN_USE":
-                        if (connection.mode === "proxy") {
-                            setError(t("errors.ipInUse"));
-                        } else {
-                            setIpDialogError(t("errors.ipInUse"));
-                        }
+                        setIpDialogError(t("errors.ipInUse"));
                         return;
                     case "PROXY_UNAVAILABLE":
-                        setError(t("proxy.unavailable"));
+                        setIpDialogError(t("proxy.unavailable"));
                         return;
                     case "NO_USABLE_SUBSCRIPTION":
                         setIpDialogOpen(false);
