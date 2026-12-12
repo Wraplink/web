@@ -1,4 +1,5 @@
 import {expect, test, type Page} from "@playwright/test";
+import {themes} from "../../src/lib/themes";
 
 const sessionID = "9a7a5aaa-1c1c-4600-9103-8dbceac64ca7";
 const commandID = "04811c53-939c-4c97-81ce-234df39ed41d";
@@ -527,3 +528,25 @@ test("light theme supports keyboard access to the guide and settings", async ({p
         await expect(trigger).toBeFocused();
     }
 });
+
+for (const theme of themes) {
+    test(`restores ${theme.name} on the connection card and dialogs`, async ({page}) => {
+        const state = await intercept(page);
+        state.mode = "proxy";
+        await page.goto("/en/dashboard");
+        await page.evaluate(id => localStorage.setItem("wraplink-theme", id), theme.id);
+        await page.reload();
+        await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme", theme.id);
+        const selected = page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"});
+        const rgb = theme.accent.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(", ");
+        await expect(selected).toHaveCSS("background-color", `rgb(${rgb})`);
+        const surface = await page.locator("html").evaluate(el => getComputedStyle(el).getPropertyValue("--wl-surface").trim());
+        const surfaceRgb = surface.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(", ");
+        for (const name of ["Setup Guide", "Advanced Settings"]) {
+            await page.getByRole("button", {name}).click();
+            await expect(page.getByRole("dialog")).toHaveCSS("background-color", `rgb(${surfaceRgb})`);
+            await page.keyboard.press("Escape");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
+    });
+}
