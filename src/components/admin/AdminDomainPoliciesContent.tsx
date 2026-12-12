@@ -127,6 +127,7 @@ export default function AdminDomainPoliciesContent(){
 
  return <main className="mx-auto max-w-5xl px-6 py-12">
   <h1 className="text-3xl font-bold">{locale==="fa"?"سیاست‌های تفکیک دامنه":"Domain resolution policies"}</h1>
+  <Link href="/admin/network/content-protection" className="text-cyan-300 underline">{locale==="fa"?"محافظت از محتوا":"Content Protection"}</Link>
   <ProxyBlockedNetworks/>
   {error&&<p role="alert" className="mt-4 text-red-400">{error}</p>}
   <section className="mt-8 rounded-xl border border-white/15 p-5">
