@@ -24,18 +24,21 @@ export default function MobileMenu({
                                        open,
                                        setOpen,
                                    }: Props) {
+    const menu = useTranslations("UserSidebar");
     const t = useTranslations("Navigation");
 
     return (
         <div
-            className={`fixed inset-0 z-50 transition ${
+            id="public-menu"
+            onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}
+            className={`fixed inset-0 z-[60] transition-colors ${
                 open
                     ? "visible bg-black/60"
                     : "invisible pointer-events-none"
             }`}
         >
             <aside
-                className={`absolute end-0 h-full w-80 border-s border-white/10 bg-[#111827] p-6 transition-transform ${
+                className={`absolute end-0 h-full w-80 max-w-full overflow-y-auto overscroll-contain border-s border-white/10 bg-[#111827] p-6 transition-transform ${
                     open
                         ? "translate-x-0"
                         : "translate-x-full rtl:-translate-x-full"
@@ -51,7 +54,8 @@ export default function MobileMenu({
                     <button
                         type="button"
                         onClick={() => setOpen(false)}
-                        className="text-white"
+                        aria-label={menu("closeMenu")}
+                        className="grid size-11 place-items-center text-white"
                     >
                         <X />
                     </button>

@@ -43,6 +43,18 @@ function GoogleAuthAction({
         return () => controller.abort();
     }, []);
 
+    useEffect(() => {
+        // Back from the provider can restore the page with its pending button.
+        function resume(event: PageTransitionEvent) {
+            if (event.persisted && working) {
+                setWorking(false);
+                onStartFailure?.();
+            }
+        }
+        window.addEventListener("pageshow", resume);
+        return () => window.removeEventListener("pageshow", resume);
+    }, [working, onStartFailure]);
+
     async function start() {
         setAttemptFailed(false);
         setWorking(true);

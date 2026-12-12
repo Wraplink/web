@@ -137,12 +137,24 @@ async function requestRefreshTokenWithCrossTabLock(): Promise<string> {
     // The Web Locks API serializes refresh calls across tabs/windows of the
     // same origin. Each waiter sends its request only after the previous
     // response (including Set-Cookie) has completed.
-    if (typeof navigator !== "undefined" && navigator.locks) {
-        return navigator.locks.request(
-            "wraplink-auth-refresh",
-            {mode: "exclusive"},
-            () => requestRefreshToken()
-        );
+    let started = false;
+    try {
+        if (typeof navigator !== "undefined" && navigator.locks) {
+            return await navigator.locks.request(
+                "wraplink-auth-refresh",
+                {mode: "exclusive"},
+                () => {
+                    started = true;
+                    return requestRefreshToken();
+                }
+            );
+        }
+    } catch (error) {
+        // Storage policy can deny lock acquisition. Never replay a refresh
+        // once the callback ran, even if the request itself failed.
+        if (started || !(error instanceof DOMException && error.name === "SecurityError")) {
+            throw error;
+        }
     }
 
     // Older browsers retain the existing per-tab single-flight behavior.

@@ -135,6 +135,8 @@ export default function UserSidebar({
                         ? "right-4"
                         : "left-4"
                 }`}
+                aria-expanded={mobileOpen}
+                aria-controls="account-menu"
                 aria-label={t("openMenu")}
             >
                 <Menu size={22}/>
@@ -167,6 +169,7 @@ export default function UserSidebar({
             )}
 
             <aside
+                id="account-menu"
                 className={`
                     fixed inset-y-0 z-50 flex w-72 flex-col border-white/10
                     bg-[#05080d]/95 backdrop-blur-2xl transition-transform duration-300

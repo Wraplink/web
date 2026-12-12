@@ -12,4 +12,22 @@ export const themes=[
 ] as const;
 export type ThemeId=typeof themes[number]["id"];
 export const isTheme=(s:string):s is ThemeId=>themes.some(t=>t.id===s);
-export function applyTheme(id:ThemeId){document.documentElement.dataset.wraplinkTheme=id;localStorage.setItem("wraplink-theme",id);window.dispatchEvent(new Event("wraplink-theme-change"));}
+
+export function savedTheme(): ThemeId | null {
+    try {
+        const saved = localStorage.getItem("wraplink-theme");
+        return saved && isTheme(saved) ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+export function applyTheme(id: ThemeId) {
+    document.documentElement.dataset.wraplinkTheme = id;
+    try {
+        localStorage.setItem("wraplink-theme", id);
+    } catch {
+        // Storage can be blocked or full. Keep the current document themed.
+    }
+    window.dispatchEvent(new Event("wraplink-theme-change"));
+}

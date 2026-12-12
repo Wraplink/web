@@ -3,7 +3,7 @@
 import {useLocale} from "next-intl";
 import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
-import {applyTheme,isTheme} from "@/lib/themes";
+import {applyTheme, savedTheme} from "@/lib/themes";
 
 import AuthGuard from "@/components/auth/AuthGuard";
 import UserSidebar from "@/components/layout/UserSidebar";
@@ -19,7 +19,11 @@ export default function AuthenticatedLayout({
     const pathname=usePathname();
     const isGuestShop=/^\/(?:fa\/|en\/)?(?:market|basket)(?:\/|$)/.test(pathname);
     const isAdmin=/^\/(?:fa\/|en\/)?admin(?:\/|$)/.test(pathname);
-    useEffect(()=>{const saved=localStorage.getItem("wraplink-theme");if(!isAdmin&&saved&&isTheme(saved))applyTheme(saved);return ()=>{delete document.documentElement.dataset.wraplinkTheme}},[isAdmin]);
+    useEffect(() => {
+        const saved = savedTheme();
+        if (!isAdmin && saved) applyTheme(saved);
+        return () => { delete document.documentElement.dataset.wraplinkTheme; };
+    }, [isAdmin]);
 
     const [mobileOpen, setMobileOpen] =
         useState(false);
