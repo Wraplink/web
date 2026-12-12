@@ -10,8 +10,9 @@ import {
     ArrowRight,
 } from "lucide-react";
 
+import {bandwidthRefreshMs, formatBytes} from "@/lib/bandwidth";
 import {useTranslations} from "next-intl";
-import {useEffect, useEffectEvent, useState} from "react";
+import {useEffect, useState} from "react";
 import {getDashboardSummary, type DashboardSummary} from "@/lib/api/dashboard";
 import {useConnection} from "@/components/connection/ConnectionPanel";
 import {Link} from "@/i18n/navigation";
@@ -28,8 +29,7 @@ export default function DashboardContent({locale}: Props) {
     const [error, setError] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
     const fa = locale === "fa";
-    const {revision, connection} = useConnection();
-    const refreshDelay = useEffectEvent(() => connection?.mode === "proxy" ? 5000 : 30_000);
+    const {revision} = useConnection();
     useEffect(() => {
         let active = true;
         let pending = false;
@@ -50,7 +50,7 @@ export default function DashboardContent({locale}: Props) {
                 if (active) {
                     setLoading(false);
                     clearTimeout(timer);
-                    timer = setTimeout(refresh, refreshDelay());
+                    timer = setTimeout(refresh, bandwidthRefreshMs);
                 }
             }
         };
@@ -137,7 +137,7 @@ export default function DashboardContent({locale}: Props) {
                         </div>
                     </div>
                     <div className="mt-3 text-center">
-                        {data.access?.unlimitedBandwidth ? <span className="inline-block rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-500">{t("live.unlimited")}</span> : <p className="text-sm opacity-80">{summary.bandwidth}</p>}
+                        <p className="text-sm opacity-80">{summary.bandwidth}</p>
                         {data.access && <p className="mt-2 text-sm opacity-80">{t("live.remainingTraffic")}{data.access.unlimitedBandwidth ? t("live.unlimited") : formatBytes(data.access.remainingBytes,locale)}</p>}
                     </div>
                 </section>
@@ -223,10 +223,4 @@ function formatMoney(minor: number, currency: string, locale: string): string {
     } catch {
         return `${minor} ${currency}`;
     }
-}
-function formatBytes(value: number, locale: string): string {
-    if (!Number.isFinite(value) || value < 0) return "-";
-    if (value === 0) return "0 B";
-    const unit = Math.min(Math.floor(Math.log(value) / Math.log(1024)), 4);
-    return `${new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {maximumFractionDigits: 1}).format(value / 1024 ** unit)} ${["B", "KB", "MB", "GB", "TB"][unit]}`;
 }

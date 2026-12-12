@@ -754,6 +754,7 @@
       "serverLoad": "Server Load",
       "clientIp": "Authorized client IP",
       "plan": "Active plan",
+      "usedData": "Used {value}",
       "remainingData": "Remaining data",
       "expiresAt": "Access expires",
       "note": "These details come from your active network entitlement. Edge location and live load will appear when the control plane supplies verified telemetry."

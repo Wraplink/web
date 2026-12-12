@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {useTranslations} from "next-intl";
 
+import {formatBytes} from "@/lib/bandwidth";
 import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
 import type {ConnectionStatus} from "@/lib/api/connection";
@@ -91,7 +92,6 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
 
     const server = data?.connection?.proxy;
     const active = data?.status === "active";
-    const bandwidth = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});
     const names = new Intl.DisplayNames(locale, {type: "region", fallback: "none"});
     const options = (nodes.error ? [] : nodes.data ?? []).map(node => ({
         node, value: endpoint(node, protocol), name: regionName(node.region || "", names) || node.id,
@@ -230,8 +230,8 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
                         {error ? <p role="alert">{t("failed")} <Button variant="outline" onClick={refresh}>{t("retry")}</Button></p> :
                             !data ? <p role="status">{t("loading")}</p> :
                             !active ? <p>{t("inactive")}</p> :
-                            <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: bandwidth.format(data.remainingBytes / 1_000_000)})}
-                                {typeof data.usedBytes === "number" && <> · {t("used", {amount: bandwidth.format(data.usedBytes / 1_000_000)})}</>}</p>}
+                            <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: formatBytes(data.remainingBytes, locale)})}
+                                {typeof data.usedBytes === "number" && <> · {t("used", {amount: formatBytes(data.usedBytes, locale)})}</>}</p>}
                         {server && !nodes.data?.length && <p>{server.protocol} · <bdi className="break-all">{server.host}:{server.port}</bdi></p>}
                         <h3 className="font-semibold">{t("advanced")}</h3>
                         {(server || Boolean(nodes.data?.length)) && (
