@@ -40,6 +40,7 @@ const navigation = [
 export default function Navbar() {
     const [open, setOpen] = useState(false);
 
+    const menu = useTranslations("UserSidebar");
     const t = useTranslations("Navigation");
 
     return (
@@ -97,8 +98,10 @@ export default function Navbar() {
                     <button
                         type="button"
                         onClick={() => setOpen(true)}
-                        className="text-white md:hidden"
-                        aria-label="Open menu"
+                        className="grid size-11 place-items-center text-white md:hidden"
+                        aria-expanded={open}
+                        aria-controls="public-menu"
+                        aria-label={menu("openMenu")}
                     >
                         <Menu size={28}/>
                     </button>
