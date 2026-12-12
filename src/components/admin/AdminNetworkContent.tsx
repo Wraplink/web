@@ -59,29 +59,33 @@ export default function AdminNetworkContent(){
  const pendingRoutes=routeIPs.some(ip=>ip.enabled&&ip.domain&&ip.state!=="active");
  const pendingRoutesRef=useRef(false);
  pendingRoutesRef.current=pendingRoutes;
- async function refreshNodes(){
-  if(checkingRef.current)return;
-  checkingRef.current=true;setCheckingNodes(true);
-  try{
-   setError("");
-   const {data}=await apiClient.get<{nodes:DNSNode[]}>("/api/v1/admin/network/dns-controls");
-   setNodes(data.nodes);await Promise.all([loadRouteIPs(),loadAgents()]);
-  }catch(e){setError((e as {response?:{status?:number}}).response?.status===403?"Access administrator permission required":"Unable to refresh DNS controller status")}
-  finally{checkingRef.current=false;setCheckingNodes(false);setRefreshIn(pendingRoutesRef.current?PENDING_REFRESH_SECONDS:REFRESH_SECONDS)}
- }
- async function load(){
-  setLoading(true);setError("");
-  try{const {data}=await apiClient.get<{nodes:DNSNode[]}>("/api/v1/admin/network/dns-controls");setNodes(data.nodes);await Promise.all([loadRouteIPs(),loadAgents()])}
-  catch(e){setError((e as {response?:{status?:number}}).response?.status===403?"Access administrator permission required":"Unable to load DNS controllers")}
-  finally{setLoading(false);setRefreshIn(REFRESH_SECONDS)}
- }
- async function loadAgents(){
-  try{const {data}=await apiClient.get<{agents:EdgeAgent[]}>("/api/v1/admin/network/agents");setAgents(data.agents)}
-  catch{setError("Unable to load authoritative Edge Agent health")}
- }
- async function loadRouteIPs(){
-  try {const {data}=await apiClient.get<{addresses:RouteIP[]}>("/api/v1/admin/network/route-agent-ips");setRouteIPs(data.addresses)}
-  catch {setRouteIPs([]);setError("Unable to load route agent IP inventory")}
+ const requestVersion=useRef(0);
+ const [proxyVersion,setProxyVersion]=useState(0);
+ async function refreshNodes(force=false){
+  if(checkingRef.current&&!force)return;
+  const version=++requestVersion.current;
+  checkingRef.current=true;
+  setCheckingNodes(true);
+  setError("");
+  const [dns,health,inventory]=await Promise.allSettled([
+   apiClient.get<{nodes:DNSNode[]}>("/api/v1/admin/network/dns-controls"),
+   apiClient.get<{agents:EdgeAgent[]}>("/api/v1/admin/network/agents"),
+   apiClient.get<{addresses:RouteIP[]}>("/api/v1/admin/network/route-agent-ips"),
+  ]);
+  // A deletion supersedes any refresh that started before it committed.
+  if(version!==requestVersion.current)return;
+  const failed=[];
+  if(dns.status==="fulfilled")setNodes(dns.value.data.nodes);
+  else failed.push("DNS controllers");
+  if(health.status==="fulfilled")setAgents(health.value.data.agents);
+  else failed.push("agent health");
+  if(inventory.status==="fulfilled")setRouteIPs(inventory.value.data.addresses);
+  else {setRouteIPs([]);failed.push("route inventory")}
+  if(failed.length)setError("Unable to refresh "+failed.join(", ")+". Check your access and retry.");
+  checkingRef.current=false;
+  setCheckingNodes(false);
+  setLoading(false);
+  setRefreshIn(pendingRoutesRef.current?PENDING_REFRESH_SECONDS:REFRESH_SECONDS);
  }
  async function removeNode(){
   if(!deleteTarget||deletingNode)return;
@@ -90,14 +94,31 @@ export default function AdminNetworkContent(){
   try{
    await apiClient.delete(`/api/v1/admin/network/nodes/${target.type}/${encodeURIComponent(target.id)}`);
    setDeleteTarget(null);
-   await refreshNodes();
+   if(target.type==="dns")setNodes(list=>list.filter(node=>node.id!==target.id));
+   else setAgents(list=>list.filter(agent=>agent.id!==target.id));
+   if(target.type==="proxy")setProxyVersion(value=>value+1);
+   await refreshNodes(true);
   }catch(e){
-   const response=(e as {response?:{status?:number;data?:{error?:string}}}).response;
-   const status=response?.status;
-   setDeleteError(status===409?(response?.data?.error==="node has route assignments"?(locale==="fa"?"ابتدا تخصیص‌های مسیریابی این نود را آزاد کنید.":"Release this node’s route assignments first."):(locale==="fa"?"وضعیت نود را بررسی کنید و دوباره تلاش کنید.":"Check the node’s health and retry.")):status===403?(locale==="fa"?"دسترسی مدیر لازم است.":"Administrator permission required."):(locale==="fa"?"حذف نود ناموفق بود.":"Failed to remove node."));
+   const response=(e as {response?:{status?:number;data?:{code?:string;error?:string}}}).response;
+   const {code,error}=response?.data??{};
+   const fa:Record<string,string>={
+    node_online:"نود آنلاین است. ابتدا ارسال ضربان را متوقف کنید و منتظر آفلاین شدن بمانید.",
+    node_not_found:"نود یافت نشد. فهرست را تازه کنید.",
+    route_assignments:"ابتدا تخصیص‌های مسیریابی این نود را آزاد کنید.",
+    active_sessions:"ابتدا اتصال‌های فعال را قطع کنید یا منتظر انقضای آن‌ها بمانید.",
+    pending_disconnect:"منتظر پایان یا انقضای فرمان قطع اتصال بمانید.",
+    active_allocations:"تخصیص‌های فعال را منتقل کنید یا منتظر انقضای آن‌ها بمانید.",
+    active_tickets:"منتظر انقضای مجوزهای تونل پروکسی بمانید.",
+    active_reservations:"منتظر تسویه یا انقضای رزروهای پهنای باند بمانید.",
+   };
+   const fallback=locale==="fa"?"اتصال را بررسی و فهرست را تازه کنید.":"Check your connection, refresh the list and retry.";
+   const reason=typeof error==="string"&&error.trim()?error:fallback;
+   setDeleteError(response?.status===403
+    ?(locale==="fa"?"دسترسی مدیر لازم است.":"Administrator permission required.")
+    :locale==="fa"&&code&&Object.hasOwn(fa,code)?fa[code]:reason);
   }finally{setDeletingNode(null)}
  }
- useEffect(()=>{void load()},[]);
+ useEffect(()=>{void refreshNodes()},[]);
  useEffect(()=>{
   const timer=window.setInterval(()=>{
    if(document.visibilityState!=="visible"||checkingRef.current)return;
@@ -118,7 +139,7 @@ export default function AdminNetworkContent(){
   {error&&<p role="alert" className="mt-4 text-red-400">{error}</p>}
   {canManage&&<ConnectionLifecycle />}
   {permissions.includes("network_monitor")&&<AdminIPReservations canRelease={canManage} />}
-  {permissions.includes("network_monitor")&&<AdminProxyNodes canManage={canManage} />}
+  {permissions.includes("network_monitor")&&<AdminProxyNodes key={proxyVersion} canManage={canManage} />}
   <section className="mt-8 rounded-xl border border-white/15 p-5">
    <h2 className="font-semibold">{locale==="fa"?"وضعیت کنترلرهای DNS و عامل‌های شبکه":"DNS controllers and Edge Agents"}</h2>
    <p className="mt-2 text-sm text-gray-400">{locale==="fa"?"نمای یکپارچه وضعیت و آخرین فعالیت ثبت‌شده در بک‌اند":"Unified Backend-reported status and last activity"}</p>
@@ -130,7 +151,7 @@ export default function AdminNetworkContent(){
    </div>
    {loading?<p className="mt-5">{locale==="fa"?"در حال بارگذاری…":"Loading network nodes…"}</p>:<div className="mt-5 overflow-x-auto"><table className="w-full text-left text-sm" dir={locale==="fa"?"rtl":"ltr"}><thead><tr><th scope="col" className="p-2">{locale==="fa"?"شناسه":"Node"}</th><th scope="col" className="p-2">{locale==="fa"?"نوع":"Type"}</th><th scope="col" className="p-2">{locale==="fa"?"منطقه":"Region"}</th><th scope="col" className="p-2">{locale==="fa"?"وضعیت":"Health"}</th><th scope="col" className="p-2">{locale==="fa"?"آدرس‌های DNS":"DNS addresses"}</th><th scope="col" className="p-2">{locale==="fa"?"وضعیت Full Route":"Full Route status"}</th><th scope="col" className="p-2">{locale==="fa"?"ظرفیت":"Capacity"}</th><th scope="col" className="p-2">{locale==="fa"?"آخرین فعالیت":"Last activity"}</th>{canManage&&<th scope="col" className="p-2">{locale==="fa"?"عملیات":"Actions"}</th>}</tr></thead><tbody>{visibleNodes.map(node=><tr key={node.key} className="border-t border-white/10"><td className="p-2 font-medium">{node.id}</td><td className="p-2">{node.type==="dns"?"DNS Control":node.type==="proxy"?"Proxy":"Edge Agent"}</td><td className="p-2">{node.region||"—"}</td><td className={node.online?"p-2 text-green-400":"p-2 text-amber-300"}>{node.online?(locale==="fa"?"آنلاین":"Online"):(locale==="fa"?"آفلاین / قدیمی":"Offline / stale")}</td><td className="p-2">{node.addresses||"—"}</td><td className={node.fullRoute==="active"||node.fullRoute==="provisioned"?"p-2 text-green-400":node.fullRoute==="offline"?"p-2 text-red-400":"p-2 text-amber-300"}>{node.fullRoute===null?"—":node.fullRoute==="active"?(locale==="fa"?"مسیر فعال":"Active route"):node.fullRoute==="provisioned"?(locale==="fa"?"آماده تخصیص":"Ready for allocation"):node.fullRoute==="offline"?(locale==="fa"?"آفلاین":"Offline"):node.fullRoute==="disabled"?(locale==="fa"?"غیرفعال":"Disabled"):node.fullRoute==="unknown"?(locale==="fa"?"نامشخص (نیازمند به‌روزرسانی بک‌اند)":"Unknown (update backend)"):(locale==="fa"?"ناموجود":"Unavailable")}</td><td className="p-2">{node.capacity}</td><td className="p-2">{node.lastSeenAt?new Date(node.lastSeenAt).toLocaleString(locale):"—"}</td>{canManage&&<td className="p-2"><button type="button" disabled={node.online||!!deletingNode} onClick={()=>{setDeleteError("");setDeleteTarget({id:node.id,type:node.type,region:node.region})}} className="rounded border border-red-400/50 px-3 py-1 text-red-300 disabled:cursor-not-allowed disabled:opacity-30" title={node.online?(locale==="fa"?"نود آنلاین قابل حذف نیست":"Online nodes cannot be removed"):undefined}>{locale==="fa"?"حذف":"Remove"}</button></td>}</tr>)}</tbody></table>{visibleNodes.length===0&&<p className="mt-4 text-sm text-gray-400">{locale==="fa"?"موردی مطابق فیلترها یافت نشد.":"No network nodes match your filters."}</p>}</div>}
   </section>
-  {deleteTarget&&<div role="dialog" aria-modal="true" aria-labelledby="delete-node-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-md rounded-xl border border-white/20 bg-slate-950 p-6"><h2 id="delete-node-title" className="text-lg font-semibold">{locale==="fa"?"تأیید حذف نود":"Confirm node removal"}</h2><p className="mt-3 text-sm text-gray-300">{deleteTarget.id} · {deleteTarget.type==="dns"?"DNS Control":"Edge Agent"} · {deleteTarget.region||"—"}</p><p className="mt-3 text-sm text-amber-200">{locale==="fa"?"حذف فقط برای نود آفلاین و بدون تخصیص مسیریابی مجاز است. آدرس‌های مسیریابی بدون تخصیص نیز حذف می‌شوند.":"Only offline nodes without route assignments can be removed. Unassigned route IPs are also removed."}</p>{deleteError&&<p role="alert" className="mt-3 text-sm text-red-400">{deleteError}</p>}<div className="mt-6 flex justify-end gap-3"><button type="button" disabled={!!deletingNode} onClick={()=>setDeleteTarget(null)} className="rounded-lg border px-4 py-2">{locale==="fa"?"انصراف":"Cancel"}</button><button type="button" disabled={!!deletingNode} onClick={()=>void removeNode()} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">{deletingNode?(locale==="fa"?"در حال حذف…":"Removing…"):(locale==="fa"?"حذف نود":"Remove node")}</button></div></div></div>}
+  {deleteTarget&&<div role="dialog" aria-modal="true" aria-labelledby="delete-node-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-md rounded-xl border border-white/20 bg-slate-950 p-6"><h2 id="delete-node-title" className="text-lg font-semibold">{locale==="fa"?"تأیید حذف نود":"Confirm node removal"}</h2><p className="mt-3 text-sm text-gray-300">{deleteTarget.id} · {deleteTarget.type==="dns"?"DNS Control":deleteTarget.type==="proxy"?"Proxy Node":"Edge Agent"} · {deleteTarget.region||"—"}</p><p className="mt-3 text-sm text-amber-200">{locale==="fa"?"حذف فقط برای نود آفلاین و بدون تخصیص مسیریابی مجاز است. آدرس‌های مسیریابی بدون تخصیص نیز حذف می‌شوند.":"Only offline nodes without route assignments can be removed. Unassigned route IPs are also removed."}</p>{deleteError&&<p role="alert" className="mt-3 text-sm text-red-400">{deleteError}</p>}<div className="mt-6 flex justify-end gap-3"><button type="button" disabled={!!deletingNode} onClick={()=>setDeleteTarget(null)} className="rounded-lg border px-4 py-2">{locale==="fa"?"انصراف":"Cancel"}</button><button type="button" disabled={!!deletingNode} onClick={()=>void removeNode()} className="rounded-lg bg-red-700 px-4 py-2 text-white disabled:opacity-50">{deletingNode?(locale==="fa"?"در حال حذف…":"Removing…"):(locale==="fa"?"حذف نود":"Remove node")}</button></div></div></div>}
   <div className="mt-5 flex flex-wrap gap-5"><Link href="/admin/network/dns-queries" className="text-cyan-300 underline">{locale==="fa"?"پایش درخواست‌های DNS":"Monitor DNS queries"}</Link>{canManageDomains&&<Link href="/admin/domain-policies" className="text-cyan-300 underline">{locale==="fa"?"مدیریت سیاست‌های تفکیک دامنه":"Manage domain resolution policies"}</Link>}</div>
   <section className="mt-8 rounded-xl border border-white/15 p-5">
    <h2 className="font-semibold">Edge agent public IP inventory</h2>
