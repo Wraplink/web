@@ -242,8 +242,9 @@ html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-su
 .wraplink-user-zone .bg-cyan-400 {background-color:var(--wl-accent)}
 .wraplink-user-zone .bg-white\/5 {background-color:color-mix(in srgb,var(--wl-surface) 82%,white 8%)}
 
-/* The connection page and portaled dialogs use the selected dashboard skin. */
+/* Connection panels, Content Protection and portaled dialogs use the selected dashboard skin. */
 .wraplink-connection,
+.wraplink-content-protection,
 .wraplink-user-dialog {
   --foreground: #f8fafc;
   --background: var(--wl-bg);
@@ -261,6 +262,7 @@ html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-su
   --destructive: #fda4af;
 }
 
+.wraplink-content-protection,
 .wraplink-connection {
   --card: color-mix(in srgb, var(--wl-surface) 85%, var(--wl-bg));
   --card-foreground: var(--foreground);
@@ -270,7 +272,7 @@ html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-su
   --connection-warning: #fde68a;
 }
 
-html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-user-dialog) {
+html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-content-protection, .wraplink-user-dialog) {
   --foreground: #142338;
   --destructive: #9f1239;
   --connection-accent: #5b21b6;
@@ -297,5 +299,5 @@ html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-use
 /* Use the same Persian typography on public authentication pages as the user zone. */
 html[lang="fa"] :is(input, button, select, textarea) { font-family: inherit; }
 
-:is(.wraplink-connection, .wraplink-user-dialog) select { color-scheme: dark; }
-html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-user-dialog) select { color-scheme: light; }
+:is(.wraplink-connection, .wraplink-content-protection, .wraplink-user-dialog) select { color-scheme: dark; }
+html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-content-protection, .wraplink-user-dialog) select { color-scheme: light; }

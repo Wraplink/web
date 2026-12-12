@@ -51,9 +51,16 @@ for (const locale of ["en", "fa"]) {
           json: { id: "test-admin", full_name: "Test Admin" },
         });
       });
+      const theme = fa ? "arctic-frost" : "neon-purple";
+      await page.addInitScript((id) => localStorage.setItem("wraplink-theme", id), theme);
       await page.goto("/" + locale + "/admin/network/content-protection");
       await expect(page.getByText(/node-a/)).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme", theme);
+      await expect(page.locator("button[aria-pressed=true]").first()).toHaveCSS(
+        "background-color", fa ? "rgb(0, 119, 255)" : "rgb(168, 85, 247)",
+      );
       await page.getByText(fa ? "مدیریت منبع" : "Manage source").click();
+      await expect(page.getByRole("combobox")).toHaveCSS("color-scheme", fa ? "light" : "dark");
       await page.getByRole("combobox").selectOption("fixture");
       await page.getByText(fa ? "ذخیره منبع" : "Save source").click();
       await page.getByText(fa ? "همگام‌سازی دستی" : "Sync now").click();

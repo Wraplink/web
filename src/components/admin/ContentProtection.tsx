@@ -74,13 +74,13 @@ type Status = {
   nodes: NodeStatus[];
 };
 const card =
-  "rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/15 dark:bg-slate-900";
+  "rounded-2xl border border-border bg-card p-5 text-card-foreground";
 const field =
-  "w-full rounded-lg border border-slate-300 bg-transparent p-2 dark:border-white/25 dark:bg-slate-900";
+  "w-full rounded-lg border border-input bg-background p-2 text-foreground focus-visible:outline-ring";
 const button =
-  "rounded-lg border border-slate-400 px-4 py-2 font-semibold hover:border-cyan-500 disabled:opacity-50";
+  "rounded-lg border border-border px-4 py-2 font-semibold hover:border-primary disabled:opacity-50";
 const primary =
-  "rounded-lg bg-cyan-700 px-5 py-2 font-semibold text-white hover:bg-cyan-800 disabled:opacity-50";
+  "rounded-lg bg-primary px-5 py-2 font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-50";
 
 export default function ContentProtection() {
   const fa = useLocale() === "fa";
@@ -163,7 +163,7 @@ export default function ContentProtection() {
   };
   if (!status || !settings)
     return (
-      <div className="p-8" role="status">
+      <div className="wraplink-content-protection bg-background p-8 text-foreground" role="status">
         {error ? (
           <button className={button} onClick={reload}>
             {tr("Retry loading", "تلاش مجدد")}
@@ -180,7 +180,7 @@ export default function ContentProtection() {
   return (
     <main
       dir={fa ? "rtl" : "ltr"}
-      className="mx-auto max-w-5xl space-y-5 bg-slate-50 p-4 text-sm text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:p-8"
+      className="wraplink-content-protection mx-auto max-w-5xl space-y-5 bg-background p-4 text-sm text-foreground accent-primary sm:p-8"
     >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -353,7 +353,7 @@ export default function ContentProtection() {
           ref={dialog}
           className={
             card +
-            " m-auto w-[min(94vw,30rem)] text-inherit backdrop:bg-black/50"
+            " m-auto w-[min(94vw,30rem)] backdrop:bg-black/50"
           }
         >
           <form
@@ -457,7 +457,7 @@ export default function ContentProtection() {
         {status.nodes.map((n) => (
           <div
             key={n.kind + n.id}
-            className="flex flex-wrap justify-between gap-2 border-t border-slate-400/30 py-3"
+            className="flex flex-wrap justify-between gap-2 border-t border-border py-3"
           >
             <span dir="ltr" className="break-all">
               {n.kind} / {n.id} · v{n.generation}
