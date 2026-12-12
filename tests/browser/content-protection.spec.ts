@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const locale of ["en", "fa"]) {
   test(
-    "content policy controls and node status " + locale,
+    "@mobile content policy controls and node status " + locale,
     async ({ page }) => {
       const fa = locale === "fa";
       if (fa) await page.setViewportSize({ width: 390, height: 844 });
