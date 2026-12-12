@@ -27,7 +27,7 @@ export default function AdminLayoutGate({children}: {children: ReactNode}) {
   if (!permissions.length) return <main className="p-10"><h1 className="text-2xl font-bold">{fa ? "حساب شما مجوز مدیریت ندارد" : "Your account has no administrator permissions"}</h1></main>;
 
   const section = pathname.match(/^\/(?:en\/|fa\/)?admin\/([^/]+)/)?.[1];
-  const required = section === "dns" ? "domain_policies" : adminSections.find(tab => tab.path === section)?.permission;
+  const required = section === "dns" || /\/admin\/network\/content-protection\/?$/.test(pathname) ? "domain_policies" : adminSections.find(tab => tab.path === section)?.permission;
   const allowed = !section || (required && permissions.includes(required));
   const linkStyle = "rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-cyan-400 hover:text-cyan-300";
 
