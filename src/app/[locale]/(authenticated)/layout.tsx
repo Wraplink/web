@@ -5,6 +5,7 @@ import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
 import {applyTheme, savedTheme} from "@/lib/themes";
 
+import {ConnectionPanel} from "@/components/connection/ConnectionPanel";
 import AuthGuard from "@/components/auth/AuthGuard";
 import UserSidebar from "@/components/layout/UserSidebar";
 
@@ -46,7 +47,9 @@ export default function AuthenticatedLayout({
                         (isAdmin ? "" : " pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0")
                     }
                 >
-                    {children}
+                    {/^\/(?:fa\/|en\/)?(?:dashboard|connection)\/?$/.test(pathname)
+                        ? <ConnectionPanel locale={locale}>{children}</ConnectionPanel>
+                        : children}
                 </div>
 
             </div>

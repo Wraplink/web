@@ -8,6 +8,7 @@ export type ConnectionMode =
     | "proxy";
 
 export type ConnectionStatus = {
+    access?: BackendAccessInfo | null;
     connected: boolean;
     dnsReady: boolean;
     agentReady: boolean;
@@ -113,12 +114,12 @@ export class ConnectionActivationError extends Error {
     }
 }
 
-export async function getConnectionStatus(): Promise<ConnectionStatus> {
+export async function getConnectionStatus(signal?: AbortSignal): Promise<ConnectionStatus> {
     // The mode belongs to the account and persists independently of an
     // active entitlement, so the selection works before connecting too.
-    const mode = await getCurrentMode();
-    const entitlement = await getCurrentEntitlement();
-    if (entitlement?.status !== "active") {
+    const mode = await getCurrentMode(signal);
+    const entitlement = await getCurrentEntitlement(signal);
+    if (mode !== "proxy" && entitlement?.status !== "active") {
         return disconnectedStatus(mode);
     }
 
@@ -127,7 +128,7 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
     let access: BackendAccessInfo | null = null;
     try {
         const response = await apiClient.get<BackendAccessInfo>(
-            "/api/v1/me/network/access"
+            "/api/v1/me/network/access", {signal}
         );
         access = response.data;
     } catch (error) {
@@ -136,6 +137,8 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
             throw error;
         }
     }
+
+    if (entitlement?.status !== "active") return {...disconnectedStatus(mode), access};
 
     // Backend chooses these addresses from the registered dns-control nodes.
     // Never substitute static frontend IPs or cached values.
@@ -147,6 +150,7 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
     )).slice(0, 2);
 
     return {
+        access,
         connected: true,
         dnsReady: access?.status === "active" && access?.dnsRegistryReady === true && dnsServers.length > 0,
         agentReady: access?.readiness?.agentReady === true,
@@ -253,9 +257,9 @@ export async function updateConnectionMode(
     }
 }
 
-export async function getCurrentMode(): Promise<ConnectionMode> {
+export async function getCurrentMode(signal?: AbortSignal): Promise<ConnectionMode> {
     const response = await apiClient.get<BackendModeResponse>(
-        "/api/v1/me/network/mode"
+        "/api/v1/me/network/mode", {signal}
     );
     const mode = response.data.mode;
     if (mode === "smart") return "gaming";
@@ -293,10 +297,10 @@ export async function getConnectionEvents(before?: string): Promise<ConnectionEv
     return response.data;
 }
 
-async function getCurrentEntitlement(): Promise<BackendEntitlement | null> {
+async function getCurrentEntitlement(signal?: AbortSignal): Promise<BackendEntitlement | null> {
     try {
         const response = await apiClient.get<BackendEntitlement>(
-            "/api/v1/me/network/entitlement"
+            "/api/v1/me/network/entitlement", {signal}
         );
 
         return response.data;
