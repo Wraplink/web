@@ -1,9 +1,6 @@
 "use client";
 
 import {
-    Power,
-    Code2, Gamepad2, Network, Loader2,
-    Copy,
     Wallet,
     CalendarDays,
     Infinity as InfinityIcon,
@@ -15,13 +12,9 @@ import {
 
 import {useTranslations} from "next-intl";
 import {useEffect, useState} from "react";
-import {getDashboardSummary, getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus, type DashboardSummary} from "@/lib/api/dashboard";
-
-import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
+import {getDashboardSummary, type DashboardSummary} from "@/lib/api/dashboard";
+import {useConnection} from "@/components/connection/ConnectionPanel";
 import {Link} from "@/i18n/navigation";
-import {disconnect, connect, createConnectionIpApproval, getConnectionStatus, getCurrentMode, updateConnectionMode, type ConnectionMode, ConnectionActivationError, type ConnectionIpApproval} from "@/lib/api/connection";
-import ProxyConnection from "@/components/connection/ProxyConnection";
-import ConnectionIpDialog from "@/components/connection/ConnectionIpDialog";
 import StarterTrialCard from "@/components/dashboard/StarterTrialCard";
 
 type Props = {
@@ -34,110 +27,21 @@ export default function DashboardContent({locale}: Props) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
-    const [sessionStatus, setSessionStatus] = useState<UserSessionStatus | null>(null);
-    const [disconnectNotice, setDisconnectNotice] = useState(false);
     const fa = locale === "fa";
-    const [copied, setCopied] = useState<string | null>(null);
-    const ct = useTranslations("ConnectionPage");
-    const [mode, setMode] = useState<ConnectionMode | null>(null);
-    const [modePending, setModePending] = useState<ConnectionMode | null>(null);
-    const [modeError, setModeError] = useState(false);
-    const [modeSuccess, setModeSuccess] = useState(false);
-    const [ipOpen, setIpOpen] = useState(false);
-    const [connecting, setConnecting] = useState(false);
-    const [ipError, setIpError] = useState<string | null>(null);
-    const [approval, setApproval] = useState<ConnectionIpApproval | null>(null);
-    const activate = async (ip?: string) => {
-        if (connecting) return;
-        setConnecting(true);
-        setIpError(null);
-        setApproval(null);
-        try {
-            await connect(ip);
-            setIpOpen(false);
-            setReloadKey(key => key + 1);
-        } catch (error) {
-            const code = error instanceof ConnectionActivationError ? error.code : "";
-            if (["CLIENT_IP_MISMATCH","PUBLIC_IP_REQUIRED","PUBLIC_IPV4_REQUIRED"].includes(code)) {
-                if (ip) {
-                    try { setApproval(await createConnectionIpApproval(ip)); }
-                    catch { setIpError(ct("ipDialog.approvalFailed")); }
-                } else setIpError(ct("ipDialog.publicIpRequired"));
-            } else {
-                setIpError(ct(code === "INVALID_CLIENT_IP" ? "ipDialog.invalidIp" : code === "CLIENT_IP_IN_USE" ? "errors.ipInUse" : code === "NO_USABLE_SUBSCRIPTION" ? "errors.noUsableSubscription" : code === "PROXY_UNAVAILABLE" ? "proxy.unavailable" : "errors.connectionFailedDetailed"));
-            }
-        } finally { setConnecting(false); }
-    };
-    const checkApproval = async () => {
-        if (!approval || connecting) return;
-        setConnecting(true);
-        setIpError(null);
-        try {
-            const status = await getConnectionStatus();
-            if (status.connected && status.clientIp === approval.clientIp) {
-                setIpOpen(false);
-                setApproval(null);
-                setReloadKey(key => key + 1);
-            } else setIpError(ct(Date.parse(approval.expiresAt) <= Date.now() ? "ipDialog.approvalExpired" : "ipDialog.approvalPending"));
-        } catch { setIpError(ct("ipDialog.approvalCheckFailed")); }
-        finally { setConnecting(false); }
-    };
-    const [disconnecting, setDisconnecting] = useState(false);
-    const [actionError, setActionError] = useState(false);
-    const deactivate = async () => {
-        if (disconnecting) return;
-        setDisconnecting(true);
-        setActionError(false);
-        try {
-            await disconnect();
-            setData(null);
-            setLoading(true);
-            setReloadKey(key => key + 1);
-        } catch { setActionError(true); }
-        finally { setDisconnecting(false); }
-    };
-
-    const changeMode = async (next: ConnectionMode) => {
-        if (!mode || mode === next || modePending || connecting || disconnecting || ipOpen) return;
-        setModePending(next);
-        setModeError(false);
-        setModeSuccess(false);
-        try {
-            await updateConnectionMode(next);
-            setMode(next);
-            setModeSuccess(true);
-        } catch { setModeError(true); }
-        finally {
-            setModePending(null);
-            setReloadKey(key => key + 1);
-        }
-    };
-
-    useEffect(() => startSessionLifecycle({
-        stream: streamUserSessionStatus,
-        poll: getUserSessionStatus,
-        onStatus: setSessionStatus,
-        onDisconnect: () => {
-            setDisconnectNotice(true);
-            setReloadKey(key => key + 1);
-        },
-    }), []);
-
+    const {revision, connection} = useConnection();
+    const proxy = connection?.mode === "proxy";
     useEffect(() => {
         let active = true;
         let pending = false;
-        let refreshDelay = 30_000;
+        const refreshDelay = proxy ? 5000 : 30_000;
         let timer: ReturnType<typeof setTimeout>;
         const refresh = async () => {
             if (!active || pending) return;
             pending = true;
             try {
                 const response = await getDashboardSummary();
-                const currentMode = await getCurrentMode().catch(() => null);
-                refreshDelay = currentMode === "proxy" ? 5000 : 30_000;
                 if (active) {
                     setData(response);
-                    setMode(currentMode);
                     setError(false);
                 }
             } catch {
@@ -154,7 +58,7 @@ export default function DashboardContent({locale}: Props) {
         const onVisible = () => {
             if (document.visibilityState === "visible") void refresh();
         };
-        void refresh();
+        timer = setTimeout(refresh, 0);
         window.addEventListener("focus", onVisible);
         document.addEventListener("visibilitychange", onVisible);
         return () => {
@@ -163,14 +67,14 @@ export default function DashboardContent({locale}: Props) {
             window.removeEventListener("focus", onVisible);
             document.removeEventListener("visibilitychange", onVisible);
         };
-    }, [reloadKey]);
+    }, [reloadKey, revision, proxy]);
 
     if (loading) {
         return <section className="mx-auto max-w-7xl px-6 py-12 text-white/60">{t("loading")}</section>;
     }
     if (!data) {
         return (
-            <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
+            <section className="min-w-0">
                 <p className="text-red-300">{t("loadError")}</p>
                 <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-4 rounded-xl bg-cyan-400 px-5 py-2 font-semibold text-black">
                     {t("retry")}
@@ -179,18 +83,6 @@ export default function DashboardContent({locale}: Props) {
         );
     }
 
-    const connected = data.entitlement?.status === "active" && data.access?.status === "active";
-    const handlePowerClick = () => {
-        setCopied(null);
-        setActionError(false);
-        if (connected) {
-            void deactivate();
-            return;
-        }
-        setIpError(null);
-        setApproval(null);
-        setIpOpen(true);
-    };
     const summary = {
         wallet: formatMoney(data.wallet.balanceMinor, data.wallet.currency, locale),
         plan: data.access?.planCode ?? t("noPlan"),
@@ -198,83 +90,12 @@ export default function DashboardContent({locale}: Props) {
             ? `${formatBytes(data.access.usedBytes, locale)} / ${data.access.unlimitedBandwidth ? (t("live.unlimited")) : formatBytes(data.access.dataLimitBytes, locale)}`
             : "-",
     };
-    const connection = {
-        ip: connected ? (data.entitlement?.clientIp ?? "-") : "-",
-        dns1: connected ? (data.access?.connection?.dnsServers?.[0] ?? "-") : "-",
-        dns2: connected ? (data.access?.connection?.dnsServers?.[1] ?? "-") : "-",
-        edge: connected
-            ? (data.access?.connection?.proxy?.host || t("connectionInfo.perDomainEdge"))
-            : t("connectionInfo.noEdge"),
-    };
     const payments = data.recentPayments;
 
     return (
-        <section className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 lg:pt-8">
+        <section className="min-w-0">
 
             {error && <p role="status" className="mb-4 text-amber-300">{t("live.refreshFailed")}</p>}
-            {ipOpen && <ConnectionIpDialog locale={locale} connecting={connecting} error={ipError} approval={approval} onCheckApproval={checkApproval} onClearError={() => {setIpError(null);setApproval(null);}} onClose={() => setIpOpen(false)} onConnect={activate}/>}
-            {disconnectNotice && (
-                <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-red-200">
-                    <span>{t("live.adminDisconnected")}</span>
-                    <button type="button" className="min-h-11 px-3 underline" onClick={() => setDisconnectNotice(false)}>
-                        {t("live.dismiss")}
-                    </button>
-                </div>
-            )}
-            <div className={`wraplink-connection ${fa ? "" : "font-[system-ui]"} mb-5 rounded-3xl border border-border bg-card text-card-foreground p-4 sm:p-6`}>
-                <div className="grid items-center gap-5 md:grid-cols-[2fr_3fr] lg:gap-8">
-                    <div className="flex flex-wrap items-center justify-center gap-4 md:flex-col md:text-center">
-                        <div className="relative grid size-20 md:size-36 place-items-center">
-                            <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-2 ${connecting || disconnecting ? "border-primary/20 border-t-primary motion-safe:animate-spin" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-400/50 motion-safe:animate-pulse" : "border-primary/50 motion-safe:animate-pulse" : "border-gray-400/20"}`}/>
-                            <button type="button" disabled={connecting || disconnecting || error || ipOpen || !!modePending || !mode}
-                                aria-label={connected ? t("live.disconnectService") : t("actions.connectNow")}
-                                onClick={handlePowerClick}
-                                className={`relative grid size-16 md:size-28 place-items-center rounded-full border-2 motion-safe:transition motion-safe:duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-70 ${actionError ? "border-red-400 bg-red-700 text-white" : connected ? sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 text-white shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-primary bg-primary text-primary-foreground" : "border-gray-400 bg-slate-700 text-white"}`}>
-                                <Power className="size-8 md:size-12" aria-hidden="true"/>
-                            </button>
-                        </div>
-                        <div className="min-w-0 flex-1 md:flex-none" role="status" aria-live="polite">
-                            <h2 className="text-lg font-bold">{disconnecting ? t("live.disconnecting") : connecting ? (fa ? "در حال اتصال" : "Connecting") : sessionStatus && sessionStatus.onlineSessions > 0 ? t("live.activeSession") : !connected ? t("live.serviceInactive") : !sessionStatus ? t("live.sessionUnknown") : t("live.noOnlineSessions")}</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">{sessionStatus ? t("live.onlineSessions") + new Intl.NumberFormat(locale).format(sessionStatus.onlineSessions) : t("live.waitingStatus")}</p>
-                            {mode === "proxy" && connected && <p className="mt-1 text-sm"><span>{ct("proxy.authorizedIp")}</span> · <bdi className="break-all">{connection.ip}</bdi></p>}
-                        </div>
-                        {actionError && <p role="alert" className="text-destructive">{t("live.disconnectFailed")}</p>}
-                    </div>
-                    <div className="min-w-0">
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="text-base font-bold">{ct("proxy.connection")}</h2>
-                            <div className="flex flex-wrap gap-3 text-sm font-semibold text-(--connection-cyan)">
-                                <Link href="/connection" locale={locale} className="inline-flex min-h-11 items-center hover:underline">{t("live.manageConnection")}</Link>
-                            </div>
-                        </div>
-                        <div className="space-y-3">
-                            <div className="space-y-2" role="group" aria-label={t("connectionInfo.modeLabel")} aria-busy={!!modePending}>
-                                <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-                                    {([{id:"developer", Icon:Code2, label:t("connectionInfo.developer")}, {id:"gaming", Icon:Gamepad2, label:t("connectionInfo.gaming")}, {id:"proxy", Icon:Network, label:t("connectionInfo.proxy")}] as const).map(({id, Icon, label}) => (
-                                        <button key={id} type="button" aria-pressed={mode === id} disabled={!mode || !!modePending || connecting || disconnecting || ipOpen || error}
-                                            onClick={() => void changeMode(id)}
-                                            className={`flex min-h-11 min-w-0 flex-col sm:flex-row items-center justify-center gap-1 rounded-lg px-1 motion-safe:transition-colors text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 ${mode === id ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-background"}`}>
-                                            {modePending === id ? <Loader2 className="size-5 motion-safe:animate-spin" aria-hidden="true"/> : <Icon className="size-5" aria-hidden="true"/>}
-                                            <span className="break-words">{label}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                                {modeError && <p role="alert" className="text-sm text-destructive">{t("connectionInfo.modeError")}</p>}
-                                <p role="status" className="sr-only">{modePending ? t("connectionInfo.modePending") : !mode ? t("connectionInfo.modeUnavailable") : modeSuccess ? t("connectionInfo.modeSuccess") : ""}</p>
-                            </div>
-                            {mode === "proxy" ? <ProxyConnection locale={locale} selectedMode/> : <><InfoRow label={t("connectionInfo.userIp")} value={connection.ip}/>
-                            {([["primaryDns", connection.dns1], ["secondaryDns", connection.dns2]] as const).map(([key, value]) => (
-                                <div key={key} className="flex items-center gap-2">
-                                    <div className="min-w-0 flex-1"><InfoRow label={t(`connectionInfo.${key}`)} value={value}/></div>
-                                    <button type="button" disabled={value === "-"} aria-label={(fa ? "کپی " : "Copy ") + t(`connectionInfo.${key}`)} onClick={async () => {try {await navigator.clipboard.writeText(value);setCopied(key);} catch {setCopied("error");}}} className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 text-(--connection-cyan) hover:bg-muted disabled:opacity-40"><Copy className="size-4"/></button>
-                                </div>
-                            ))}
-                            <InfoRow label={t("connectionInfo.edgeServer")} value={connection.edge}/></>}
-                            <p role="status" className="text-sm text-muted-foreground empty:hidden">{copied === "error" ? (fa ? "کپی انجام نشد" : "Copy failed") : copied ? (fa ? "کپی شد" : "Copied") : ""}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
             <div className="mb-5 grid gap-3 md:grid-cols-3">
                 <section className="flex min-w-0 flex-col rounded-3xl border border-violet-400/25 bg-gradient-to-br from-violet-500/15 to-transparent p-5">
                     <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="size-5 text-violet-400"/>{t("currentPlan")}</h2>
@@ -394,27 +215,6 @@ function ActionCard({icon, title, description, href, locale}: {
     );
 }
 
-function InfoRow({
-                     label,
-                     value
-                 }: {
-    label: string;
-    value: string;
-}) {
-    return (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-
-            <span className="text-muted-foreground">
-                {label}
-            </span>
-
-            <span dir="ltr" className="min-w-0 break-all font-semibold">
-                {value}
-            </span>
-
-        </div>
-    );
-}
 function formatMoney(minor: number, currency: string, locale: string): string {
     if (!Number.isFinite(minor)) return "-";
     try {

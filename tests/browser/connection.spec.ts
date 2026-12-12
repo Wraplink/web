@@ -1,4 +1,4 @@
-import {expect, test, type Page} from "@playwright/test";
+import {devices, expect, test, type Page} from "@playwright/test";
 import {themes} from "../../src/lib/themes";
 
 const sessionID = "9a7a5aaa-1c1c-4600-9103-8dbceac64ca7";
@@ -234,7 +234,7 @@ test("configures Proxy without registering a client IP", async ({page}) => {
         return route.fulfill({status: 201, json: {username: "test-credential", password: "test-secret"}});
     });
     await page.goto("/en/connection");
-    await page.locator("#proxy > summary").click();
+    await page.getByRole("button", {name: "Proxy", exact: true}).click();
     await page.getByRole("combobox", {name: "Protocol"}).selectOption("https");
     await expect(page.getByText("proxy-fra.example.invalid")).toBeVisible();
     await page.getByText("Advanced Settings").click();
@@ -610,4 +610,83 @@ test("V2Ray clipboard includes proxy credentials for every selected listener", a
     }
     expect(rotations).toBe(1);
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("generated-secret");
+});
+
+test("shared panel keeps an active account across mode changes and navigation", async ({page}) => {
+    const state = await intercept(page);
+    let accessReads = 0;
+    let disconnects = 0;
+    page.on("request", request => {
+        if (request.url().endsWith("/network/access")) accessReads++;
+        if (request.method() === "DELETE" && request.url().endsWith("/network/entitlement")) disconnects++;
+    });
+    await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [
+        {id: "north", region: "ca", online: true, httpReady: true, publicIpv4: "192.0.2.11", httpPort: 8080},
+    ]}));
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({width: 1440, height: 960});
+    await page.goto("/en/dashboard");
+    const panel = page.getByTestId("connection-panel");
+    await expect(panel.getByText("WrapLink DNS")).toBeVisible();
+    await expect(panel.getByText("198.51.100.53")).toBeVisible();
+    await panel.getByRole("link", {name: "Manage connection"}).click();
+    await expect(page.getByRole("region", {name: "Session activity"})).toBeVisible();
+    expect(accessReads).toBe(1);
+
+    for (const mode of ["Gaming", "Developer", "Proxy"]) {
+        const button = panel.getByRole("button", {name: mode, exact: true});
+        await button.click();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        await expect(panel.getByRole("heading", {name: "Connected", exact: true})).toBeVisible();
+        if (mode === "Proxy") {
+            await expect(panel.getByText("WrapLink Proxy")).toBeVisible();
+            await expect(panel.getByText("192.0.2.11")).toBeVisible();
+            await expect(page.getByText("Primary DNS")).toHaveCount(0);
+            await expect(page.getByText("192.0.2.53")).toHaveCount(0);
+        } else {
+            await expect(panel.getByText("WrapLink DNS")).toBeVisible();
+            await expect(page.locator("#proxy")).toHaveCount(0);
+        }
+        if (process.env.PANEL_SCREENSHOTS) {
+            await page.evaluate(() => document.fonts.ready);
+            await panel.screenshot({path: process.env.PANEL_SCREENSHOTS + "/" + mode + ".png", animations: "disabled"});
+        }
+        if (mode === "Gaming") {
+            for (const [label, address] of [["Primary", "192.0.2.53"], ["Secondary", "198.51.100.53"]]) {
+                await panel.getByRole("button", {name: "Copy " + label + " DNS"}).click();
+                await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+            }
+            await panel.getByText("Setup Guide").click();
+            await expect(panel.getByText(/choose manual DNS/)).toBeVisible();
+            await panel.getByText("Setup Guide").click();
+        }
+    }
+    expect(accessReads).toBe(3);
+    expect(state.modeWrites).toEqual(["developer", "proxy"]);
+    expect(disconnects).toBe(0);
+    expect(state.activationCount).toBe(0);
+});
+
+test.describe("Mobile Safari", () => {
+    test.use({isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent});
+    test("iPhone viewport stacks the controls and recovers from status failure", async ({page}) => {
+        await intercept(page);
+        await page.setViewportSize({width: 375, height: 812});
+        await page.route("**/api/v1/me/network/mode", route => route.fulfill({status: 503}), {times: 1});
+        await page.goto("/en/connection");
+        await expect(page.getByRole("alert").first()).toBeVisible();
+        await page.getByRole("button", {name: /try again/i}).click();
+        const panel = page.getByTestId("connection-panel");
+        const power = panel.getByRole("button", {name: "Disconnect", exact: true});
+        await expect(power).toBeVisible();
+        const above = await power.boundingBox();
+        const below = await panel.getByRole("group", {name: "Connection mode"}).boundingBox();
+        expect(below!.y).toBeGreaterThan(above!.y + above!.height);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+        await panel.getByRole("button", {name: "Developer"}).click();
+        await expect(panel.getByText("WrapLink DNS")).toBeVisible();
+        await panel.getByRole("button", {name: "Proxy"}).click();
+        await expect(panel.getByText("WrapLink Proxy")).toBeVisible();
+        await expect(panel.getByText("Primary DNS")).toHaveCount(0);
+    });
 });

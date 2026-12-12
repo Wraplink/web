@@ -36,7 +36,11 @@ export default function ActiveSessions({locale, count}: {locale: string; count: 
     const status = useSessionResource(watch, 3_000);
     const pending = Boolean(trackedID);
 
-    useEffect(() => { refresh(); }, [count, refresh]);
+    const previousCount = useRef(count);
+    useEffect(() => {
+        if (previousCount.current !== count && previousCount.current !== null) refresh();
+        previousCount.current = count;
+    }, [count, refresh]);
     useEffect(() => () => submission.current?.abort(), []);
 
     const confirmDisconnect = async () => {

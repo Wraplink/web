@@ -54,3 +54,8 @@ jobs:
 
       - name: Test connection management in Chromium
         run: npx playwright test
+
+      - name: Test mobile connection controls in WebKit
+        run: |
+          npx playwright install --with-deps webkit
+          npx playwright test --browser=webkit --grep "Mobile Safari"

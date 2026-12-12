@@ -3,6 +3,7 @@ import {useTranslations} from "next-intl";
 
 import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
+import type {ConnectionStatus} from "@/lib/api/connection";
 import {useSessionResource} from "./useSessionResource";
 
 import {BookOpen, Copy, Settings2, X} from "lucide-react";
@@ -11,28 +12,16 @@ import {v2rayConfig} from "./v2ray";
 import {endpoint, protocols, regionName, type Protocol, type ProxyNode} from "./proxy-endpoints";
 
 type Credential = {username: string; password: string};
-type Access = {
-    status: string;
-    planCode: string;
-    unlimitedBandwidth?: boolean;
-    remainingBytes: number;
-    usedBytes?: number;
-    connection?: {proxy?: {host: string; port: number; protocol: string}};
-};
 
 const credentialsPath = "/api/v1/me/proxy/credentials";
-async function getAccess(signal: AbortSignal) {
-    return (await apiClient.get<Access>("/api/v1/me/network/access", {signal})).data;
-}
-
 async function getNodes(signal: AbortSignal) {
     const {data} = await apiClient.get<ProxyNode[]>("/api/v1/me/proxy/nodes", {signal});
     return Array.isArray(data) ? data : [];
 }
 
-export default function ProxyConnection({locale, selectedMode}: {locale: string; selectedMode: boolean}) {
+export default function ProxyConnection({locale, data, refresh}: {locale: string; data: ConnectionStatus["access"]; refresh: () => void}) {
     const t = useTranslations("ConnectionPage.proxy");
-    const {data, error, refresh} = useSessionResource(getAccess, selectedMode ? 5_000 : 15_000);
+    const error = !data;
     const nodes = useSessionResource(getNodes, 15_000);
     const [credential, setCredential] = useState<Credential>();
     const [busy, setBusy] = useState(false);
@@ -274,6 +263,5 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
             {data && !active && <p role="status">{t("inactive")}</p>}
         </div>
     );
-    return selectedMode ? <div id="proxy">{panel}</div> :
-        <details id="proxy"><summary className="min-h-11 cursor-pointer font-semibold">{t("title")}</summary>{panel}</details>;
+    return <div id="proxy">{panel}</div>;
 }

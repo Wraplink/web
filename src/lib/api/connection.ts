@@ -8,6 +8,7 @@ export type ConnectionMode =
     | "proxy";
 
 export type ConnectionStatus = {
+    access?: BackendAccessInfo | null;
     connected: boolean;
     dnsReady: boolean;
     agentReady: boolean;
@@ -118,7 +119,7 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
     // active entitlement, so the selection works before connecting too.
     const mode = await getCurrentMode();
     const entitlement = await getCurrentEntitlement();
-    if (entitlement?.status !== "active") {
+    if (mode !== "proxy" && entitlement?.status !== "active") {
         return disconnectedStatus(mode);
     }
 
@@ -137,6 +138,8 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
         }
     }
 
+    if (entitlement?.status !== "active") return {...disconnectedStatus(mode), access};
+
     // Backend chooses these addresses from the registered dns-control nodes.
     // Never substitute static frontend IPs or cached values.
     const dnsServers = Array.from(new Set(
@@ -147,6 +150,7 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
     )).slice(0, 2);
 
     return {
+        access,
         connected: true,
         dnsReady: access?.status === "active" && access?.dnsRegistryReady === true && dnsServers.length > 0,
         agentReady: access?.readiness?.agentReady === true,
