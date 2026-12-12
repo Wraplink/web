@@ -536,6 +536,7 @@
       }
     },
     "dnsCard": {
+      "instructions": "Connect to authorize your network. In your device’s network settings, choose manual DNS, enter the primary and secondary addresses shown here, then save. Restore automatic DNS when you stop using WrapLink.",
       "title": "WrapLink DNS",
       "primary": "Primary",
       "secondary": "Secondary",

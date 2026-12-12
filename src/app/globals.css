@@ -236,7 +236,7 @@ html[data-wraplink-theme="inferno"]{--wl-bg:#1B0D07;--wl-accent:#FF6B00;--wl-sur
 html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-surface:#25313e}
 .wraplink-user-zone {background:var(--wl-bg)}
 .wraplink-user-zone aside {background:var(--wl-surface);border-color:color-mix(in srgb,var(--wl-accent) 20%,transparent)}
-.wraplink-user-zone main {background:linear-gradient(145deg,var(--wl-bg),var(--wl-surface))}
+.wraplink-user-zone :is(main, .connection-page) {background:linear-gradient(145deg,var(--wl-bg),var(--wl-surface))}
 .wraplink-user-zone .text-cyan-400,.wraplink-user-zone .text-cyan-300 {color:var(--wl-accent)}
 .wraplink-user-zone .border-cyan-400,.wraplink-user-zone .border-cyan-400\/20 {border-color:var(--wl-accent)}
 .wraplink-user-zone .bg-cyan-400 {background-color:var(--wl-accent)}
