@@ -667,7 +667,7 @@ test("shared panel keeps an active account across mode changes and navigation", 
     expect(state.activationCount).toBe(0);
 });
 
-test.describe("Mobile Safari", () => {
+test.describe("@mobile Mobile Safari", () => {
     test.use({isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent});
     test("iPhone viewport stacks the controls and recovers from status failure", async ({page}) => {
         await intercept(page);
@@ -688,5 +688,97 @@ test.describe("Mobile Safari", () => {
         await panel.getByRole("button", {name: "Proxy"}).click();
         await expect(panel.getByText("WrapLink Proxy")).toBeVisible();
         await expect(panel.getByText("Primary DNS")).toHaveCount(0);
+    });
+});
+
+test.describe("@mobile touch navigation", () => {
+    test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+
+    for (const prefix of ["", "/en"]) {
+        test(`public drawer fits landscape and closes in ${prefix || "fa"}`, async ({page}) => {
+            await page.setViewportSize({width: 690, height: 320});
+            await page.route("**/api/v1/**", route => route.fulfill({json: {}}));
+            await page.goto(prefix + "/auth/login");
+            const open = page.locator('[aria-controls="public-menu"]');
+            await open.tap();
+            const drawer = page.locator("aside");
+            await expect(drawer).toBeVisible();
+            const register = drawer.locator('a[href$="/auth/register"]');
+            await register.scrollIntoViewIfNeeded();
+            await expect(register).toBeInViewport();
+            await drawer.locator("button").tap();
+            await expect(drawer).toBeHidden();
+        });
+
+        test(`sidebar with blocked storage in ${prefix || "fa"}`, async ({page}) => {
+            await intercept(page);
+            await page.addInitScript(() => {
+                Object.defineProperty(window, "localStorage", {
+                    get() { throw new DOMException("Denied", "SecurityError"); },
+                });
+            });
+            await page.goto(prefix + "/dashboard");
+            const trigger = page.locator('[aria-controls="account-menu"]');
+            await trigger.tap({timeout: 10000});
+            const sidebar = page.locator("aside").first();
+            await expect(sidebar).toBeInViewport();
+            await sidebar.locator("button").first().tap();
+            await expect(sidebar).not.toBeInViewport();
+        });
+    }
+
+    test("protocol dropdown and settings dialog", async ({page}) => {
+        await intercept(page, false);
+        await page.addInitScript(() => {
+            Object.defineProperty(window, "sessionStorage", {
+                get() { throw new DOMException("Denied", "SecurityError"); },
+            });
+        });
+        await page.goto("/en/connection");
+        await page.getByRole("button", {name: "Proxy", exact: true}).tap();
+        const protocol = page.getByRole("combobox", {name: "Protocol"});
+        await protocol.selectOption("https");
+        await expect(protocol).toHaveValue("https");
+        await page.getByText("Advanced Settings").tap();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("button", {name: "Close", exact: true}).first().tap();
+        await expect(dialog).toBeHidden();
+    });
+
+    test("Google login can be retried after a cached page restore", async ({page}) => {
+        await page.route("**/api/v1/**", route => route.fulfill({status: 401}));
+        await page.route("**/api/v1/auth/google", route => route.fulfill({json: {enabled: true}}));
+        await page.route("**/api/v1/auth/google/login", route => route.fulfill({
+            json: {authorizationUrl: "#mock-provider"},
+        }));
+        await page.goto("/en/auth/login");
+        const button = page.getByRole("button", {name: /Google/});
+        await button.tap();
+        await expect(page).toHaveURL(/#mock-provider$/);
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true})));
+        await expect(button).toBeEnabled();
+    });
+
+    test("Google round trip restores the session when Web Locks are denied", async ({page, baseURL}) => {
+        const state = await intercept(page);
+        state.mode = "proxy";
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, "locks", {
+                value: {request: async () => { throw new DOMException("Denied", "SecurityError"); }},
+            });
+        });
+        await page.route("**/api/v1/auth/google", route => route.fulfill({json: {enabled: true}}));
+        for (const endpoint of ["google/login", "google/callback", "refresh"]) {
+            await page.route(`**/api/v1/auth/${endpoint}`, route => route.continue());
+        }
+        await page.route("https://accounts.google.com/mock", route => route.fulfill({
+            contentType: "text/html",
+            body: `<script>location.replace("${baseURL}/api/v1/auth/google/callback")</script>`,
+        }));
+        await page.goto("/en/auth/login?returnUrl=%2Fconnection");
+        await page.getByRole("button", {name: /Google/}).tap();
+        await expect(page).toHaveURL(/\/en\/connection$/, {timeout: 12000});
+        await expect(page.locator("#proxy")).toBeVisible();
     });
 });
