@@ -550,3 +550,64 @@ for (const theme of themes) {
         }
     });
 }
+
+test("V2Ray clipboard includes proxy credentials for every selected listener", async ({page}) => {
+    const state = await intercept(page);
+    state.mode = "proxy";
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const host = "north.example.invalid";
+    const publicIpv4 = "192.0.2.11";
+    await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [{
+        id:"north", region:"ca", online:true, host, publicIpv4, httpReady:true, httpPort:8080,
+        socks5Ready:true, socks5Port:1081, socksPort:1080, httpsPort:8443,
+    }]}));
+    let rotations = 0;
+    await page.route("**/api/v1/me/proxy/credentials", route => {
+        rotations++;
+        return route.fulfill({json:{username:"generated", password:"generated-secret"}});
+    });
+    await page.setViewportSize({width:390, height:844});
+    await page.goto("/en/dashboard");
+    const dialog = page.getByRole("dialog");
+    const open = page.getByRole("button", {name:"Copy V2Ray config"});
+    const submit = dialog.getByRole("button", {name:"Copy with username and password"});
+    for (const [mode, protocol, address, port] of [
+        ["http","http",publicIpv4,8080], ["plain","socks",publicIpv4,1081],
+        ["tls","socks",host,1080], ["https","http",host,8443],
+    ] as const) {
+        await page.locator("#proxy select").last().selectOption(mode);
+        await open.click();
+        await expect(dialog).toContainText(String(port));
+        const generated = mode === "tls" || mode === "https";
+        if (!generated) {
+            await expect(dialog).toContainText("without encryption");
+            await dialog.getByLabel("Username").fill("proxy-user");
+            await dialog.getByLabel("Password", {exact:true}).fill('p@"ss:word');
+        } else if (mode === "tls") {
+            expect(rotations).toBe(0);
+            await dialog.getByText("Generate new credentials").click();
+            await expect(dialog).toContainText("generated");
+        }
+        await submit.click();
+        await expect(dialog.getByRole("status")).toHaveText("Copied.");
+        const config = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()));
+        expect(config.inbounds[0].listen).toBe("127.0.0.1");
+        expect(config.routing.rules).toEqual([]);
+        const outbound = config.outbounds[0];
+        expect(outbound.protocol).toBe(protocol);
+        const auth = generated ?
+            {user:"generated",pass:"generated-secret"} : {user:"proxy-user",pass:'p@"ss:word'};
+        expect(outbound.settings).toEqual({address, port, ...auth});
+        if (generated) expect(outbound.streamSettings.tlsSettings).toEqual({serverName:host, allowInsecure:false});
+        else expect(outbound.streamSettings).toBeUndefined();
+        await dialog.getByRole("combobox").selectOption("legacy");
+        await submit.click();
+        await expect.poll(() => page.evaluate(async () =>
+            JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings.servers
+        )).toEqual([{address, port, users: [auth]}]);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+    }
+    expect(rotations).toBe(1);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("generated-secret");
+});

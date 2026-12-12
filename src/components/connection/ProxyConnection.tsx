@@ -7,6 +7,7 @@ import {useSessionResource} from "./useSessionResource";
 
 import {BookOpen, Copy, Settings2, X} from "lucide-react";
 import {Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger} from "@/components/ui/dialog";
+import {v2rayConfig} from "./v2ray";
 import {endpoint, protocols, regionName, type Protocol, type ProxyNode} from "./proxy-endpoints";
 
 type Credential = {username: string; password: string};
@@ -130,6 +131,8 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
     }
 
     const selected = current?.value;
+    const profileName = `WrapLink · ${current?.name} · ${t(protocol)}`;
+    const secure = protocol === "tls" || protocol === "https";
     const panel = (
         <div className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-3">
@@ -169,13 +172,58 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
                 </dl>}
             {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
             <p className="text-muted-foreground">{t(`${protocol}Hint`)}</p>
-            <div className="flex flex-wrap justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-1">
+                <Dialog onOpenChange={() => setFeedback(undefined)}>
+                    <DialogTrigger className={action + " bg-secondary text-secondary-foreground disabled:opacity-50 max-sm:w-full"} disabled={!selected || busy}>
+                        <Copy className="size-4"/>{t("copyConfig")}
+                    </DialogTrigger>
+                    <DialogContent dir={dir} showCloseButton={false} className={popup}>
+                        {closeButton}
+                        <DialogTitle className="pe-9">{t("copyConfig")} · {t(protocol)}</DialogTitle>
+                        {selected ? <>
+                            <bdi dir="ltr" className="break-all font-mono">{selected.address}:{selected.port}</bdi>
+                            {!secure && <p className="font-medium">{t("plainWarning")}</p>}
+                            <form key={credential?.username ?? "manual"} className="grid gap-3" autoComplete="off"
+                                onSubmit={event => {
+                                    event.preventDefault();
+                                    if (busy) return;
+                                    const values = new FormData(event.currentTarget);
+                                    void copy(v2rayConfig(protocol, selected, profileName, credential ?? {
+                                        username: String(values.get("username")),
+                                        password: String(values.get("password")),
+                                    }, values.get("format") === "legacy"));
+                                }}>
+                                <label>{t("format")}
+                                    <select className={field} name="format" dir="ltr">
+                                        <option value="modern">Xray · v2rayNG</option>
+                                        <option value="legacy">{t("legacy")}</option>
+                                    </select>
+                                </label>
+                                {credential && <p>{t("username")} · <bdi>{credential.username}</bdi></p>}
+                                {!credential && <>
+                                    <p>{t("credentialGuide")}</p>
+                                    <label>{t("username")}<input className={field} dir="ltr" name="username" required pattern=".*\S.*" autoCapitalize="none" spellCheck={false}/></label>
+                                    <label>{t("password")}<input className={field} dir="ltr" name="password" type="password" required/></label>
+                                </>}
+                                <p className="text-muted-foreground">{t("secretWarning")}</p>
+                                <Button type="submit" className="min-h-11 whitespace-normal" disabled={busy}>{t("copyAuthenticated")}</Button>
+                            </form>
+                            {!credential && <>
+                                <p className="text-muted-foreground">{t("rotateWarning")}</p>
+                                <Button type="button" variant="outline" className="min-h-11 whitespace-normal" disabled={busy || !active} onClick={() => void changeCredential(false)}>{t("rotate")}</Button>
+                            </>}
+                            {(busy || feedback) && <p role="status">{t(busy ? "loading" : feedback!)}</p>}
+                        </> : <p role="alert">{t("none")}</p>}
+                    </DialogContent>
+                </Dialog>
                 <Dialog>
                     <DialogTrigger className={action}><BookOpen className="size-4"/>{t("guide")}</DialogTrigger>
                     <DialogContent dir={dir} showCloseButton={false} className={popup}>
                         {closeButton}
                         <DialogTitle className="pe-9">{t("guide")} · {t(protocol)}</DialogTitle>
                         <p>{t("authorize")}</p>
+                        <p>{t("importConfig")}</p>
+                        <p>{t("credentialGuide")}</p>
                         {protocol === "http" ? <>
                             <h3 className="font-semibold">{t("ps5Title")}</h3>
                             <p>{t("ps5Instructions")}</p>
