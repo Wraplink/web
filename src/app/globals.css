@@ -296,3 +296,6 @@ html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-use
 
 /* Use the same Persian typography on public authentication pages as the user zone. */
 html[lang="fa"] :is(input, button, select, textarea) { font-family: inherit; }
+
+.wraplink-connection select { color-scheme: dark; }
+html[data-wraplink-theme="arctic-frost"] .wraplink-connection select { color-scheme: light; }

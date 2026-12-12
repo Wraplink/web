@@ -1,4 +1,5 @@
 import {expect, test, type Page} from "@playwright/test";
+import {themes} from "../../src/lib/themes";
 
 const sessionID = "9a7a5aaa-1c1c-4600-9103-8dbceac64ca7";
 const commandID = "04811c53-939c-4c97-81ce-234df39ed41d";
@@ -234,8 +235,9 @@ test("configures Proxy without registering a client IP", async ({page}) => {
     });
     await page.goto("/en/connection");
     await page.locator("#proxy > summary").click();
-    await expect(page.getByText("proxy-fra.example.invalid:8443")).toBeVisible();
-    await page.getByText("Advanced credential settings").click();
+    await page.getByRole("combobox", {name: "Protocol"}).selectOption("https");
+    await expect(page.getByText("proxy-fra.example.invalid")).toBeVisible();
+    await page.getByText("Advanced Settings").click();
     await page.getByRole("button", {name: "Generate new credentials"}).click();
     await expect(page.getByText("test-credential")).toBeVisible();
     await expect(page.getByText("test-secret")).toHaveCount(0);
@@ -255,7 +257,7 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     ]}));
     await page.goto("/en/connection");
     await page.getByRole("button", {name: /^Proxy/}).click();
-    await expect(page.getByRole("heading", {name: "PS5 setup"})).toBeVisible();
+    await expect(page.getByRole("combobox", {name: "Protocol"})).toHaveValue("http");
     await page.getByRole("button", {name: "Connect", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
@@ -263,19 +265,36 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await dialog.getByRole("button", {name: "Connect to current network"}).click();
     await expect(page.getByRole("button", {name: "Disconnect", exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("No username or password is required.", {exact: false})).toBeVisible();
-    const ps5 = page.getByRole("heading", {name: "PS5 setup"}).locator("..");
-    const editor = ps5.getByRole("combobox", {name: "Endpoint"});
-    await expect(ps5.locator("dd").filter({hasText: "1.1.1.1"})).toBeVisible();
+    await page.getByRole("button", {name:"Setup Guide"}).click();
+    await expect(dialog.getByText("PS5 setup")).toBeVisible();
+    await expect(dialog).toContainText("No username or password is required.");
+    await expect(dialog).toContainText("does not tunnel UDP");
+    await page.keyboard.press("Escape");
+    const panel = page.locator("#proxy");
+    const editor = panel.getByRole("combobox", {name: "Server location"});
+    await expect(editor).toHaveValue("proxy-fra");
     await editor.selectOption("proxy-ams");
-    await expect(ps5.locator("dd").filter({hasText: "8.8.8.8"})).toBeVisible();
-    await expect(page.getByText("proxy-ams.example.invalid:8443")).toBeVisible();
-    await expect(page.getByText("8.8.8.8:1081", {exact: true})).toBeVisible();
-    await expect(page.getByText(/UDP requires an authorized client IP/)).toBeVisible();
-    await page.getByRole("button", {name: "Copy server IPv4 address"}).click();
+    await page.getByRole("button", {name: "Copy server address"}).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8.8.8.8");
-    await page.getByRole("button", {name: "Copy HTTP proxy port"}).click();
+    await page.getByRole("button", {name: "Copy port"}).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8081");
+    const protocol = panel.getByRole("combobox", {name:"Protocol"});
+    for (const [id, port] of [["plain","1081"], ["tls","1080"], ["https","8443"], ["http","8081"]]) {
+        await protocol.selectOption(id);
+        await expect(panel.locator("dd")).toHaveCount(2);
+        await expect(panel.locator("dd").last()).toHaveText(port);
+        await expect(editor).toHaveValue("proxy-ams");
+        if (id === "plain") {
+            await panel.getByText("Setup Guide").click();
+            await expect(dialog).toContainText("UDP requires an authorized client IP");
+            await page.keyboard.press("Escape");
+        }
+    }
+    await protocol.selectOption("tls");
+    await page.reload();
+    await expect(protocol).toHaveValue("tls");
+    await expect(editor).toHaveValue("proxy-ams");
+    await expect(panel.locator("dd").first()).toHaveText("proxy-ams.example.invalid");
     await expect(page.getByText(clientIp, {exact: true}).first()).toBeVisible();
     expect(state.activationCount).toBe(1);
     await page.getByRole("button", {name: "Disconnect", exact: true}).click();
@@ -340,7 +359,7 @@ test("dashboard switches account mode without activating a disconnected user", a
     await expect(developer).toHaveAttribute("aria-pressed", "true");
     await proxy.click();
     await expect(proxy).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Authorize this network’s public IP for Proxy access.")).toBeVisible();
+    await expect(page.locator("#proxy p").filter({hasText:"No server available"})).toBeVisible();
     expect(state.modeWrites).toEqual(["developer", "proxy"]);
     expect(state.activationCount).toBe(0);
     await page.reload();
@@ -430,8 +449,104 @@ test("dashboard authorizes a SOCKS5-only node and keeps PS5 instructions HTTP-sp
         await page.setViewportSize({width: 390, height: 844});
         await page.emulateMedia({colorScheme: "dark"});
         await page.goto(`/${locale}/connection`);
-        await expect(page.getByText("8.8.8.8:1081", {exact: true})).toBeVisible();
+        await page.locator("#proxy select").last().selectOption("plain");
+        await expect(page.locator("#proxy dd").last()).toHaveText("1081");
         await expect(page.getByRole("heading", {name: /PS5/})).toHaveCount(0);
         await expect(page.locator(".wraplink-user-zone")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
     }
 });
+
+for (const locale of ["en", "fa"]) {
+    for (const width of [390, 1440]) {
+        test(`proxy layout ${locale} ${width}`, async ({page}) => {
+            await page.setViewportSize({width, height: width === 390 ? 844 : 960});
+            await page.emulateMedia({reducedMotion: "reduce"});
+            const state = await intercept(page);
+            state.mode = "proxy";
+            await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [
+                {id:"north", region:"ca", online:true, host:"north.example.invalid", publicIpv4:"192.0.2.11", httpReady:true, httpPort:8080, socks5Ready:true, socks5Port:1081, socksPort:1080, httpsPort:8443},
+                {id:"west", region:"eu", online:false, host:"west.example.invalid", publicIpv4:"192.0.2.12", httpReady:true, httpPort:8081},
+            ]}));
+            await page.goto(locale === "en" ? "/en/dashboard" : "/dashboard");
+            await expect(page.locator("#proxy")).toContainText("192.0.2.11", {timeout: 20000});
+            await expect(page.locator("#proxy option[value=west]")).toBeDisabled();
+            await expect(page.locator("#proxy select").first()).toHaveValue("north");
+            if (locale === "en") await expect(page.locator("#proxy")).toContainText("Canada");
+            await page.evaluate(() => document.fonts.ready);
+            await expect(page.locator("#proxy")).toBeInViewport({ratio: 1});
+            if (process.env.CAPTURE) await page.locator("button:has(svg.lucide-power)").locator("../../..").screenshot({path:`/workspace/screens/${process.env.CAPTURE}-${locale}-${width}.png`,animations:"disabled"});
+            await expect(page.locator(".wraplink-user-zone")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        });
+    }
+}
+
+test("endpoint loading, retry and preferred server recovery", async ({page}) => {
+    const state = await intercept(page);
+    state.mode = "proxy";
+    const hold = deferred();
+    let fail = true;
+    const nodes = ["first", "second"].map(id => ({
+        id, region: "ca", online: true, httpReady: true, publicIpv4:"192.0.2.1", httpPort:8080,
+    }));
+    await page.route("**/api/v1/me/proxy/nodes", async route => {
+        await hold.promise;
+        return fail ? route.fulfill({status: 503}) : route.fulfill({json:nodes});
+    });
+    await page.goto("/en/dashboard");
+    const panel = page.locator("#proxy");
+    await expect(panel.getByRole("status")).toContainText("Loading");
+    hold.release();
+    await expect(panel.getByRole("alert")).toContainText("failed");
+    fail = false;
+    await panel.getByText("Retry").click();
+    const server = panel.locator("select").first();
+    await server.selectOption("second");
+    nodes[1].httpReady = false;
+    await page.reload();
+    await expect(server).toHaveValue("first");
+    await expect(panel.locator("option[value=second]")).toBeDisabled();
+    nodes[1].httpReady = true;
+    await page.reload();
+    await expect(server).toHaveValue("second");
+});
+
+test("light theme supports keyboard access to the guide and settings", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("wraplink-theme", "arctic-frost"));
+    await page.setViewportSize({width: 360, height: 740});
+    const state = await intercept(page);
+    state.mode = "proxy";
+    await page.goto("/en/dashboard");
+    await expect(page.locator("#proxy select").first()).toHaveCSS("color-scheme", "light");
+    for (const name of ["Setup Guide", "Advanced Settings"]) {
+        const trigger = page.getByRole("button", {name});
+        await trigger.press("Enter");
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toBeInViewport({ratio: 1});
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+    }
+});
+
+for (const theme of themes) {
+    test(`restores ${theme.name} on the connection card and dialogs`, async ({page}) => {
+        const state = await intercept(page);
+        state.mode = "proxy";
+        await page.goto("/en/dashboard");
+        await page.evaluate(id => localStorage.setItem("wraplink-theme", id), theme.id);
+        await page.reload();
+        await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme", theme.id);
+        const selected = page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"});
+        const rgb = theme.accent.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(", ");
+        await expect(selected).toHaveCSS("background-color", `rgb(${rgb})`);
+        const surface = await page.locator("html").evaluate(el => getComputedStyle(el).getPropertyValue("--wl-surface").trim());
+        const surfaceRgb = surface.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(", ");
+        for (const name of ["Setup Guide", "Advanced Settings"]) {
+            await page.getByRole("button", {name}).click();
+            await expect(page.getByRole("dialog")).toHaveCSS("background-color", `rgb(${surfaceRgb})`);
+            await page.keyboard.press("Escape");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
+    });
+}

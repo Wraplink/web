@@ -5,7 +5,10 @@ import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
 import {useSessionResource} from "./useSessionResource";
 
-type Node = {id: string; host: string; publicIpv4?: string; socksPort: number; socks5Port?: number; socks5Ready?: boolean; socks5UdpReady?: boolean; httpsPort: number; httpPort?: number; httpReady?: boolean; region: string; online: boolean};
+import {BookOpen, Copy, Settings2, X} from "lucide-react";
+import {Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger} from "@/components/ui/dialog";
+import {endpoint, protocols, regionName, type Protocol, type ProxyNode} from "./proxy-endpoints";
+
 type Credential = {username: string; password: string};
 type Access = {
     status: string;
@@ -22,7 +25,7 @@ async function getAccess(signal: AbortSignal) {
 }
 
 async function getNodes(signal: AbortSignal) {
-    const {data} = await apiClient.get<Node[]>("/api/v1/me/proxy/nodes", {signal});
+    const {data} = await apiClient.get<ProxyNode[]>("/api/v1/me/proxy/nodes", {signal});
     return Array.isArray(data) ? data : [];
 }
 
@@ -34,8 +37,16 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState<"saved" | "revoked" | "failed" | "copied">();
     const [endpointCopy, setEndpointCopy] = useState<"copied" | "failed">();
-    const [selectedNode, setSelectedNode] = useState("");
-    const [selectedSocksNode, setSelectedSocksNode] = useState("");
+    const [protocol, setProtocol] = useState<Protocol>(() => {
+        try {
+            const saved = localStorage.getItem("wraplink.proxy.protocol");
+            return protocols.find(value => value === saved) ?? "http";
+        } catch { return "http"; }
+    });
+    const [preferred, setPreferred] = useState(() => {
+        try { return localStorage.getItem("wraplink.proxy.node") ?? ""; }
+        catch { return ""; }
+    });
     const [visible, setVisible] = useState(false);
     const request = useRef<AbortController | null>(null);
     useEffect(() => () => request.current?.abort(), []);
@@ -73,6 +84,12 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
         }
     }
 
+    useEffect(() => {
+        if (!endpointCopy) return;
+        const timer = setTimeout(() => setEndpointCopy(undefined), 2500);
+        return () => clearTimeout(timer);
+    }, [endpointCopy]);
+
     async function copyEndpoint(value: string) {
         try {
             await navigator.clipboard.writeText(value);
@@ -82,109 +99,133 @@ export default function ProxyConnection({locale, selectedMode}: {locale: string;
         }
     }
 
-    const ps5Nodes = nodes.data?.filter((node): node is Node & {publicIpv4: string; httpPort: number} => Boolean(node.httpReady && node.httpPort && node.publicIpv4)) ?? [];
-    const ps5Node = ps5Nodes.find((node) => node.id === selectedNode) ?? ps5Nodes[0];
-    const socksNodes = nodes.data?.filter((node): node is Node & {publicIpv4: string; socks5Port: number} => Boolean(node.online && node.socks5Ready && node.socks5Port && node.publicIpv4)) ?? [];
-    const socksNode = socksNodes.find((node) => node.id === selectedSocksNode) ?? socksNodes[0];
     const server = data?.connection?.proxy;
     const active = data?.status === "active";
     const bandwidth = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});
-    return (
-        <details id="proxy" open={selectedMode || undefined} className="scroll-mt-24 rounded-xl border border-slate-600 bg-slate-950 text-slate-100 p-4">
-            <summary className="cursor-pointer font-semibold">{t("title")}</summary>
+    const names = new Intl.DisplayNames(locale, {type: "region", fallback: "none"});
+    const options = (nodes.error ? [] : nodes.data ?? []).map(node => ({
+        node, value: endpoint(node, protocol), name: regionName(node.region || "", names) || node.id,
+    }));
+    const current = options.find(item => item.node.id === preferred && item.value) ?? options.find(item => item.value);
+    const field = "mt-1 flex min-h-11 w-full min-w-0 items-center justify-between gap-1 rounded-lg bg-muted px-2 text-sm text-foreground";
+    const action = "flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 font-medium hover:bg-muted";
+    const popup = "wraplink-user-dialog font-[system-ui] rtl:font-[family-name:var(--font-persian)] max-h-[85dvh] overflow-y-auto motion-reduce:animate-none sm:max-w-md";
+    const closeLabel = useTranslations("ConnectionPage.ipDialog")("close");
+    const dir = locale === "fa" ? "rtl" : "ltr";
 
-            <div className="mt-3 space-y-3 text-sm">
-                {error ? <p role="alert">{t("failed")} <Button variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" size="sm" onClick={refresh}>{t("retry")}</Button></p> :
-                    !data ? <p role="status">{t("loading")}</p> :
-                    !active ? <p>{t("inactive")}</p> :
-                    <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: bandwidth.format(data.remainingBytes / 1_000_000)})}
-                        {typeof data.usedBytes === "number" && <> · {t("used", {amount: bandwidth.format(data.usedBytes / 1_000_000)})}</>}</p>}
-                {ps5Node && (
-                    <section className="space-y-2 rounded-lg border border-slate-600 p-3">
-                        <h3 className="font-semibold">{t("ps5Title")}</h3>
-                        <label className="block">
-                            {t("server")}
-                            <select className="ms-2 rounded-md border border-slate-600 bg-slate-900 text-slate-100 p-1 [color-scheme:dark]" value={ps5Node.id}
-                                onChange={(event) => {setSelectedNode(event.target.value); setEndpointCopy(undefined);}}>
-                                {ps5Nodes.map((node) => <option value={node.id} key={node.id}>{node.publicIpv4} · {node.region}</option>)}
-                            </select>
-                        </label>
-                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                            <dt>{t("ps5ProxyServer")}</dt><dd>{t("ps5Use")}</dd>
-                            <dt className="self-center">{t("ps5Address")}</dt>
-                            <dd className="flex flex-wrap items-center gap-2">
-                                <bdi className="font-mono text-lg font-semibold">{ps5Node.publicIpv4}</bdi>
-                                <Button type="button" size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" aria-label={t("copyServerIp")}
-                                    onClick={() => void copyEndpoint(ps5Node.publicIpv4)}>{t("copy")}</Button>
-                            </dd>
-                            <dt className="self-center">{t("ps5Port")}</dt>
-                            <dd className="flex flex-wrap items-center gap-2">
-                                <bdi className="font-mono">{ps5Node.httpPort}</bdi>
-                                <Button type="button" size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" aria-label={t("copyPort")}
-                                    onClick={() => void copyEndpoint(String(ps5Node.httpPort))}>{t("copy")}</Button>
-                            </dd>
-                        </dl>
-                        {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
-                        <p>{t("ps5Instructions")}</p>
-                        <p className="text-slate-400">{t("ps5Limitations")}</p>
-                    </section>
-                )}
-                {socksNode && (
-                    <section className="space-y-2 rounded-lg border border-slate-600 p-3">
-                        <h3 className="font-semibold">{t("plainSocks5")}</h3>
-                        <label className="block">
-                            {t("socks5Endpoint")}
-                            <select className="ms-2 max-w-full rounded-md border border-slate-600 bg-slate-900 p-1 text-slate-100 [color-scheme:dark]"
-                                value={socksNode.id} onChange={(event) => setSelectedSocksNode(event.target.value)}>
-                                {socksNodes.map((node) => <option value={node.id} key={node.id}>{node.publicIpv4} · {node.region}</option>)}
-                            </select>
-                        </label>
-                        <p><bdi className="break-all font-mono">{socksNode.publicIpv4}:{socksNode.socks5Port}</bdi></p>
-                        <p className="text-slate-400">{t(socksNode.socks5UdpReady ? "socks5UdpInstructions" : "socks5Instructions")}</p>
-                    </section>
-                )}
-                {selectedMode && nodes.error && <p role="alert">{t("failed")}</p>}
-                {selectedMode && nodes.data && !ps5Node && nodes.data.length > 0 && <p role="status" className="text-amber-300">{t(nodes.data.some(node => node.online) ? "httpNotReady" : "nodesOffline")}</p>}
-                {nodes.data && nodes.data.length > 0 ? <>
-                    <p>{t("instructions", {protocol: "SOCKS5 / HTTPS CONNECT"})}</p>
-                    <ul className="space-y-2">
-                        {nodes.data.map((node) => <li key={node.id} className="rounded-lg border border-slate-600 p-2">
-                            <p><bdi>{node.id}</bdi> {node.region && <bdi>· {node.region}</bdi>} · {t(node.online ? "online" : "offline")}</p>
-                            <p>TLS SOCKS5 <bdi className="break-all font-mono">{node.host}:{node.socksPort}</bdi></p>
-                            {node.httpPort && node.publicIpv4 ? <p>HTTP <bdi className="break-all font-mono">{node.publicIpv4}:{node.httpPort}</bdi> · {t(node.httpReady ? "httpReady" : "httpNotReady")}</p> : null}
-                            <p>HTTPS CONNECT <bdi className="break-all font-mono">{node.host}:{node.httpsPort}</bdi></p>
-                        </li>)}
-                    </ul>
-                </> : server ? <>
-                    <p>{t("server")} <bdi className="break-all font-mono">{server.host}:{server.port}</bdi></p>
-                    <p>{t("instructions", {protocol: server.protocol})}</p>
-                </> : data && !error && <p>{t("unavailable")}</p>}
-                <details>
-                <summary className="cursor-pointer font-semibold">{t("advanced")}</summary>
-                {(server || Boolean(nodes.data?.length)) && (
-                    <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" disabled={busy || !active} onClick={() => void changeCredential(false)}>{t("rotate")}</Button>
-                        <Button type="button" size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" disabled={busy} onClick={() => void changeCredential(true)}>{t("revoke")}</Button>
-                    </div>
-                )}
-                {credential && (
-                    <dl className="space-y-2 break-all">
-                        <dt>{t("username")}</dt>
-                        <dd className="flex flex-wrap items-center gap-2">
-                            <bdi className="font-mono">{credential.username}</bdi>
-                            <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => void copy(credential.username)}>{t("copy")}</Button>
-                        </dd>
-                        <dt>{t("password")}</dt>
-                        <dd className="flex flex-wrap items-center gap-2">
-                            <bdi className="font-mono">{visible ? credential.password : "••••••••"}</bdi>
-                            <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => setVisible(!visible)}>{t(visible ? "hide" : "show")}</Button>
-                            <Button size="sm" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" onClick={() => void copy(credential.password)}>{t("copy")}</Button>
-                        </dd>
-                    </dl>
-                )}
-                {(busy || feedback) && <p role="status">{t(busy ? "loading" : feedback!)}</p>}
-                </details>
-            </div>
-        </details>
+    const closeButton = (
+        <DialogClose aria-label={closeLabel} className="absolute end-1 top-1 grid size-11 place-items-center rounded-lg hover:bg-muted">
+            <X className="size-5"/>
+        </DialogClose>
     );
+
+    function select(next: Protocol, id: string) {
+        setProtocol(next);
+        setPreferred(id);
+        setEndpointCopy(undefined);
+        try {
+            localStorage.setItem("wraplink.proxy.protocol", next);
+            localStorage.setItem("wraplink.proxy.node", id);
+        } catch { /* Preferences still work in memory when storage is disabled. */ }
+    }
+
+    const selected = current?.value;
+    const panel = (
+        <div className="space-y-3 text-sm">
+            <div className="grid grid-cols-2 gap-3">
+                <label className="min-w-0 text-muted-foreground">{t("location")}
+                    <select className={field} value={current?.node.id ?? ""} disabled={!options.length}
+                        onChange={event => select(protocol, event.target.value)}>
+                        {!current && <option value="" disabled>—</option>}
+                        {options.map(({node, value, name}) => (
+                            <option key={node.id} value={node.id} disabled={!value}>
+                                {name}{options.some(other => other.name === name && other.node.id !== node.id) ? " · " + node.id : ""} · {t(!node.online ? "offline" : value ? "online" : "notReady")}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="min-w-0 text-muted-foreground">{t("protocol")}
+                    <select className={field} value={protocol} onChange={event => select(event.target.value as Protocol, preferred)}>
+                        {protocols.map(key => <option key={key} value={key}>{t(key)}</option>)}
+                    </select>
+                </label>
+            </div>
+            {nodes.error ? <p role="alert">{t("failed")} <Button variant="outline" onClick={nodes.refresh}>{t("retry")}</Button></p> :
+                !nodes.data ? <p role="status">{t("loading")}</p> :
+                !selected ? <p role="status">{t("none")}</p> :
+                <dl className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+                    {(["address", "port"] as const).map(key => {
+                        const value = selected[key];
+                        return <div key={key}>
+                            <dt className="text-muted-foreground">{t(key === "address" ? "ps5Address" : "ps5Port")}</dt>
+                            <dd>
+                                <button type="button" className={field + " hover:bg-secondary"} aria-label={t(key === "address" ? "copyServerIp" : "copyPort")} onClick={() => void copyEndpoint(value)}>
+                                    <bdi dir="ltr" className="break-all font-mono">{value}</bdi>
+                                    <Copy className="size-4 shrink-0" aria-hidden/>
+                                </button>
+                            </dd>
+                        </div>;
+                    })}
+                </dl>}
+            {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
+            <p className="text-muted-foreground">{t(`${protocol}Hint`)}</p>
+            <div className="flex flex-wrap justify-between">
+                <Dialog>
+                    <DialogTrigger className={action}><BookOpen className="size-4"/>{t("guide")}</DialogTrigger>
+                    <DialogContent dir={dir} showCloseButton={false} className={popup}>
+                        {closeButton}
+                        <DialogTitle className="pe-9">{t("guide")} · {t(protocol)}</DialogTitle>
+                        <p>{t("authorize")}</p>
+                        {protocol === "http" ? <>
+                            <h3 className="font-semibold">{t("ps5Title")}</h3>
+                            <p>{t("ps5Instructions")}</p>
+                            <p>{t("ps5Steps")}</p>
+                            <p>{t("httpHint")}</p>
+                        </> : protocol === "plain" ? <p>{t(current?.node.socks5UdpReady ? "socks5UdpInstructions" : "socks5Instructions")}</p> :
+                            <p>{t("tlsSteps", {protocol: t(protocol)})}</p>}
+                    </DialogContent>
+                </Dialog>
+                <Dialog onOpenChange={open => {if (!open) setVisible(false);}}>
+                    <DialogTrigger className={action}><Settings2 className="size-4"/>{t("settings")}</DialogTrigger>
+                    <DialogContent dir={dir} showCloseButton={false} className={popup}>
+                        {closeButton}
+                        <DialogTitle className="pe-9">{t("settings")}</DialogTitle>
+                        {error ? <p role="alert">{t("failed")} <Button variant="outline" onClick={refresh}>{t("retry")}</Button></p> :
+                            !data ? <p role="status">{t("loading")}</p> :
+                            !active ? <p>{t("inactive")}</p> :
+                            <p><bdi>{data.planCode}</bdi> · {data.unlimitedBandwidth ? t("unlimited") : t("remaining", {amount: bandwidth.format(data.remainingBytes / 1_000_000)})}
+                                {typeof data.usedBytes === "number" && <> · {t("used", {amount: bandwidth.format(data.usedBytes / 1_000_000)})}</>}</p>}
+                        {server && !nodes.data?.length && <p>{server.protocol} · <bdi className="break-all">{server.host}:{server.port}</bdi></p>}
+                        <h3 className="font-semibold">{t("advanced")}</h3>
+                        {(server || Boolean(nodes.data?.length)) && (
+                            <div className="flex flex-wrap gap-2">
+                                <Button type="button" className="min-h-11" disabled={busy || !active} onClick={() => void changeCredential(false)}>{t("rotate")}</Button>
+                                <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void changeCredential(true)}>{t("revoke")}</Button>
+                            </div>
+                        )}
+                        {credential && (
+                            <dl className="space-y-2 break-all">
+                                <dt>{t("username")}</dt>
+                                <dd className="flex flex-wrap items-center gap-2">
+                                    <bdi className="font-mono">{credential.username}</bdi>
+                                    <Button size="sm" variant="outline" className="min-h-11" onClick={() => void copy(credential.username)}>{t("copy")}</Button>
+                                </dd>
+                                <dt>{t("password")}</dt>
+                                <dd className="flex flex-wrap items-center gap-2">
+                                    <bdi className="font-mono">{visible ? credential.password : "••••••••"}</bdi>
+                                    <Button size="sm" variant="outline" className="min-h-11" onClick={() => setVisible(!visible)}>{t(visible ? "hide" : "show")}</Button>
+                                    <Button size="sm" variant="outline" className="min-h-11" onClick={() => void copy(credential.password)}>{t("copy")}</Button>
+                                </dd>
+                            </dl>
+                        )}
+                        {(busy || feedback) && <p role="status">{t(busy ? "loading" : feedback!)}</p>}
+                    </DialogContent>
+                </Dialog>
+            </div>
+            {error && <p role="alert">{t("failed")} <Button variant="outline" onClick={refresh}>{t("retry")}</Button></p>}
+            {data && !active && <p role="status">{t("inactive")}</p>}
+        </div>
+    );
+    return selectedMode ? <div id="proxy">{panel}</div> :
+        <details id="proxy"><summary className="min-h-11 cursor-pointer font-semibold">{t("title")}</summary>{panel}</details>;
 }
