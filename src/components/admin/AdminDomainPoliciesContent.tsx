@@ -6,6 +6,7 @@ import {useSearchParams} from "next/navigation";
 import type {ConnectionMode as DNSConnectionMode} from "@/lib/api/connection";
 type ConnectionMode = DNSConnectionMode | "proxy";
 import {apiClient} from "@/lib/api/client";
+import ProxyBlockedNetworks from "./ProxyBlockedNetworks";
 
 type DomainPolicy={domain:string;mode:"normal"|"hijack"|"route"|"specific_ip"|"block";specific_ip?:string;route?:{destination_ip?:string;protocol:"tcp"|"udp"|"tcp_udp";destination_port_start?:number;destination_port_end?:number};connection_modes?:ConnectionMode[]};
 const connectionModeOptions: {value: ConnectionMode; en: string; fa: string}[] = [
@@ -126,6 +127,7 @@ export default function AdminDomainPoliciesContent(){
 
  return <main className="mx-auto max-w-5xl px-6 py-12">
   <h1 className="text-3xl font-bold">{locale==="fa"?"سیاست‌های تفکیک دامنه":"Domain resolution policies"}</h1>
+  <ProxyBlockedNetworks/>
   {error&&<p role="alert" className="mt-4 text-red-400">{error}</p>}
   <section className="mt-8 rounded-xl border border-white/15 p-5">
   <h2 className="text-xl font-semibold">Domain resolution policies</h2>

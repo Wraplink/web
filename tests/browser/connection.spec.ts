@@ -251,7 +251,7 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
         {id: "proxy-fra", host: "proxy-fra.example.invalid", publicIpv4: "1.1.1.1", httpPort: 8080, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
-        {id: "proxy-ams", host: "proxy-ams.example.invalid", publicIpv4: "8.8.8.8", httpPort: 8081, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Amsterdam", online: true},
+        {id: "proxy-ams", host: "proxy-ams.example.invalid", publicIpv4: "8.8.8.8", socks5Ready: true, socks5UdpReady: true, socks5Port: 1081, httpPort: 8081, httpReady: true, socksPort: 1080, httpsPort: 8443, region: "Amsterdam", online: true},
     ]}));
     await page.goto("/en/connection");
     await page.getByRole("button", {name: /^Proxy/}).click();
@@ -265,11 +265,13 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("No username or password is required.", {exact: false})).toBeVisible();
     const ps5 = page.getByRole("heading", {name: "PS5 setup"}).locator("..");
-    const editor = page.getByRole("combobox", {name: "Endpoint"});
+    const editor = ps5.getByRole("combobox", {name: "Endpoint"});
     await expect(ps5.locator("dd").filter({hasText: "1.1.1.1"})).toBeVisible();
     await editor.selectOption("proxy-ams");
     await expect(ps5.locator("dd").filter({hasText: "8.8.8.8"})).toBeVisible();
     await expect(page.getByText("proxy-ams.example.invalid:8443")).toBeVisible();
+    await expect(page.getByText("8.8.8.8:1081", {exact: true})).toBeVisible();
+    await expect(page.getByText(/UDP requires an authorized client IP/)).toBeVisible();
     await page.getByRole("button", {name: "Copy server IPv4 address"}).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("8.8.8.8");
     await page.getByRole("button", {name: "Copy HTTP proxy port"}).click();
@@ -411,4 +413,25 @@ test("dashboard mode selector fits Persian mobile viewport", async ({page}) => {
     await expect(group.getByRole("button", {name: "بازی"})).toHaveAttribute("aria-pressed", "true");
     await expect(group.getByRole("button", {name: "پروکسی"})).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("dashboard authorizes a SOCKS5-only node and keeps PS5 instructions HTTP-specific", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
+        {id: "socks-only", host: "socks.example.invalid", publicIpv4: "8.8.8.8", socks5Ready: true, socks5Port: 1081, socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
+    ]}));
+    await page.goto("/en/dashboard");
+    await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Connect to current network"}).click();
+    await expect(page.getByRole("button", {name: "Disconnect service"})).toBeVisible();
+    expect(state.activationCount).toBe(1);
+    for (const locale of ["en", "fa"]) {
+        await page.setViewportSize({width: 390, height: 844});
+        await page.emulateMedia({colorScheme: "dark"});
+        await page.goto(`/${locale}/connection`);
+        await expect(page.getByText("8.8.8.8:1081", {exact: true})).toBeVisible();
+        await expect(page.getByRole("heading", {name: /PS5/})).toHaveCount(0);
+        await expect(page.locator(".wraplink-user-zone")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
+    }
 });

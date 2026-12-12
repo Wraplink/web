@@ -1,4 +1,16 @@
 {
+  "AdminProxyBlockedNetworks": {
+    "title": "Proxy destination restrictions",
+    "label": "Blocked IPv4 and IPv6 networks",
+    "help": "Enter one CIDR per line, such as 203.0.113.8/32 or 2001:db8::8/128. Saving replaces the list. An empty list clears all restrictions.",
+    "save": "Save restrictions",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Proxy restrictions saved.",
+    "loadFailed": "Could not load Proxy restrictions.",
+    "invalid": "Use up to 1024 valid CIDRs with all host bits set to zero.",
+    "saveFailed": "Could not save Proxy restrictions."
+  },
   "Navigation": {
     "home": "Home",
     "about": "About",
@@ -333,6 +345,13 @@
     "retry": "Retry"
   },
   "AdminProxyNodes": {
+    "plainSocks5": "Plain SOCKS5",
+    "reportedReady": "TCP reported ready",
+    "httpListener": "HTTP port {configured} configured, {reported} reported",
+    "configuredTls": "Configured TLS endpoints",
+    "notReady": "Not ready",
+    "udpReportedReady": "UDP reported ready",
+    "udpUnavailable": "UDP unavailable",
     "title": "Proxy nodes",
     "error": "Could not complete the Proxy request.",
     "noNodes": "No Proxy nodes are registered.",
@@ -366,6 +385,10 @@
   },
   "ConnectionPage": {
     "proxy": {
+      "plainSocks5": "Plain SOCKS5",
+      "socks5Instructions": "Use remote DNS in your SOCKS5 client. TCP traffic is supported.",
+      "socks5Endpoint": "SOCKS5 endpoint",
+      "socks5UdpInstructions": "Use remote DNS. UDP requires an authorized client IP and a client that declares its public UDP source port. A ready report does not verify external reachability.",
       "authorizedIp": "Authorized public IP",
       "advanced": "Advanced credential settings",
       "used": "{amount} used",
