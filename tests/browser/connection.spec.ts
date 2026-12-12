@@ -23,6 +23,7 @@ function deferred() {
 
 async function intercept(page: Page, initiallyConnected = true) {
     const state = {
+        usedBytes: 0, unlimitedBandwidth: false,
         network: {ip: "8.8.4.4", name: "Home", description: "Gaming network"}, failMetadata: false,
         connected: initiallyConnected, mode: "gaming", modeWrites: [] as string[], failMode: false, holdMode: Promise.resolve(), ready: true, sse: 1, requests: [] as string[],
         sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
@@ -56,7 +57,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 return json({mode: state.mode});
             case "dashboard": return json({
                 wallet: {currency: "USD", balanceMinor: 0},
-                access: {status: "active", planCode: "starter", dataLimitBytes: 102400, usedBytes: 0, remainingBytes: 102400, connection: {dnsServers: ["192.0.2.53"]}},
+                access: {status: "active", planCode: "starter", dataLimitBytes: 102400, usedBytes: state.usedBytes, unlimitedBandwidth: state.unlimitedBandwidth, remainingBytes: 102400 - state.usedBytes, connection: {dnsServers: ["192.0.2.53"]}},
                 entitlement: state.connected ? {status: "active", clientIp} : null,
                 recentPayments: [],
             });
@@ -75,7 +76,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 }
                 return state.connected ? json({status: "active", clientIp, planCode: "starter", remainingBytes: 102400, expiresAt: "2027-01-09T00:00:00Z"}) : json({}, 404);
             case "access": return json({
-                status: "active", dnsRegistryReady: state.ready, planCode: "starter", remainingBytes: 102400,
+                status: "active", dnsRegistryReady: state.ready, planCode: "starter", usedBytes: state.usedBytes, unlimitedBandwidth: state.unlimitedBandwidth, remainingBytes: 102400 - state.usedBytes,
                 readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
                 connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
             });
@@ -875,5 +876,20 @@ for (const route of ["dashboard", "connection"]) {
         await expect(panel.getByRole("heading", {name: "Disconnected"})).toBeVisible();
         await expect(panel.getByRole("button", {name: "Copy Primary DNS"})).toBeDisabled();
         expect(state.activationCount).toBe(0);
+    });
+}
+
+for (const path of ["dashboard", "connection"]) {
+    test(path + " refreshes measured bandwidth without navigation", async ({page}) => {
+        const state = await intercept(page);
+        state.mode = path === "dashboard" ? "gaming" : "developer";
+        await page.goto("/en/" + path);
+        await expect(page.getByText(/100 KB/).first()).toBeVisible();
+        state.usedBytes = 3072;
+        await expect(page.getByText(/97 KB/).first()).toBeVisible({timeout: 12000});
+        state.unlimitedBandwidth = true;
+        state.usedBytes = 4096;
+        await expect(page.getByText(/4 KB/).first()).toBeVisible({timeout: 12000});
+        await expect(page.getByText(/Unlimited/i).first()).toBeVisible();
     });
 }

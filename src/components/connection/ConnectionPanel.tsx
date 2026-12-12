@@ -1,5 +1,7 @@
 "use client";
 
+import {bandwidthRefreshMs} from "@/lib/bandwidth";
+
 import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from "react";
 import {useTranslations} from "next-intl";
 import {Power, Code2, Gamepad2, Network, Loader2, Copy, Globe2, BookOpen} from "lucide-react";
@@ -81,7 +83,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
     };
     const nextPoll = useRef(0);
     const applyStatus = (status: ConnectionStatus) => {
-        nextPoll.current = Date.now() + (status.mode === "proxy" ? 5000 : 30000);
+        nextPoll.current = Date.now() + bandwidthRefreshMs;
         setConnection(status);
     };
     const [refreshKey, setRefreshKey] = useState(0);
