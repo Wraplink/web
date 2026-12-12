@@ -19,11 +19,12 @@ export default function AuthenticatedLayout({
     const locale = useLocale();
     const pathname=usePathname();
     const isAdmin=/^\/(?:fa\/|en\/)?admin(?:\/|$)/.test(pathname);
+    const shouldApplyTheme = !isAdmin || /\/admin\/network\/content-protection\/?$/.test(pathname);
     useEffect(() => {
         const saved = savedTheme();
-        if (!isAdmin && saved) applyTheme(saved);
+        if (shouldApplyTheme && saved) applyTheme(saved);
         return () => { delete document.documentElement.dataset.wraplinkTheme; };
-    }, [isAdmin]);
+    }, [shouldApplyTheme]);
 
     const [mobileOpen, setMobileOpen] =
         useState(false);
