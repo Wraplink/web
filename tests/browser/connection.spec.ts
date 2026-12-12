@@ -881,7 +881,7 @@ for (const route of ["dashboard", "connection"]) {
 
 for (const path of ["dashboard", "connection"]) {
     test(path + " refreshes measured bandwidth without navigation", async ({page}) => {
-        const state = await intercept(page);
+        const state = await intercept(page, path === "dashboard");
         state.mode = path === "dashboard" ? "gaming" : "developer";
         await page.goto("/en/" + path);
         await expect(page.getByText(/100 KB/).first()).toBeVisible();

@@ -119,10 +119,6 @@ export async function getConnectionStatus(signal?: AbortSignal): Promise<Connect
     // active entitlement, so the selection works before connecting too.
     const mode = await getCurrentMode(signal);
     const entitlement = await getCurrentEntitlement(signal);
-    if (mode !== "proxy" && entitlement?.status !== "active") {
-        return disconnectedStatus(mode);
-    }
-
     // Entitlement activation is authoritative. A temporary failure in the
     // separate access-details endpoint must not make the power button bounce off.
     let access: BackendAccessInfo | null = null;
@@ -138,7 +134,17 @@ export async function getConnectionStatus(signal?: AbortSignal): Promise<Connect
         }
     }
 
-    if (entitlement?.status !== "active") return {...disconnectedStatus(mode), access};
+    // Other saved networks may still consume the same subscription.
+    if (entitlement?.status !== "active") {
+        return {
+            ...disconnectedStatus(mode),
+            access,
+            planCode: access?.planCode ?? "-",
+            remainingBytes: access?.remainingBytes ?? null,
+            unlimitedBandwidth: access?.unlimitedBandwidth,
+            expiresAt: access?.expiresAt ?? null,
+        };
+    }
 
     // Backend chooses these addresses from the registered dns-control nodes.
     // Never substitute static frontend IPs or cached values.
