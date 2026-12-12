@@ -181,7 +181,7 @@ test("preserves IP approval, activation and deactivation transitions", async ({p
     const state = await intercept(page, false);
     await page.goto("/en/connection");
     await expect(page.getByRole("heading", {name: "Disconnected", exact: true})).toBeVisible();
-    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp).first()).toBeVisible();
     await dialog.getByRole("radio", {name: "Use another IP address"}).check();
@@ -199,7 +199,7 @@ test("preserves IP approval, activation and deactivation transitions", async ({p
     await expect(page.getByRole("heading", {name: "Access provisioned · no active sessions"})).toBeVisible();
     const disconnect = deferred();
     state.holdDeactivation = disconnect.promise;
-    await page.getByRole("button", {name: "Disconnect", exact: true}).click();
+    await page.getByRole("button", {name: "Disconnect service", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Disconnecting…", exact: true})).toBeVisible();
     disconnect.release();
     await expect(page.getByRole("heading", {name: "Disconnected", exact: true})).toBeVisible();
@@ -213,7 +213,7 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     const state = await intercept(page);
     state.ready = false;
     await page.goto("/connection");
-    await expect(page.locator("main.wraplink-connection")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator(".connection-page")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("heading", {name: "آمادگی محدود"})).toBeVisible();
     await expect(page.getByRole("heading", {name: "فعالیت نشست‌ها"})).toBeVisible();
     await expect(page.getByRole("heading", {name: "نشست‌های فعال"})).toBeVisible();
@@ -258,12 +258,12 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await page.goto("/en/connection");
     await page.getByRole("button", {name: /^Proxy/}).click();
     await expect(page.getByRole("combobox", {name: "Protocol"})).toHaveValue("http");
-    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
     expect(state.activationCount).toBe(0);
     await dialog.getByRole("button", {name: "Connect to current network"}).click();
-    await expect(page.getByRole("button", {name: "Disconnect", exact: true})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Disconnect service", exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", {name:"Setup Guide"}).click();
     await expect(dialog.getByText("PS5 setup")).toBeVisible();
@@ -297,14 +297,14 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await expect(panel.locator("dd").first()).toHaveText("proxy-ams.example.invalid");
     await expect(page.getByText(clientIp, {exact: true}).first()).toBeVisible();
     expect(state.activationCount).toBe(1);
-    await page.getByRole("button", {name: "Disconnect", exact: true}).click();
-    await expect(page.getByRole("button", {name: "Connect", exact: true})).toBeVisible();
+    await page.getByRole("button", {name: "Disconnect service", exact: true}).click();
+    await expect(page.getByRole("button", {name: "Connect Now", exact: true})).toBeVisible();
 });
 
 test("saved networks are selectable without manual IP entry", async ({page}) => {
     await intercept(page, false);
     await page.goto("/en/connection");
-    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
     await expect(dialog.getByText("Gaming network", {exact: true})).toBeVisible();
@@ -317,7 +317,7 @@ test("saved networks are selectable without manual IP entry", async ({page}) => 
 test("edits saved network metadata, handles failure and reloads persisted details", async ({page}) => {
     const state = await intercept(page, false);
     await page.goto("/en/connection");
-    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Home", {exact: true})).toBeVisible();
     await dialog.getByRole("button", {name: "Manage saved networks"}).click();
@@ -332,7 +332,7 @@ test("edits saved network metadata, handles failure and reloads persisted detail
     await expect(dialog.getByText("Office", {exact: true})).toBeVisible();
     expect(state.network.description).toBe("Development");
     await page.reload();
-    await page.getByRole("button", {name: "Connect", exact: true}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     await expect(page.getByRole("dialog").getByText("Office", {exact: true})).toBeVisible();
 });
 
@@ -629,7 +629,7 @@ test("shared panel keeps an active account across mode changes and navigation", 
     const panel = page.getByTestId("connection-panel");
     await expect(panel.getByText("WrapLink DNS")).toBeVisible();
     await expect(panel.getByText("198.51.100.53")).toBeVisible();
-    await panel.getByRole("link", {name: "Manage connection"}).click();
+    await page.getByRole("link", {name: "Manage connection"}).click();
     await expect(page.getByRole("region", {name: "Session activity"})).toBeVisible();
     expect(accessReads).toBe(1);
 
@@ -675,17 +675,18 @@ test.describe("@mobile Mobile Safari", () => {
         await page.route("**/api/v1/me/network/mode", route => route.fulfill({status: 503}), {times: 1});
         await page.goto("/en/connection");
         await expect(page.getByRole("alert").first()).toBeVisible();
-        await page.getByRole("button", {name: /try again/i}).click();
+        await page.getByRole("button", {name: /try again/i}).tap();
         const panel = page.getByTestId("connection-panel");
-        const power = panel.getByRole("button", {name: "Disconnect", exact: true});
+        const power = panel.getByRole("button", {name: "Disconnect service", exact: true});
         await expect(power).toBeVisible();
         const above = await power.boundingBox();
         const below = await panel.getByRole("group", {name: "Connection mode"}).boundingBox();
         expect(below!.y).toBeGreaterThan(above!.y + above!.height);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-        await panel.getByRole("button", {name: "Developer"}).click();
+        await panel.getByRole("button", {name: "Developer"}).tap();
+        await expect(panel.getByRole("button", {name: "Developer"})).toHaveAttribute("aria-pressed", "true");
         await expect(panel.getByText("WrapLink DNS")).toBeVisible();
-        await panel.getByRole("button", {name: "Proxy"}).click();
+        await panel.getByRole("button", {name: "Proxy"}).tap();
         await expect(panel.getByText("WrapLink Proxy")).toBeVisible();
         await expect(panel.getByText("Primary DNS")).toHaveCount(0);
     });
@@ -782,3 +783,97 @@ test.describe("@mobile touch navigation", () => {
         await expect(page.locator("#proxy")).toBeVisible();
     });
 });
+
+test("Proxy startup reads each account resource once", async ({page}) => {
+    const state = await intercept(page);
+    state.mode = "proxy";
+    const reads: string[] = [];
+    page.on("request", request => {
+        if (request.method() === "GET") reads.push(new URL(request.url()).pathname);
+    });
+    await page.goto("/en/dashboard");
+    await expect(page.getByTestId("connection-panel").getByText("WrapLink Proxy")).toBeVisible();
+    await expect(page.locator("#proxy")).toContainText("No server available");
+    for (const resource of ["dashboard", "network/mode", "network/access", "network/entitlement", "proxy/nodes"]) {
+        expect(reads.filter(path => path === "/api/v1/me/" + resource)).toHaveLength(1);
+    }
+});
+
+test("focus refresh dismisses stale IP selection after external activation", async ({page}) => {
+    const state = await intercept(page, false);
+    await page.goto("/en/connection");
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    state.connected = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Disconnect service", exact: true})).toBeVisible();
+    expect(state.activationCount).toBe(0);
+});
+
+for (const [prefix, theme, width] of [["/en", "midnight-black", 1440], ["", "arctic-frost", 390]] as const) {
+    test(`matching panels in all modes at ${width}px`, async ({page}) => {
+        const state = await intercept(page);
+        const hydrationErrors: string[] = [];
+        page.on("pageerror", error => {
+            if (/hydration|hydrating/i.test(error.message)) hydrationErrors.push(error.message);
+        });
+        await page.setViewportSize({width, height: 960});
+        await page.emulateMedia({reducedMotion: "reduce"});
+        await page.addInitScript(id => localStorage.setItem("wraplink-theme", id), theme);
+        await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [
+            {id: "north", region: "ca", online: true, httpReady: true, publicIpv4: "192.0.2.11", httpPort: 8080},
+        ]}));
+        const panel = page.getByTestId("connection-panel");
+        const layouts = new Map<string, unknown>();
+        for (const route of ["dashboard", "connection"]) {
+            state.mode = "gaming";
+            await page.goto(prefix + "/" + route);
+            await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme", theme);
+            await expect(page.locator(".connection-page")).toHaveAttribute("dir", prefix ? "ltr" : "rtl");
+            for (const [mode, index] of [["Gaming", 1], ["Developer", 0], ["Proxy", 2]] as const) {
+                const button = panel.locator("button[aria-pressed]").nth(index);
+                await button.click();
+                await expect(button).toHaveAttribute("aria-pressed", "true");
+                await expect(panel).toContainText(mode === "Proxy" ? "192.0.2.11" : "198.51.100.53");
+                await page.evaluate(() => document.fonts.ready);
+                await page.mouse.move(0, 0);
+                const layout = await panel.locator("button, select, h2").evaluateAll(elements => elements.map(el => {
+                    const {x, y, width, height} = el.getBoundingClientRect();
+                    const {color, backgroundColor, fontSize} = getComputedStyle(el);
+                    return [x, y + scrollY, width, height, color, backgroundColor, fontSize];
+                }));
+                if (route === "dashboard") layouts.set(mode, layout);
+                else expect(layout).toEqual(layouts.get(mode));
+                if (process.env.COMPARE_PANELS) await panel.screenshot({
+                    path: `${process.env.COMPARE_PANELS}/${width}-${mode}-${route}.png`, animations: "disabled",
+                });
+            }
+        }
+        expect(hydrationErrors).toEqual([]);
+    });
+}
+
+for (const route of ["dashboard", "connection"]) {
+    test(`${route} waits for status and retries without activating the account`, async ({page}) => {
+        const state = await intercept(page, false);
+        const pending = deferred();
+        await page.route("**/api/v1/me/network/mode", async request => {
+            await pending.promise;
+            await request.fulfill({status: 503});
+        }, {times: 1});
+        await page.goto("/en/" + route);
+        const panel = page.getByTestId("connection-panel");
+        try {
+            await expect(page.locator(".connection-page > [role=status]")).toBeVisible();
+            await expect(panel).toHaveCount(0);
+        } finally {
+            pending.release();
+        }
+        await expect(page.locator(".connection-page > [role=alert]")).toBeVisible();
+        await page.getByRole("button", {name: "Try again", exact: true}).click();
+        await expect(panel.getByRole("heading", {name: "Disconnected"})).toBeVisible();
+        await expect(panel.getByRole("button", {name: "Copy Primary DNS"})).toBeDisabled();
+        expect(state.activationCount).toBe(0);
+    });
+}

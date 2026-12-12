@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import {useTranslations} from "next-intl";
-import {useEffect, useState} from "react";
+import {useEffect, useEffectEvent, useState} from "react";
 import {getDashboardSummary, type DashboardSummary} from "@/lib/api/dashboard";
 import {useConnection} from "@/components/connection/ConnectionPanel";
 import {Link} from "@/i18n/navigation";
@@ -29,11 +29,10 @@ export default function DashboardContent({locale}: Props) {
     const [reloadKey, setReloadKey] = useState(0);
     const fa = locale === "fa";
     const {revision, connection} = useConnection();
-    const proxy = connection?.mode === "proxy";
+    const refreshDelay = useEffectEvent(() => connection?.mode === "proxy" ? 5000 : 30_000);
     useEffect(() => {
         let active = true;
         let pending = false;
-        const refreshDelay = proxy ? 5000 : 30_000;
         let timer: ReturnType<typeof setTimeout>;
         const refresh = async () => {
             if (!active || pending) return;
@@ -51,7 +50,7 @@ export default function DashboardContent({locale}: Props) {
                 if (active) {
                     setLoading(false);
                     clearTimeout(timer);
-                    timer = setTimeout(refresh, refreshDelay);
+                    timer = setTimeout(refresh, refreshDelay());
                 }
             }
         };
@@ -67,7 +66,7 @@ export default function DashboardContent({locale}: Props) {
             window.removeEventListener("focus", onVisible);
             document.removeEventListener("visibilitychange", onVisible);
         };
-    }, [reloadKey, revision, proxy]);
+    }, [reloadKey, revision]);
 
     if (loading) {
         return <section className="mx-auto max-w-7xl px-6 py-12 text-white/60">{t("loading")}</section>;

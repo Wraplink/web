@@ -90,9 +90,10 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
         setRefreshKey((value) => value + 1);
     };
 
-    useEffect(
-        () =>
-            startSessionLifecycle({
+    useEffect(() => {
+        let stop: (() => void) | undefined;
+        const timer = setTimeout(() => {
+            stop = startSessionLifecycle({
                 stream: streamUserSessionStatus,
                 poll: getUserSessionStatus,
                 onStatus: setSessionStatus,
@@ -102,33 +103,40 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                     setDisconnectNotice(true);
                     setRevision((value) => value + 1);
                 },
-            }),
-        [],
-    );
+            });
+        }, 0);
+        return () => {
+            clearTimeout(timer);
+            stop?.();
+        };
+    }, []);
 
     useEffect(() => {
         if (busy) return;
         const id = ++generation.current;
-        let stopped = false;
+        const controller = new AbortController();
         let pending = false;
         let timer: ReturnType<typeof setTimeout>;
         const poll = async () => {
-            if (stopped || pending || id !== generation.current) return;
+            if (controller.signal.aborted || pending || id !== generation.current) return;
             pending = true;
             clearTimeout(timer);
             try {
-                const status = await getConnectionStatus();
-                if (stopped || id !== generation.current) return;
+                const status = await getConnectionStatus(controller.signal);
+                if (controller.signal.aborted || id !== generation.current) return;
                 applyStatus(status);
+                // Another tab or approval link may have activated the account.
+                if (status.connected) setIpDialogOpen(false);
                 setError((current) => (current === t("errors.loadFailed") ? null : current));
             } catch {
-                if (stopped || id !== generation.current) return;
+                if (controller.signal.aborted || id !== generation.current) return;
+                setIpDialogOpen(false);
                 setConnection(null);
                 nextPoll.current = Date.now() + 30000;
                 setError(t("errors.loadFailed"));
             } finally {
                 pending = false;
-                if (!stopped && id === generation.current) {
+                if (!controller.signal.aborted && id === generation.current) {
                     setLoading(false);
                     timer = setTimeout(poll, Math.max(0, nextPoll.current - Date.now()));
                 }
@@ -141,7 +149,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
         window.addEventListener("focus", visible);
         document.addEventListener("visibilitychange", visible);
         return () => {
-            stopped = true;
+            controller.abort();
             clearTimeout(timer);
             window.removeEventListener("focus", visible);
             document.removeEventListener("visibilitychange", visible);
@@ -319,9 +327,9 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
     const disconnecting = transition === "disconnecting";
     return (
         <Context.Provider value={{connection, onlineSessions, revision}}>
-            <main
+            <div
                 dir={fa ? "rtl" : "ltr"}
-                className="wraplink-connection mx-auto min-h-screen max-w-7xl px-4 pb-8 pt-20 text-foreground sm:px-6 lg:pt-8"
+                className="wraplink-connection connection-page mx-auto min-h-screen max-w-7xl px-4 pb-8 pt-20 text-foreground sm:px-6 lg:pt-8"
             >
                 {!dashboard && <h1 className="sr-only">{t("title")}</h1>}
                 <ConfirmConnectionIpDialog
@@ -420,13 +428,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                                     <button
                                         type="button"
                                         disabled={connecting || disconnecting || ipDialogOpen || !!modePending || !mode}
-                                        aria-label={
-                                            !dashboard
-                                                ? t(connected ? "powerCard.disconnect" : "powerCard.connect")
-                                                : connected
-                                                  ? dt("live.disconnectService")
-                                                  : dt("actions.connectNow")
-                                        }
+                                        aria-label={connected ? dt("live.disconnectService") : dt("actions.connectNow")}
                                         onClick={handlePowerClick}
                                         className={`relative grid size-16 md:size-28 place-items-center rounded-full border-2 motion-safe:transition motion-safe:duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-70 ${error ? "border-red-400 bg-red-700 text-white" : connected ? (sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 text-white shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-primary bg-primary text-primary-foreground") : "border-gray-400 bg-slate-700 text-white"}`}
                                     >
@@ -455,17 +457,6 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                                         {mode === "proxy" ? <Network aria-hidden="true" /> : <Globe2 aria-hidden="true" />}
                                         <bdi>WrapLink {mode === "proxy" ? "Proxy" : "DNS"}</bdi>
                                     </h2>
-                                    <div className="flex flex-wrap gap-3 text-sm font-semibold text-(--connection-cyan)">
-                                        {dashboard && (
-                                            <Link
-                                                href="/connection"
-                                                locale={locale}
-                                                className="inline-flex min-h-11 items-center hover:underline"
-                                            >
-                                                {dt("live.manageConnection")}
-                                            </Link>
-                                        )}
-                                    </div>
                                 </div>
                                 <div className="space-y-3">
                                     <div
@@ -586,8 +577,14 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                         </div>
                     </div>
                 )}
+                {dashboard && (
+                    <Link href="/connection" locale={locale}
+                          className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-(--connection-cyan) hover:underline">
+                        {dt("live.manageConnection")}
+                    </Link>
+                )}
                 {children}
-            </main>
+            </div>
         </Context.Provider>
     );
 }
