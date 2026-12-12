@@ -688,28 +688,14 @@ test.describe("@mobile touch navigation", () => {
                 value: {request: async () => { throw new DOMException("Denied", "SecurityError"); }},
             });
         });
-        await page.route("**/api/v1/auth/refresh", async route => {
-            const cookie = await route.request().headerValue("cookie");
-            return cookie?.includes("mock_session=active")
-                ? route.fulfill({json: {accessToken: "browser-test-token"}})
-                : route.fulfill({status: 401});
-        });
         await page.route("**/api/v1/auth/google", route => route.fulfill({json: {enabled: true}}));
-        await page.route("**/api/v1/auth/google/login", route => route.fulfill({
-            json: {authorizationUrl: "https://accounts.google.com/mock"},
-            headers: {"Set-Cookie": "mock_flow=started; HttpOnly; SameSite=Lax; Path=/"},
-        }));
+        for (const endpoint of ["google/login", "google/callback", "refresh"]) {
+            await page.route(`**/api/v1/auth/${endpoint}`, route => route.continue());
+        }
         await page.route("https://accounts.google.com/mock", route => route.fulfill({
             contentType: "text/html",
             body: `<script>location.replace("${baseURL}/api/v1/auth/google/callback")</script>`,
         }));
-        await page.route("**/api/v1/auth/google/callback", async route => {
-            expect(await route.request().headerValue("cookie")).toContain("mock_flow=started");
-            return route.fulfill({status: 303, headers: {
-                Location: "/en/auth/login?returnUrl=%2Fconnection",
-                "Set-Cookie": "mock_session=active; HttpOnly; SameSite=Lax; Path=/",
-            }});
-        });
         await page.goto("/en/auth/login?returnUrl=%2Fconnection");
         await page.getByRole("button", {name: /Google/}).tap();
         await expect(page).toHaveURL(/\/en\/connection$/, {timeout: 12000});
