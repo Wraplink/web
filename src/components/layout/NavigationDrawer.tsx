@@ -23,8 +23,12 @@ export default function NavigationDrawer({account = false, children}: {
         const media = window.matchMedia(desktop);
         const sync = () => { drawer.open = media.matches; };
         sync();
-        media.addEventListener("change", sync);
-        return () => media.removeEventListener("change", sync);
+        if (typeof media.addEventListener === "function") {
+            media.addEventListener("change", sync);
+            return () => media.removeEventListener("change", sync);
+        }
+        media.addListener(sync);
+        return () => media.removeListener(sync);
     }, [account]);
 
     function close() {
@@ -35,7 +39,7 @@ export default function NavigationDrawer({account = false, children}: {
 
     return (
         <details ref={ref} dir={rtl ? "rtl" : "ltr"}
-            className={account ? "account-drawer" : "public-drawer md:hidden"}
+            className={account ? "account-drawer" : "public-drawer"}
             onKeyDown={event => {
                 if (event.key === "Escape" && event.currentTarget.open) {
                     close();

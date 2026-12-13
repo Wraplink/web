@@ -1,5 +1,7 @@
 "use client";
 
+import {formatBytes} from "@/lib/bandwidth";
+
 import {
     Activity,
     CheckCircle2,
@@ -118,7 +120,8 @@ export default function ConnectionContent({
                                 <InfoCard
                                     icon={<Activity className="h-5 w-5"/>}
                                     label={t("connectionDetails.remainingData")}
-                                    value={liveConnection.unlimitedBandwidth ? t("overview.unlimited") : formatConnectionBytes(liveConnection.remainingBytes, locale)}
+                                    detail={liveConnection.access ? t("connectionDetails.usedData", {value: formatBytes(liveConnection.access.usedBytes, locale)}) : undefined}
+                                    value={liveConnection.unlimitedBandwidth ? t("overview.unlimited") : formatBytes(liveConnection.remainingBytes, locale)}
                                 />
                                 <InfoCard
                                     icon={<RefreshCw className="h-5 w-5"/>}
@@ -533,6 +536,7 @@ function DiagnosticCard({
 /* -------------------------------------------------------------------------- */
 
 function InfoCard({
+    detail,
     icon,
     label,
     value,
@@ -540,6 +544,7 @@ function InfoCard({
     icon: React.ReactNode;
     label: string;
     value: string;
+    detail?: string;
 }) {
     return (
         <div className="rounded-2xl border border-border bg-card p-5">
@@ -556,6 +561,7 @@ function InfoCard({
             <p className="truncate text-lg font-semibold">
                 {value}
             </p>
+            {detail && <p className="mt-1 text-sm text-muted-foreground">{detail}</p>}
         </div>
     );
 }
@@ -608,15 +614,6 @@ function formatConnectionEventTime(value: string, locale: string): string {
     }).format(date);
 }
 
-function formatConnectionBytes(value: number | null, locale: string): string {
-    if (value === null || !Number.isFinite(value) || value < 0) return "-";
-    if (value === 0) return "0 B";
-    const unit = Math.min(Math.floor(Math.log(value) / Math.log(1024)), 4);
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-        maximumFractionDigits: unit === 0 ? 0 : 2,
-    }).format(value / 1024 ** unit) + " " + units[unit];
-}
 
 function formatConnectionExpiry(value: string | null, locale: string): string {
     if (!value) return "-";

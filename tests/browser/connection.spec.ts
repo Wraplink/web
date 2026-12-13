@@ -23,6 +23,7 @@ function deferred() {
 
 async function intercept(page: Page, initiallyConnected = true) {
     const state = {
+        usedBytes: 0, unlimitedBandwidth: false,
         network: {ip: "8.8.4.4", name: "Home", description: "Gaming network"}, failMetadata: false,
         connected: initiallyConnected, mode: "gaming", modeWrites: [] as string[], failMode: false, holdMode: Promise.resolve(), ready: true, sse: 1, requests: [] as string[],
         sessionOnline: initiallyConnected, postCount: 0, activationCount: 0,
@@ -56,7 +57,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 return json({mode: state.mode});
             case "dashboard": return json({
                 wallet: {currency: "USD", balanceMinor: 0},
-                access: {status: "active", planCode: "starter", dataLimitBytes: 102400, usedBytes: 0, remainingBytes: 102400, connection: {dnsServers: ["192.0.2.53"]}},
+                access: {status: "active", planCode: "starter", dataLimitBytes: 102400, usedBytes: state.usedBytes, unlimitedBandwidth: state.unlimitedBandwidth, remainingBytes: 102400 - state.usedBytes, connection: {dnsServers: ["192.0.2.53"]}},
                 entitlement: state.connected ? {status: "active", clientIp} : null,
                 recentPayments: [],
             });
@@ -75,7 +76,7 @@ async function intercept(page: Page, initiallyConnected = true) {
                 }
                 return state.connected ? json({status: "active", clientIp, planCode: "starter", remainingBytes: 102400, expiresAt: "2027-01-09T00:00:00Z"}) : json({}, 404);
             case "access": return json({
-                status: "active", dnsRegistryReady: state.ready, planCode: "starter", remainingBytes: 102400,
+                status: "active", dnsRegistryReady: state.ready, planCode: "starter", usedBytes: state.usedBytes, unlimitedBandwidth: state.unlimitedBandwidth, remainingBytes: 102400 - state.usedBytes,
                 readiness: {agentReady: state.ready, sniReady: state.ready, routeReady: state.ready},
                 connection: {dnsServers: ["192.0.2.53", "198.51.100.53"]},
             });
@@ -551,7 +552,7 @@ for (const theme of themes) {
     });
 }
 
-test("V2Ray clipboard includes proxy credentials for every selected listener", async ({page}) => {
+test("V2Ray clipboard separates IP and password authentication for each listener", async ({page}) => {
     const state = await intercept(page);
     state.mode = "proxy";
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -578,6 +579,10 @@ test("V2Ray clipboard includes proxy credentials for every selected listener", a
         await page.locator("#proxy select").last().selectOption(mode);
         await open.click();
         await expect(dialog).toContainText(String(port));
+        await dialog.getByRole("button", {name:"Copy with IP authorization"}).click();
+        await expect.poll(() => page.evaluate(async () =>
+            JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings
+        )).toEqual({servers: [{address, port}]});
         const generated = mode === "tls" || mode === "https";
         if (!generated) {
             await expect(dialog).toContainText("without encryption");
@@ -597,14 +602,9 @@ test("V2Ray clipboard includes proxy credentials for every selected listener", a
         expect(outbound.protocol).toBe(protocol);
         const auth = generated ?
             {user:"generated",pass:"generated-secret"} : {user:"proxy-user",pass:'p@"ss:word'};
-        expect(outbound.settings).toEqual({address, port, ...auth});
+        expect(outbound.settings).toEqual({servers: [{address, port, users: [auth]}]});
         if (generated) expect(outbound.streamSettings.tlsSettings).toEqual({serverName:host, allowInsecure:false});
         else expect(outbound.streamSettings).toBeUndefined();
-        await dialog.getByRole("combobox").selectOption("legacy");
-        await submit.click();
-        await expect.poll(() => page.evaluate(async () =>
-            JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings.servers
-        )).toEqual([{address, port, users: [auth]}]);
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
     }
@@ -880,6 +880,21 @@ for (const [prefix, theme, width] of [["/en", "midnight-black", 1440], ["", "arc
             }
         }
         expect(hydrationErrors).toEqual([]);
+    });
+}
+
+for (const path of ["dashboard", "connection"]) {
+    test(path + " refreshes measured bandwidth without navigation", async ({page}) => {
+        const state = await intercept(page, path === "dashboard");
+        state.mode = path === "dashboard" ? "gaming" : "developer";
+        await page.goto("/en/" + path);
+        await expect(page.getByText(/100 KB/).first()).toBeVisible();
+        state.usedBytes = 3072;
+        await expect(page.getByText(/97 KB/).first()).toBeVisible({timeout: 12000});
+        state.unlimitedBandwidth = true;
+        state.usedBytes = 4096;
+        await expect(page.getByText(/4 KB/).first()).toBeVisible({timeout: 12000});
+        await expect(page.getByText(/Unlimited/i).first()).toBeVisible();
     });
 }
 
