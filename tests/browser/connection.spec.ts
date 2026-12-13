@@ -855,6 +855,21 @@ for (const [prefix, theme, width] of [["/en", "midnight-black", 1440], ["", "arc
     });
 }
 
+for (const path of ["dashboard", "connection"]) {
+    test(path + " refreshes measured bandwidth without navigation", async ({page}) => {
+        const state = await intercept(page, path === "dashboard");
+        state.mode = path === "dashboard" ? "gaming" : "developer";
+        await page.goto("/en/" + path);
+        await expect(page.getByText(/100 KB/).first()).toBeVisible();
+        state.usedBytes = 3072;
+        await expect(page.getByText(/97 KB/).first()).toBeVisible({timeout: 12000});
+        state.unlimitedBandwidth = true;
+        state.usedBytes = 4096;
+        await expect(page.getByText(/4 KB/).first()).toBeVisible({timeout: 12000});
+        await expect(page.getByText(/Unlimited/i).first()).toBeVisible();
+    });
+}
+
 for (const route of ["dashboard", "connection"]) {
     test(`${route} waits for status and retries without activating the account`, async ({page}) => {
         const state = await intercept(page, false);
@@ -876,20 +891,5 @@ for (const route of ["dashboard", "connection"]) {
         await expect(panel.getByRole("heading", {name: "Disconnected"})).toBeVisible();
         await expect(panel.getByRole("button", {name: "Copy Primary DNS"})).toBeDisabled();
         expect(state.activationCount).toBe(0);
-    });
-}
-
-for (const path of ["dashboard", "connection"]) {
-    test(path + " refreshes measured bandwidth without navigation", async ({page}) => {
-        const state = await intercept(page, path === "dashboard");
-        state.mode = path === "dashboard" ? "gaming" : "developer";
-        await page.goto("/en/" + path);
-        await expect(page.getByText(/100 KB/).first()).toBeVisible();
-        state.usedBytes = 3072;
-        await expect(page.getByText(/97 KB/).first()).toBeVisible({timeout: 12000});
-        state.unlimitedBandwidth = true;
-        state.usedBytes = 4096;
-        await expect(page.getByText(/4 KB/).first()).toBeVisible({timeout: 12000});
-        await expect(page.getByText(/Unlimited/i).first()).toBeVisible();
     });
 }
