@@ -29,8 +29,8 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         .wl-home h2{font-size:24px;text-align:center}
         .wl-home p{margin:0 0 12px;color:#c1cedd}
         .wl-home .wl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-        .wl-home .wl-mode{border:1px solid var(--accent);border-radius:16px;padding:20px;background:#102234;display:flex;flex-direction:column;align-items:flex-start}
-        .wl-home .wl-mode svg{color:var(--accent);margin-bottom:10px}
+        .wl-home .wl-mode{position:relative;overflow:hidden;border:1px solid #294052;border-top:2px solid var(--accent);border-radius:18px;padding:26px;background:#102234;display:flex;flex-direction:column;align-items:flex-start}
+        .wl-home .wl-mode svg{color:var(--accent);margin-bottom:14px;width:52px;height:52px;padding:12px;border:1px solid var(--accent);border-radius:14px;background:#07131f}.wl-home .wl-mode h3{font-size:22px}.wl-home .wl-mode .wl-link{border-color:var(--accent);color:var(--accent);width:100%;margin-top:8px}.wl-home .wl-mode .wl-mode-name{color:var(--accent);font-size:13px;font-weight:700;flex:0;letter-spacing:.04em}.wl-home .wl-capabilities{position:relative;max-width:1440px;margin:-20px auto 16px;padding:0 24px;z-index:1}.wl-home .wl-capabilities .wl-benefits{border:1px solid #29465b;background:#102234;box-shadow:0 12px 32px rgba(0,0,0,.2)}.wl-home .wl-benefits>div{display:flex;align-items:center;text-align:start;padding:8px 12px;min-width:0}.wl-home .wl-benefits>div+div{border-inline-start:1px solid #29465b}.wl-home .wl-benefits>div svg{flex-shrink:0;margin:0 10px}.wl-home .wl-benefits h3{font-size:16px;margin-bottom:4px}@media(max-width:900px){.wl-home .wl-capabilities{margin:0 auto 12px;padding:0 14px}.wl-home .wl-benefits>div{display:block;text-align:center;padding:8px}.wl-home .wl-benefits>div+div{border:0}.wl-home .wl-benefits>div svg{margin:0 auto 8px}}
         .wl-home .wl-mode p{flex:1}
         .wl-home .wl-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 20px;border:1px solid #42dfba;border-radius:10px;color:#eafffa;text-decoration:none;font-weight:700}
         .wl-home .wl-primary{background:#42dfba;color:#06251e}
@@ -44,11 +44,11 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         @media(max-width:640px){.wl-home .wl-grid{grid-template-columns:1fr}.wl-home .wl-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-home .wl-wrap{padding:18px 14px}.wl-home .wl-mode{padding:16px}.wl-home .wl-steps{padding:12px;gap:8px;font-size:14px}}
         `}</style>
         <Hero locale={locale}/>
+        <section className="wl-capabilities" aria-label={t("redesign.featuresLabel")}><div className="wl-benefits">{features.map(({icon:Icon,title,detail})=><div key={title}><Icon size={26} aria-hidden="true"/><div><h3>{title}</h3><p>{detail}</p></div></div>)}</div></section>
         <section className="wl-wrap" aria-labelledby="wl-modes">
             <h2 id="wl-modes">{t("redesign.modesTitle")}</h2>
-            <div className="wl-grid">{modes.map(({name,title,description,icon:Icon,color})=><article key={name} className="wl-mode" style={{"--accent":color} as React.CSSProperties}><Icon size={30} aria-hidden="true"/><h3>{title}</h3><p lang="en" dir="ltr">{name}</p><p>{description}</p><Link className="wl-link" href="/pricing">{t("redesign.viewPlans")}</Link></article>)}</div>
+            <div className="wl-grid">{modes.map(({name,title,description,icon:Icon,color})=><article key={name} className="wl-mode" style={{"--accent":color} as React.CSSProperties}><Icon size={30} aria-hidden="true"/><h3>{title}</h3><p className="wl-mode-name" lang="en" dir="ltr">{name}</p><p>{description}</p><Link className="wl-link" href="/pricing">{t("redesign.viewPlans")}</Link></article>)}</div>
         </section>
-        <section className="wl-wrap" aria-label={t("redesign.featuresLabel")}><div className="wl-benefits">{features.map(({icon:Icon,title,detail})=><div key={title}><Icon size={26} aria-hidden="true"/><h3>{title}</h3><p>{detail}</p></div>)}</div></section>
         <section className="wl-wrap"><h2>{t("redesign.stepsTitle")}</h2><ol className="wl-steps">{([t("redesign.stepAccount"),t("redesign.stepService"),t("redesign.stepConnect")]).map((step,i)=><li key={step}><span>{i+1}</span>{step}</li>)}</ol></section>
         <section className="wl-wrap wl-center"><h2>{t("redesign.readyTitle")}</h2><Link className="wl-link wl-primary" href="/auth/register">{t("redesign.createAccount")}</Link></section>
     </div>;
