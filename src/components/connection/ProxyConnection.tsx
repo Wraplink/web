@@ -171,6 +171,10 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
                         <DialogTitle className="pe-9">{t("copyConfig")} · {t(protocol)}</DialogTitle>
                         {selected ? <>
                             <bdi dir="ltr" className="break-all font-mono">{selected.address}:{selected.port}</bdi>
+                            <Button type="button" disabled={busy} onClick={() => void copy(v2rayConfig(protocol, selected, profileName))}>
+                                {t("copyIp")}
+                            </Button>
+                            <p>{t("ipGuide")}</p>
                             {!secure && <p className="font-medium">{t("plainWarning")}</p>}
                             <form key={credential?.username ?? "manual"} className="grid gap-3" autoComplete="off"
                                 onSubmit={event => {
@@ -180,14 +184,8 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
                                     void copy(v2rayConfig(protocol, selected, profileName, credential ?? {
                                         username: String(values.get("username")),
                                         password: String(values.get("password")),
-                                    }, values.get("format") === "legacy"));
+                                    }));
                                 }}>
-                                <label>{t("format")}
-                                    <select className={field} name="format" dir="ltr">
-                                        <option value="modern">Xray · v2rayNG</option>
-                                        <option value="legacy">{t("legacy")}</option>
-                                    </select>
-                                </label>
                                 {credential && <p>{t("username")} · <bdi>{credential.username}</bdi></p>}
                                 {!credential && <>
                                     <p>{t("credentialGuide")}</p>

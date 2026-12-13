@@ -551,7 +551,7 @@ for (const theme of themes) {
     });
 }
 
-test("V2Ray clipboard includes proxy credentials for every selected listener", async ({page}) => {
+test("V2Ray clipboard separates IP and password authentication for each listener", async ({page}) => {
     const state = await intercept(page);
     state.mode = "proxy";
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -578,6 +578,10 @@ test("V2Ray clipboard includes proxy credentials for every selected listener", a
         await page.locator("#proxy select").last().selectOption(mode);
         await open.click();
         await expect(dialog).toContainText(String(port));
+        await dialog.getByRole("button", {name:"Copy with IP authorization"}).click();
+        await expect.poll(() => page.evaluate(async () =>
+            JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings
+        )).toEqual({servers: [{address, port}]});
         const generated = mode === "tls" || mode === "https";
         if (!generated) {
             await expect(dialog).toContainText("without encryption");
@@ -597,14 +601,9 @@ test("V2Ray clipboard includes proxy credentials for every selected listener", a
         expect(outbound.protocol).toBe(protocol);
         const auth = generated ?
             {user:"generated",pass:"generated-secret"} : {user:"proxy-user",pass:'p@"ss:word'};
-        expect(outbound.settings).toEqual({address, port, ...auth});
+        expect(outbound.settings).toEqual({servers: [{address, port, users: [auth]}]});
         if (generated) expect(outbound.streamSettings.tlsSettings).toEqual({serverName:host, allowInsecure:false});
         else expect(outbound.streamSettings).toBeUndefined();
-        await dialog.getByRole("combobox").selectOption("legacy");
-        await submit.click();
-        await expect.poll(() => page.evaluate(async () =>
-            JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings.servers
-        )).toEqual([{address, port, users: [auth]}]);
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
     }
