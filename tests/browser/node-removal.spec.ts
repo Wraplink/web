@@ -24,6 +24,7 @@ test("offline edge removal shows the blocker and refreshes on retry", async ({pa
     return json({id:"test-admin",full_name:"Test Admin"});
   });
   await page.goto("/en/admin/network");
+  await page.getByRole("link",{name:"Infrastructure"}).click();
   const row=page.getByRole("row").filter({hasText:"edge-eu-02"});
   await row.getByRole("button",{name:"Remove"}).click();
   const dialog=page.getByRole("dialog");

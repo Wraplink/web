@@ -1,0 +1,289 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function setup(page: Page) {
+  let fail = false;
+  const sessions = ["gaming", "developer", "proxy", "proxy"].map(
+    (Mode, index) => ({
+      Mode,
+      ID: String(index),
+      UserID: String(index),
+      UploadBytes: 1200000,
+      DownloadBytes: 4800000,
+      LastReportAt: "2026-01-01T10:00:00Z",
+      ConnectedAt: "2026-01-01T09:00:00Z",
+    }),
+  );
+  const agents = Array.from({ length: 27 }, (_, i) => ({
+    id: "edge-" + String(i).padStart(2, "0"),
+    region: i % 2 ? "eu" : "us",
+    online: i !== 0,
+    lastSeenAt: new Date(1767225600000 + i * 1000).toISOString(),
+    sniCapacity: 10,
+    routeCapacity: 4,
+  }));
+  await page.route("**/api/v1/**", (route) => {
+    const url = new URL(route.request().url());
+    const key = url.pathname.split("/").pop()!;
+    const result: Record<string, unknown> = {
+      refresh: { accessToken: "fixture" },
+      me: url.pathname.includes("/access/")
+        ? { permissions: ["network_monitor", "domain_policies"] }
+        : { id: "admin", full_name: "Admin" },
+      "dns-controls": { nodes: [] },
+      agents: { agents },
+      "route-agent-ips": { addresses: [] },
+      sessions: { items: sessions },
+      "dns-queries": { queries: [], total: 82 },
+      "content-protection": {
+        nodes: [],
+        settings: { enabled: false, modes: {} },
+        snapshots: [],
+        approved_sources: [],
+        generation: 1,
+      },
+      domains: { domains: [], revision: 2, total: 0 },
+      nodes: [
+        {
+          id: "proxy-eu",
+          region: "eu",
+          online: true,
+          disabled: false,
+          capacity: 10,
+          sessions: 2,
+          uploadBytes: 1000,
+          downloadBytes: 3000,
+        },
+      ],
+      authorizations: { items: [] },
+      "proxy-blocked-networks": [],
+    };
+    if (key === "agents" && fail)
+      return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: result[key] ?? {} });
+  });
+  return () => {
+    fail = true;
+  };
+}
+for (const [locale, theme, width] of [
+  ["en", "midnight-black", 1360],
+  ["fa", "arctic-frost", 390],
+  ["en", "arctic-frost", 768],
+] as const) {
+  test("@mobile network navigation " + width, async ({ page }, info) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(
+      (id) => localStorage.setItem("wraplink-theme", id),
+      theme,
+    );
+    const fail = await setup(page);
+    await page.goto("/" + locale + "/admin/network");
+    const center = page.locator(".network-center");
+    const links = center.locator("nav").first().getByRole("link");
+    await expect(links).toHaveCount(6);
+    await expect(
+      center.getByText("27", { exact: false }).first(),
+    ).toBeVisible();
+    await expect(center.getByText("270", { exact: true })).toBeVisible();
+    if (locale === "en")
+      await expect(center.getByText(/2 used, 8 free/)).toBeVisible();
+    await expect(center.locator("progress")).toHaveCount(5);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-wraplink-theme",
+      theme,
+    );
+    expect(await center.evaluate((el) => getComputedStyle(el).direction)).toBe(
+      locale === "fa" ? "rtl" : "ltr",
+    );
+    await page.screenshot({
+      path: info.outputPath("overview-" + width + ".png"),
+      fullPage: true,
+    });
+    for (const index of [1, 2, 3, 4, 5, 0]) {
+      await links.nth(index).click();
+      await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
+      await expect(center.locator("main")).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (index === 1) {
+        await expect(
+          center.getByText("edge-00", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          center.getByRole("button", { name: "Remove", exact: true }),
+        ).toHaveCount(0);
+        if (width === 1360) {
+          await center
+            .getByRole("button", { name: "Next", exact: true })
+            .first()
+            .click();
+          await expect(
+            center.getByText("edge-26", { exact: true }),
+          ).toBeVisible();
+          await center
+            .getByRole("combobox", { name: "Region", exact: true })
+            .selectOption("eu");
+          await center.getByLabel("Sort by").selectOption("last");
+          await expect(center.locator("summary").first()).toHaveText("edge-25");
+          await center.getByRole("searchbox").first().fill("edge-03");
+          await center.locator("summary").first().click();
+          await expect(center.locator("details[open]")).toContainText("SNI 10");
+        }
+      }
+      if (index === 2 && width === 1360) {
+        const request = page.waitForRequest((r) =>
+          r.url().includes("protocol=udp"),
+        );
+        await center
+          .getByRole("combobox", { name: "Protocol", exact: true })
+          .selectOption("udp");
+        await request;
+      }
+    }
+    if (width === 1360) {
+      await expect(center.getByText("270", { exact: true })).toBeVisible();
+      fail();
+      await center.getByRole("button", { name: "Refresh" }).click();
+      await expect(center.getByRole("alert")).toBeVisible();
+      await expect(center.getByText("270", { exact: true })).toHaveCount(0);
+      await page.goBack();
+      await expect(links.nth(5)).toHaveAttribute("aria-current", "page");
+    }
+  });
+}
+
+test("session polling distinguishes missing data, zero and live updates", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.clock.install();
+  let count = 0;
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/network/sessions?*", async (route) => {
+    count++;
+    if (count === 1) {
+      await wait;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.fulfill({
+      json: {
+        items:
+          count === 2
+            ? []
+            : [
+                {
+                  Mode: "proxy",
+                  UserID: "one",
+                  UploadBytes: 32,
+                  DownloadBytes: 50,
+                },
+              ],
+      },
+    });
+  });
+  await page.goto("/en/admin/network");
+  const main = page.locator(".network-center main");
+  await expect(main.getByRole("status")).toBeVisible();
+  release();
+  await expect(main.getByRole("alert")).toBeVisible();
+  await expect(
+    main.getByText("Active sessions").locator("../.."),
+  ).toContainText("Unavailable");
+  await main.getByRole("button", { name: "Refresh" }).click();
+  await expect(
+    main.getByText("Active sessions").locator("../.."),
+  ).toContainText("0");
+  await page.clock.fastForward(16000);
+  await expect(
+    main.getByText("Active sessions").locator("../.."),
+  ).toContainText("1");
+});
+
+test("manager confirms disconnect and checks command", async ({ page }) => {
+  await setup(page);
+  await page.route("**/admin/access/me", (r) =>
+    r.fulfill({ json: { permissions: ["network_monitor", "network_manage"] } }),
+  );
+  await page.route("**/network/sessions?*", (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          {
+            ID: "one",
+            UserID: "u",
+            Mode: "proxy",
+            Protocol: "tcp",
+            State: "online",
+            UploadBytes: 40,
+            DownloadBytes: 55,
+            LastReportAt: "2026-01-01",
+            ConnectedAt: "2026-01-01",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/sessions/one/disconnect", (r) =>
+    r.fulfill({ json: { commandId: "a", status: "pending" } }),
+  );
+  await page.route("**/disconnect-commands/a", (r) =>
+    r.fulfill({ json: { commandId: "a", status: "acknowledged" } }),
+  );
+  await page.goto("/en/admin/network/online-users");
+  const button = page.getByRole("button", { name: "Disconnect", exact: true });
+  await expect(button).toBeDisabled();
+  await page.getByLabel("Disconnect reason").fill("maintenance");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button.click();
+  await expect(page.getByText("pending")).toBeVisible();
+  await page.getByRole("button", { name: "Check result" }).click();
+  await expect(page.getByText("acknowledged")).toBeVisible();
+});
+
+test("wildcard policy keeps its scope through create, edit and confirmed delete", async ({
+  page,
+}) => {
+  await setup(page);
+  let saved:
+    { domain: string; mode: string; connection_modes: string[] } | undefined;
+  await page.route("**/network/domains**", (route) => {
+    const method = route.request().method();
+    if (method === "PUT") saved = route.request().postDataJSON();
+    if (method === "DELETE") saved = undefined;
+    return route.fulfill({
+      json: {
+        domains: saved ? [saved] : [],
+        revision: 3,
+        total: saved ? 1 : 0,
+      },
+    });
+  });
+  await page.goto("/en/admin/domain-policies");
+  const domain = page.locator("#policy-domain");
+  await domain.fill("*.example.com");
+  const form = page.locator("form").filter({ has: domain });
+  await expect(form.locator("option[value=route]")).toBeDisabled();
+  await form.getByLabel("Gaming").check();
+  const save = form.getByRole("button", { name: "Save domain policy" });
+  await save.click();
+  const row = page.getByRole("row").filter({ hasText: "*.example.com" });
+  await expect(row).toContainText("Gaming");
+  await row.getByRole("button", { name: "Edit" }).click();
+  await form.getByRole("combobox").selectOption("block");
+  await save.click();
+  await expect(row).toContainText("Block");
+  expect(saved?.connection_modes).toEqual(["gaming"]);
+  await row.getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete policy" })
+    .click();
+  await expect(row).toHaveCount(0);
+});
