@@ -22,6 +22,8 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         <style>{`
         .wl-home{background:#07131f;color:#f1f5f9;line-height:1.7}
         .wl-home *{box-sizing:border-box}
+        .wl-home[dir="rtl"]{font-family:Vazirmatn,Tahoma,sans-serif}
+
         .wl-home .wl-wrap{max-width:1280px;margin:0 auto;padding:24px 20px}
         .wl-home h1,.wl-home h2,.wl-home h3{font-weight:700;margin:0 0 10px}
         .wl-home h2{font-size:24px;text-align:center}
@@ -40,6 +42,21 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         .wl-home .wl-steps span{display:block;color:#42dfba;font-size:24px;font-weight:700}
         .wl-home .wl-center{text-align:center}
         @media(max-width:640px){.wl-home .wl-grid{grid-template-columns:1fr}.wl-home .wl-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-home .wl-wrap{padding:18px 14px}.wl-home .wl-mode{padding:16px}.wl-home .wl-steps{padding:12px;gap:8px;font-size:14px}}
+        @media(prefers-color-scheme:light){
+          .wl-home{background:#f4f8fb;color:#142338}
+          .wl-home p{color:#40546a}
+          .wl-home .wl-mode,.wl-home .wl-benefits{background:#fff}
+          .wl-home .wl-mode{border-color:#9bafbf}
+          .wl-home .wl-mode svg,.wl-home .wl-benefits svg,.wl-home .wl-steps span{color:#08776b}
+          .wl-home .wl-link{color:#07574e;border-color:#08776b}
+          .wl-home .wl-primary{background:#08776b;color:#fff}
+          .wl-home .wl-steps{background:#e1f3ef}
+          .wl-home a:focus{outline-color:#07574e}
+          .wl-home .wl-hero{background:#07131f;color:#f1f5f9}
+          .wl-home .wl-hero p{color:#c1cedd}
+          .wl-home .wl-hero .wl-link{color:#eafffa;border-color:#42dfba}
+          .wl-home .wl-hero .wl-primary{background:#42dfba;color:#06251e}
+        }
         `}</style>
         <Hero locale={locale}/>
         <section className="wl-wrap" aria-labelledby="wl-modes">
