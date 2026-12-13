@@ -240,7 +240,7 @@ html[data-wraplink-theme="titanium"]{--wl-bg:#151B24;--wl-accent:#CBD5E1;--wl-su
 .wraplink-user-zone .text-cyan-400,.wraplink-user-zone .text-cyan-300 {color:var(--wl-accent)}
 .wraplink-user-zone .border-cyan-400,.wraplink-user-zone .border-cyan-400\/20 {border-color:var(--wl-accent)}
 .wraplink-user-zone .bg-cyan-400 {background-color:var(--wl-accent)}
-.wraplink-user-zone .bg-white\/5 {background-color:color-mix(in srgb,var(--wl-surface) 82%,white 8%)}
+.wraplink-user-zone [class~="bg-white/5"] {background-color:color-mix(in srgb,var(--wl-surface) 82%,white 8%)}
 
 /* Connection panels, Content Protection and portaled dialogs use the selected dashboard skin. */
 .wraplink-connection,
@@ -315,7 +315,7 @@ details[open] > summary > .drawer-open { display: none; }
 }
 @supports not (color: color-mix(in srgb, white, black)) {
   .wraplink-user-zone aside {border-color:#475569}
-  .wraplink-user-zone .bg-white\\/5 {background-color:var(--wl-surface)}
+  .wraplink-user-zone [class~="bg-white/5"] {background-color:var(--wl-surface)}
   .wraplink-connection,.wraplink-content-protection,.wraplink-user-dialog {--muted:var(--wl-surface);--muted-foreground:var(--foreground);--secondary:var(--wl-surface);--border:#64748b}
   .wraplink-connection,.wraplink-content-protection {--card:var(--wl-surface)}
 }
