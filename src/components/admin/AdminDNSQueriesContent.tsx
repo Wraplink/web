@@ -1,4 +1,6 @@
 "use client";
+import BandwidthHolds from "./BandwidthHolds";
+import {Traffic} from "./AdminNetworkContent";
 import {useAdminCapabilities} from "./adminCapabilities";
 
 import {useEffect, useState} from "react";
@@ -36,9 +38,10 @@ export default function AdminDNSQueriesContent() {
 
     useEffect(() => {
         const abort = new AbortController();
-        async function load() {
-            setLoading(true);
-            setError("");
+        let timer:number;
+        async function load(background=false) {
+            if (background && document.hidden) {timer=window.setTimeout(()=>void load(true),15000);return}
+            if(!background) setLoading(true);
             try {
                 const params = new URLSearchParams({page:String(page),pageSize:String(PAGE_SIZE)});
                 if (submitted) params.set("search",submitted);
@@ -49,7 +52,7 @@ export default function AdminDNSQueriesContent() {
                 if (mode) params.set("mode",mode);
                 if (managed) params.set("managed",managed);
                 const response = await apiClient.get<Response>(`/api/v1/admin/network/dns-queries?${params.toString()}`,{signal:abort.signal});
-                if (!abort.signal.aborted) setData(response.data);
+                if (!abort.signal.aborted) {setData(response.data);setError("")}
             } catch (err) {
                 if (abort.signal.aborted) return;
                 const message = (err as {response?:{data?:{error?:string}}})?.response?.data?.error;
@@ -57,11 +60,11 @@ export default function AdminDNSQueriesContent() {
                     ? (fa?"یک نشانی معتبر IPv4 یا IPv6 وارد کنید.":"Enter a valid IPv4 or IPv6 address.")
                     : (fa?"بارگذاری درخواست‌های DNS ناموفق بود.":"Unable to load DNS queries."));
             } finally {
-                if (!abort.signal.aborted) setLoading(false);
+                if (!abort.signal.aborted) {setLoading(false);timer=window.setTimeout(()=>void load(true),15000)}
             }
         }
         void load();
-        return () => abort.abort();
+        return () => {abort.abort();window.clearTimeout(timer)};
     },[page,submitted,submittedSourceIp,controller,rcode,qtype,mode,managed,refresh,fa]);
 
     async function clearReports() {
@@ -85,7 +88,7 @@ export default function AdminDNSQueriesContent() {
         <div className="flex flex-wrap items-center justify-between gap-4">
             <div><h1 className="text-3xl font-bold">{fa?"پایش درخواست‌های DNS":"DNS Query Monitoring"}</h1>
                 <p className="mt-2 text-sm text-gray-400">{fa?"درخواست‌های ثبت‌شده توسط کنترلرهای DNS":"Queries reported by registered DNS controllers"}</p></div>
-            <div className="flex gap-3"><Link href="/admin/network" className="rounded-lg border border-white/20 px-4 py-2">{fa?"شبکه":"Network"}</Link>
+            <div className="flex flex-wrap gap-3"><Link href="/admin/network" className="rounded-lg border border-white/20 px-4 py-2">{fa?"شبکه":"Network"}</Link>
                 <button type="button" onClick={()=>setRefresh(n=>n+1)} className="rounded-lg bg-cyan-600 px-4 py-2 text-white">{fa?"به‌روزرسانی":"Refresh"}</button>
                 {canManage && <button type="button" disabled={clearing} onClick={()=>setConfirmClear(true)} className="rounded-lg border border-red-500/60 px-4 py-2 text-red-300 disabled:opacity-50">{fa?"حذف گزارش‌ها":"Clear reports"}</button>}</div>
         </div>
@@ -125,13 +128,13 @@ export default function AdminDNSQueriesContent() {
                     <td className="p-3">{canManageDomains && <Link href={`/admin/domain-policies?domain=${encodeURIComponent(q.managed&&q.managedDomain?q.managedDomain:q.domain)}`} className="whitespace-nowrap text-cyan-300 underline">{q.managed?(fa?"مشاهده / ویرایش":"View / Edit"):(fa?"ثبت دامنه":"Register domain")}</Link>}</td>
                 </tr>)}
             </tbody></table>
-            {!loading&&data.queries.length===0&&<p className="p-6 text-center text-gray-400">{fa?"درخواستی یافت نشد.":"No queries found."}</p>}
+            {!loading&&!error&&data.queries.length===0&&<p className="p-6 text-center text-gray-400">{fa?"درخواستی یافت نشد.":"No queries found."}</p>}
             {loading&&<p role="status" className="p-6 text-center text-gray-400">{fa?"در حال بارگذاری…":"Loading…"}</p>}
         </div>
-        <div className="mt-5 flex items-center justify-between gap-4 text-sm"><span>{fa?"مجموع":"Total"}: {data.total}</span>
+        <div className="mt-5 flex items-center justify-between gap-4 text-sm"><span>{fa?"مجموع":"Total"}: {loading||error?"—":data.total}</span>
             <div className="flex items-center gap-3"><button disabled={page===1||loading} onClick={()=>setPage(p=>p-1)} className="rounded border px-3 py-2 disabled:opacity-40">{fa?"قبلی":"Previous"}</button>
                 <span>{page} / {Math.max(1,Math.ceil(data.total/PAGE_SIZE))}</span>
                 <button disabled={loading||page*PAGE_SIZE>=data.total} onClick={()=>setPage(p=>p+1)} className="rounded border px-3 py-2 disabled:opacity-40">{fa?"بعدی":"Next"}</button></div>
         </div>
-    </main>;
+    <div className="mt-4"><Traffic/></div><BandwidthHolds/></main>;
 }

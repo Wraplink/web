@@ -60,7 +60,7 @@ type NodeStatus = {
   blocked: number;
   mapped: number;
 };
-type Status = {
+export type Status = {
   generation: number;
   settings: Settings;
   approved_sources: string[];
@@ -97,8 +97,11 @@ export default function ContentProtection() {
     v ? new Date(v).toLocaleString(fa ? "fa-IR" : "en-US") : "—";
   useEffect(() => {
     const controller = new AbortController();
-    const load = () =>
-      apiClient
+    let pending = false;
+    const load = () => {
+      if (pending) return;
+      pending = true;
+      return apiClient
         .get<Status>(path, { signal: controller.signal })
         .then(({ data }) => {
           if (!controller.signal.aborted) {
@@ -108,9 +111,10 @@ export default function ContentProtection() {
         })
         .catch(() => {
           if (!controller.signal.aborted) setError(true);
-        });
+        }).finally(() => {pending = false});
+    };
     void load();
-    const timer = setInterval(() => void load(), 30000);
+    const timer = setInterval(() => {if (!document.hidden) void load()}, 30000);
     return () => {
       controller.abort();
       clearInterval(timer);

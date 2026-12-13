@@ -1,11 +1,12 @@
 "use client";
 import {useAdminCapabilities} from "./adminCapabilities";
 
-import {useCallback, useEffect, useState} from "react";
-import {useLocale} from "next-intl";
+import {useState} from "react";
+import {useSessions} from "./networkData";
+import {useTranslations,useLocale} from "next-intl";
 import {apiClient} from "@/lib/api/client";
 
-type Session = {
+export type Session = {
   ID: string;
   AgentID: string;
   AgentSessionID: string;
@@ -28,34 +29,19 @@ export default function AdminOnlineUsersContent() {
   const fa = locale === "fa";
   const bytes = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});
   const minutes = new Intl.NumberFormat(locale, {style: "unit", unit: "minute"});
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const t=useTranslations("Network");
+  const reading=useSessions();
+  const sessions=reading.data?.items??[];
+  const loading=reading.isPending;
+  const refresh=()=>reading.refetch({cancelRefetch:false});
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+
   const [busy, setBusy] = useState<string | null>(null);
   const [commands, setCommands] = useState<Record<string, Command>>({});
   const [reason, setReason] = useState("");
 
-  const refresh = useCallback(async () => {
-    try {
-      const {data} = await apiClient.get<{items: Session[]}>("/api/v1/admin/network/sessions?limit=100");
-      setSessions(data.items ?? []);
-      setError("");
-    } catch {
-      setError(fa ? "دریافت نشست‌های شبکه ناموفق بود. دسترسی مدیر و فعال بودن سرویس را بررسی کنید." : "Unable to load network sessions. Check administrator access and backend availability.");
-    } finally {
-      setLoading(false);
-    }
-  }, [fa]);
-
-  useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
-
   async function disconnect(session: Session) {
+    setError("");
     if (busy || !reason.trim()) return;
     const confirmText = fa ? "اتصال انتخاب‌شده قطع شود؟" : "Disconnect this connection?";
     if (!window.confirm(confirmText)) return;
@@ -95,12 +81,13 @@ export default function AdminOnlineUsersContent() {
       {fa ? "فقط نشست‌های دارای گزارش تازه نمایش داده می‌شوند. ورود به وب‌سایت به معنی اتصال شبکه نیست." : "Only recently reported network sessions appear. Website sign-in does not imply an active network connection."}
     </p>
     <p className="mt-2 text-sm text-gray-400">{fa ? "به‌روزرسانی خودکار هر ۱۵ ثانیه" : "Automatically refreshes every 15 seconds"}</p>
+    {reading.isError&&<p role="alert">{t("stale")}</p>} {sessions.length===500&&<p>{t("partial")}</p>}
     {error && <p role="alert" className="mt-4 text-red-400">{error}</p>}
     {canManage && <label className="mt-6 block max-w-xl text-sm">
       {fa ? "دلیل قطع اتصال (الزامی)" : "Disconnect reason (required)"}
       <input value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} className="mt-2 block w-full rounded-lg border border-white/20 bg-transparent p-3" />
     </label>}
-    {loading ? <p className="mt-6">{fa ? "در حال بارگذاری…" : "Loading…"}</p> :
+    {reading.isError?null:loading ? <p className="mt-6">{fa ? "در حال بارگذاری…" : "Loading…"}</p> :
       <div className="mt-6 overflow-x-auto rounded-xl border border-white/15">
         <table className="w-full text-sm" dir={fa ? "rtl" : "ltr"}>
           <thead><tr className="border-b border-white/15 text-start">
@@ -118,7 +105,7 @@ export default function AdminOnlineUsersContent() {
             <td className="p-3">{new Date(session.LastReportAt).toLocaleString(locale)}</td>
             {canManage && <td className="p-3">
               {(session.Mode === "proxy" || (session.Mode === "sni" && session.Protocol === "tcp")) && session.State === "online" &&
-                <button type="button" disabled={!!busy || !reason.trim() || commands[session.ID]?.status === "pending"}
+                <button type="button" disabled={reading.isError || !!busy || !reason.trim() || commands[session.ID]?.status === "pending"}
                   onClick={() => void disconnect(session)} className="rounded border px-3 py-1 disabled:opacity-50">
                   {fa ? "قطع اتصال" : "Disconnect"}
                 </button>}
@@ -131,7 +118,7 @@ export default function AdminOnlineUsersContent() {
             </td>}
           </tr>)}</tbody>
         </table>
-        {sessions.length === 0 && <p className="p-6 text-center text-gray-400">{fa ? "نشست فعالی گزارش نشده است." : "No active network sessions reported."}</p>}
+        {!reading.isError && sessions.length === 0 && <p className="p-6 text-center text-gray-400">{fa ? "نشست فعالی گزارش نشده است." : "No active network sessions reported."}</p>}
       </div>}
   </main>;
 }

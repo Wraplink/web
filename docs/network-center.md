@@ -1,0 +1,26 @@
+# Network administration
+
+Baseline web 43f560a and backend 11f4896. Reviewed dns-control a2adeda, edge-agent 4b2017e, edge-proxy cd878a1, platform b8e6ab7 and route-discovery 44fec50. Keep pending accounting, proxy authentication, profile export and bandwidth work independent.
+
+## Capability map and plan
+
+Keep AdminLayoutGate and locale routes. Add permission-filtered links, then compose read-only summaries, separate inventory from overview and extend the existing policy and session views. Verify with browser fixtures and the existing suites. All paths below are relative to /api/v1/admin/network.
+
+| Section | Reads and operations | Access |
+| --- | --- | --- |
+| Overview | dns-controls, agents, sessions, dns-queries, proxy/nodes, optional content-protection | network_monitor, domain_policies for protection |
+| Infrastructure | dns-controls, agents, route-agent-ips and TCP/UDP probes, proxy nodes and authorizations, ip-reservations, connection-lifecycle, DELETE nodes/{type}/{id} | network_monitor, network_manage for lifecycle and changes |
+| Policies | domains list, PUT, DELETE, wildcard validation, route-agent-ips, proxy-blocked-networks GET/PUT | domain_policies |
+| Sessions | sessions, POST disconnect with reason, disconnect-commands | network_monitor, network_manage for disconnect and status |
+| Monitoring | dns-queries filters, policy links, clear-all, session byte counters, read-only usage/holds | network_monitor, network_manage to clear |
+| Protection | content-protection settings, custom rules, source, sync, rollback, snapshots, node readiness | domain_policies |
+
+Registration and heartbeats remain service-driven. Sessions are bounded to 500 most recent reports. Transport modes such as SNI cannot establish Gaming or Developer membership. No global daily byte buckets, SNI or Full Route free capacity counters or admin event stream are available. User-specific usage and events cannot substitute for them.
+
+## Rollout and verification
+
+Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. The new inventory route is /admin/network/infrastructure.
+
+Proxy usage is the reported count of recent online sessions. Free slots are the sum of nonnegative capacity less sessions on enabled, online proxy nodes. This is separate from route and SNI limits. The traffic bars compare uploaded and downloaded bytes from current sessions at refresh time. DNS totals cover retained reports. Protection readiness is the reported ready flag on each node.
+
+Run the Playwright network, node-removal, proxy-blocked-networks and content-protection specs for the administration flow. Browser fixtures only run under tests. Production uses the existing authenticated API client.

@@ -1,5 +1,6 @@
 "use client";
 
+import NetworkFrame from "./NetworkFrame";
 import {useEffect, useState, type ReactNode} from "react";
 import {usePathname} from "next/navigation";
 import {Link} from "@/i18n/navigation";
@@ -42,6 +43,6 @@ export default function AdminLayoutGate({children}: {children: ReactNode}) {
         <Link key={tab.path} href={`/admin/${tab.path}`} className={linkStyle}>{fa ? tab.fa : tab.en}</Link>
       )}
     </nav>
-    {allowed ? children : <p className="p-10" role="alert">{fa ? "شما به این بخش دسترسی ندارید." : "You do not have permission to access this section."}</p>}
+    {allowed ? (section === "network" || section === "domain-policies" ? <NetworkFrame path={pathname}>{children}</NetworkFrame> : children) : <p className="p-10" role="alert">{fa ? "شما به این بخش دسترسی ندارید." : "You do not have permission to access this section."}</p>}
   </AdminCapabilitiesContext.Provider>;
 }

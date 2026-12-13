@@ -5,7 +5,7 @@ import {Button} from "@/components/ui/button";
 import {apiClient} from "@/lib/api/client";
 import {Link} from "@/i18n/navigation";
 
-type Node = {
+export type ProxyNode = {
     id: string;
     host: string;
     publicIpv4: string;
@@ -33,10 +33,10 @@ const path = "/api/v1/admin/network/proxy";
 export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
     const t = useTranslations("AdminProxyNodes");
     const locale = useLocale();
-    const [nodes, setNodes] = useState<Node[]>();
+    const [nodes, setNodes] = useState<ProxyNode[]>();
     const [authorizations, setAuthorizations] = useState<Page>();
     const [after, setAfter] = useState("");
-    const [editing, setEditing] = useState<Node>();
+    const [editing, setEditing] = useState<ProxyNode>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
     const [revision, setRevision] = useState(0);
@@ -45,28 +45,26 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
     useEffect(() => {
         const controller = new AbortController();
         const options = {signal: controller.signal};
+        let pending=false;
         async function refresh() {
+            if(pending)return;
+            pending=true;
             try {
                 const [nodeResponse, ipResponse] = await Promise.all([
-                    apiClient.get<Node[]>(path + "/nodes", options),
+                    apiClient.get<ProxyNode[]>(path + "/nodes", options),
                     apiClient.get<Page>(path + "/authorizations", {...options, params: {after: after || undefined}}),
                 ]);
                 if (controller.signal.aborted) return;
                 setNodes(nodeResponse.data);
                 setAuthorizations(ipResponse.data);
                 setError(false);
-            } catch (failure) {
+            } catch {
                 if (controller.signal.aborted) return;
-                if ((failure as {response?: {status?: number}}).response?.status === 404) {
-                    setNodes([]);
-                    setAuthorizations({items: [], next: ""});
-                    return;
-                }
                 setError(true);
-            }
+            } finally {pending=false}
         }
         void refresh();
-        const timer = window.setInterval(() => void refresh(), 15_000);
+        const timer = window.setInterval(() => {if(!document.hidden)void refresh()}, 15_000);
         return () => {
             window.clearInterval(timer);
             controller.abort();
@@ -90,8 +88,8 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
     return <section className="rounded-2xl border border-white/10 p-4">
         <h2 className="font-semibold">{t("title")}</h2>
         {error && <p role="alert" className="mt-2 text-red-300">{t("error")}</p>}
-        {nodes?.length === 0 && <p className="mt-2 text-sm">{t("noNodes")}</p>}
-        {nodes && <ul className="mt-3 grid gap-3 md:grid-cols-2">
+        {!error && nodes?.length === 0 && <p className="mt-2 text-sm">{t("noNodes")}</p>}
+        {!error && nodes && <ul className="mt-3 grid gap-3 md:grid-cols-2">
             {nodes.map((node) => <li key={node.id} className="min-w-0 space-y-2 rounded-lg border border-white/10 p-3 text-sm">
                 <p><bdi>{node.id}</bdi> · <bdi>{node.region || "—"}</bdi> · {t(node.disabled ? "disabled" : node.online ? "online" : "offline")}</p>
                 {node.publicIpv4 && <p>{t("publicIpv4")} <bdi>{node.publicIpv4}</bdi></p>}
@@ -133,7 +131,7 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
         </form>}
         <h3 className="mt-5 font-semibold">{t("authorizations")}</h3>
         <Link className="text-sm text-cyan-300 underline" href="/admin/network/online-users">{t("manageSessions")}</Link>
-        {authorizations?.items.length === 0 && <p className="mt-2 text-sm">{t("noAuthorizations")}</p>}
+        {!error && authorizations?.items.length === 0 && <p className="mt-2 text-sm">{t("noAuthorizations")}</p>}
         {authorizations && authorizations.items.length > 0 && <div className="mt-3 overflow-x-auto">
             <table className="w-full text-start text-sm">
                 <thead><tr>{(["ip", "user", "subscription", "used"] as const).map((field) => <th key={field} className="p-2 text-start">{t(field)}</th>)}{canManage && <th className="p-2 text-start">{t("actions")}</th>}</tr></thead>
