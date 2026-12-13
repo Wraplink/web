@@ -1,3 +1,4 @@
+import {getTranslations} from "next-intl/server";
 import Hero from "@/components/home/Hero";
 import {Link} from "@/i18n/navigation";
 import {Gamepad2, Code2, Globe, ShieldCheck, Network, Activity, Server} from "lucide-react";
@@ -5,16 +6,17 @@ import {Gamepad2, Code2, Globe, ShieldCheck, Network, Activity, Server} from "lu
 export default async function HomePage({params}: {params: Promise<{locale: string}>}) {
     const {locale} = await params;
     const fa = locale === "fa";
+    const t = await getTranslations({locale,namespace:"HomePage"});
     const modes = [
-        {name:"Gaming", title:fa?"بازی آنلاین":"Online gaming", description:fa?"اتصال هوشمند برای بازی‌ها و کنسول‌های سازگار":"Intelligent routing for supported games and consoles", icon:Gamepad2, color:"#42dfba"},
-        {name:"Developer", title:fa?"توسعه‌دهندگان":"Developers", description:fa?"دسترسی به سرویس‌های منتخب توسعه نرم‌افزار":"Access supported software development services", icon:Code2, color:"#83baff"},
-        {name:"Proxy", title:fa?"پروکسی":"Proxy", description:fa?"اتصال منعطف با HTTP و SOCKS5 برای برنامه‌های سازگار":"Flexible HTTP and SOCKS5 connectivity for compatible apps", icon:Globe, color:"#c5a5ff"},
+        {name:"Gaming", title:t("redesign.gamingTitle"), description:t("redesign.gamingDescription"), icon:Gamepad2, color:"#42dfba"},
+        {name:"Developer", title:t("redesign.developerTitle"), description:t("redesign.developerDescription"), icon:Code2, color:"#83baff"},
+        {name:"Proxy", title:t("redesign.proxyTitle"), description:t("redesign.proxyDescription"), icon:Globe, color:"#c5a5ff"},
     ];
     const features = [
-        {icon:ShieldCheck, title:fa?"DNS امن":"Secure DNS", detail:fa?"پشتیبانی از DoT":"DNS over TLS"},
-        {icon:Network, title:fa?"مسیریابی هوشمند":"Smart routing", detail:fa?"سیاست‌های اتصال":"Connection policies"},
-        {icon:Activity, title:fa?"مدیریت اتصال":"Connection management", detail:fa?"مشاهده جلسات و مصرف":"Sessions and usage"},
-        {icon:Server, title:fa?"زیرساخت توزیع‌شده":"Distributed infrastructure", detail:fa?"چند منطقه":"Multiple regions"},
+        {icon:ShieldCheck, title:t("redesign.dnsTitle"), detail:t("redesign.dnsDetail")},
+        {icon:Network, title:t("redesign.routingTitle"), detail:t("redesign.routingDetail")},
+        {icon:Activity, title:t("redesign.managementTitle"), detail:t("redesign.managementDetail")},
+        {icon:Server, title:t("redesign.infrastructureTitle"), detail:t("redesign.infrastructureDetail")},
     ];
     return <main className="wl-home" dir={fa?"rtl":"ltr"}>
         <style>{`
@@ -41,11 +43,11 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         `}</style>
         <Hero locale={locale}/>
         <section className="wl-wrap" aria-labelledby="wl-modes">
-            <h2 id="wl-modes">{fa?"سرویس مناسب خود را انتخاب کنید":"Choose your connection mode"}</h2>
-            <div className="wl-grid">{modes.map(({name,title,description,icon:Icon,color})=><article key={name} className="wl-mode" style={{"--accent":color} as React.CSSProperties}><Icon size={30} aria-hidden="true"/><h3>{title}</h3><p lang="en" dir="ltr">{name}</p><p>{description}</p><Link className="wl-link" href="/pricing">{fa?"مشاهده تعرفه‌ها":"View plans"}</Link></article>)}</div>
+            <h2 id="wl-modes">{t("redesign.modesTitle")}</h2>
+            <div className="wl-grid">{modes.map(({name,title,description,icon:Icon,color})=><article key={name} className="wl-mode" style={{"--accent":color} as React.CSSProperties}><Icon size={30} aria-hidden="true"/><h3>{title}</h3><p lang="en" dir="ltr">{name}</p><p>{description}</p><Link className="wl-link" href="/pricing">{t("redesign.viewPlans")}</Link></article>)}</div>
         </section>
-        <section className="wl-wrap" aria-label={fa?"امکانات":"Features"}><div className="wl-benefits">{features.map(({icon:Icon,title,detail})=><div key={title}><Icon size={26} aria-hidden="true"/><h3>{title}</h3><p>{detail}</p></div>)}</div></section>
-        <section className="wl-wrap"><h2>{fa?"فقط سه قدم تا اتصال":"Three steps to connect"}</h2><ol className="wl-steps">{(fa?["ساخت حساب","انتخاب سرویس","شروع اتصال"]:["Create account","Choose service","Connect"]).map((step,i)=><li key={step}><span>{i+1}</span>{step}</li>)}</ol></section>
-        <section className="wl-wrap wl-center"><h2>{fa?"آماده اتصال هستید؟":"Ready to connect?"}</h2><Link className="wl-link wl-primary" href="/auth/register">{fa?"ساخت حساب":"Create account"}</Link></section>
+        <section className="wl-wrap" aria-label={t("redesign.featuresLabel")}><div className="wl-benefits">{features.map(({icon:Icon,title,detail})=><div key={title}><Icon size={26} aria-hidden="true"/><h3>{title}</h3><p>{detail}</p></div>)}</div></section>
+        <section className="wl-wrap"><h2>{t("redesign.stepsTitle")}</h2><ol className="wl-steps">{([t("redesign.stepAccount"),t("redesign.stepService"),t("redesign.stepConnect")]).map((step,i)=><li key={step}><span>{i+1}</span>{step}</li>)}</ol></section>
+        <section className="wl-wrap wl-center"><h2>{t("redesign.readyTitle")}</h2><Link className="wl-link wl-primary" href="/auth/register">{t("redesign.createAccount")}</Link></section>
     </main>;
 }
