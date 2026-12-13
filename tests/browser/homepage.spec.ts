@@ -1,0 +1,36 @@
+import {test, expect} from "@playwright/test";
+
+for (const locale of ["fa", "en"]) {
+    for (const width of [320, 360, 375, 414, 1280]) {
+        test(`@mobile homepage ${locale} at ${width}px`, async ({page}) => {
+            await page.setViewportSize({width, height: 736});
+            const errors: string[] = [];
+            page.on("pageerror", error => errors.push(error.message));
+            await page.goto(locale === "fa" ? "/" : "/en");
+            const home = page.locator(".wl-home");
+            await expect(home).toBeVisible();
+            await expect(home).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
+            await expect(home.locator(".wl-mode")).toHaveCount(3);
+            for (const mode of ["Gaming", "Developer", "Proxy"]) {
+                await expect(home.getByText(mode, {exact:true}).first()).toBeVisible();
+            }
+            await expect(home.locator(".wl-hero img")).toBeVisible();
+            await expect(home.locator(".wl-hero img")).toHaveJSProperty("complete", true);
+            await expect.poll(() => home.locator(".wl-hero img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+            expect(errors).toEqual([]);
+        });
+    }
+}
+test("@mobile homepage remains usable without JavaScript", async ({browser}) => {
+    const context = await browser.newContext({javaScriptEnabled:false, viewport:{width:414,height:736}});
+    try {
+        const page = await context.newPage();
+        await page.goto("http://127.0.0.1:3211/");
+        await expect(page.locator(".wl-home .wl-mode")).toHaveCount(3);
+        await expect(page.locator(".wl-hero a").first()).toBeVisible();
+        await expect(page.locator(".wl-hero a").first()).toHaveAttribute("href", /auth\/register/);
+    } finally {
+        await context.close();
+    }
+});
