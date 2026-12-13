@@ -301,3 +301,9 @@ html[lang="fa"] :is(input, button, select, textarea) { font-family: inherit; }
 
 :is(.wraplink-connection, .wraplink-content-protection, .wraplink-user-dialog) select { color-scheme: dark; }
 html[data-wraplink-theme="arctic-frost"] :is(.wraplink-connection, .wraplink-content-protection, .wraplink-user-dialog) select { color-scheme: light; }
+
+/* Keep the native summary tappable without the extra WebKit marker. */
+.public-drawer > summary::-webkit-details-marker,
+.account-drawer > summary::-webkit-details-marker { display: none; }
+details:not([open]) > summary > .drawer-close,
+details[open] > summary > .drawer-open { display: none; }

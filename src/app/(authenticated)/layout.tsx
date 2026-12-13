@@ -2,7 +2,7 @@
 
 import {useLocale} from "next-intl";
 import {usePathname} from "next/navigation";
-import {useEffect,useState} from "react";
+import {useEffect} from "react";
 import {applyTheme, savedTheme} from "@/lib/themes";
 
 import {ConnectionPanel} from "@/components/connection/ConnectionPanel";
@@ -27,9 +27,6 @@ export default function AuthenticatedLayout({
         return () => { delete document.documentElement.dataset.wraplinkTheme; };
     }, [shouldApplyTheme]);
 
-    const [mobileOpen, setMobileOpen] =
-        useState(false);
-
     const isRtl = locale === "fa";
 
     if (isGuestShop) {
@@ -46,10 +43,7 @@ export default function AuthenticatedLayout({
 
             <div lang={locale} dir={isRtl?"rtl":"ltr"} className={isAdmin?"min-h-screen":"wraplink-user-zone min-h-screen"}>
 
-                <UserSidebar
-                    mobileOpen={mobileOpen}
-                    setMobileOpen={setMobileOpen}
-                />
+                <UserSidebar/>
 
                 <div
                     className={
