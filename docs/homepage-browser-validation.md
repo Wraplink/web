@@ -11,7 +11,7 @@ Target devices: iPhone 6s Plus running iOS 15 Safari; Android 8 with Chrome 90 o
 On a staging deployment, verify:
 
 - Original hero artwork loads; no horizontal scrolling or clipped text at 320, 375 and 414 CSS pixels.
-- Persian RTL and English LTR, light and dark system preferences, readable contrast and font fallback.
+- Persian RTL and English LTR, consistent WrapLink dark public theme under both light and dark system preferences, readable contrast and font fallback. Existing authenticated theme settings must remain unchanged.
 - Mobile menu opens and closes, language switching, pricing and registration links work.
 - Login, registration, CAPTCHA and Google authentication complete successfully where enabled.
 - Dashboard, connection modes and account navigation remain usable.
