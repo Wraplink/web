@@ -18,12 +18,12 @@ export default async function Hero({locale}: {locale:string}) {
         .wl-hero{position:relative;isolation:isolate;overflow:hidden;min-height:540px;display:flex;align-items:center;background:radial-gradient(ellipse at 75% 100%,#14213e 0%,#07131f 55%);color:#f1f5f9}
         .wl-hero-art{position:absolute;top:0;bottom:0;left:0;right:auto;width:66%;z-index:-1;overflow:hidden}
         .wl-hero-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
-        .wl-hero-art:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(to left,#07131f 0%,rgba(7,19,31,.85) 12%,rgba(7,19,31,0) 48%),linear-gradient(to top,#07131f 0%,rgba(7,19,31,0) 22%)}
+        .wl-hero-art:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(to left,#07131f 0%,rgba(7,19,31,.92) 14%,rgba(7,19,31,.35) 32%,rgba(7,19,31,0) 56%),linear-gradient(to top,#07131f 0%,rgba(7,19,31,0) 22%)}
         .wl-hero[dir="ltr"] .wl-hero-art,.wl-home[dir="ltr"] .wl-hero-art{left:auto;right:0}
-        .wl-home[dir="ltr"] .wl-hero-art:after{background:linear-gradient(to right,#07131f 0%,rgba(7,19,31,.85) 12%,rgba(7,19,31,0) 48%),linear-gradient(to top,#07131f 0%,rgba(7,19,31,0) 22%)}
+        .wl-home[dir="ltr"] .wl-hero-art:after{background:linear-gradient(to right,#07131f 0%,rgba(7,19,31,.92) 14%,rgba(7,19,31,.35) 32%,rgba(7,19,31,0) 56%),linear-gradient(to top,#07131f 0%,rgba(7,19,31,0) 22%)}
         .wl-hero-copy{width:48%;max-width:740px;padding:64px 5% 80px;min-width:0}
         .wl-hero-kicker{display:inline-flex;align-items:center;border:1px solid #24566a;background:#102234;border-radius:8px;padding:6px 12px;color:#42dfba;font-size:13px;font-weight:700;margin-bottom:20px;letter-spacing:.04em}
-        .wl-hero .wl-hero-copy h1{font-size:40px;font-size:clamp(32px,3.2vw,52px);line-height:1.45;margin-bottom:18px;letter-spacing:-.02em}
+        .wl-hero .wl-hero-copy h1{font-size:40px;font-size:clamp(34px,3.6vw,58px);line-height:1.45;margin-bottom:18px;letter-spacing:-.02em}
         .wl-hero .wl-hero-copy>p{font-size:17px;line-height:1.9;max-width:540px}
         .wl-hero-highlights{display:flex;flex-wrap:wrap;margin:24px -6px;list-style:none;padding:0}
         .wl-hero-highlights li{flex:1 1 74px;min-width:0;text-align:center;margin:6px;font-size:12px}
