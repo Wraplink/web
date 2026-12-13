@@ -1,5 +1,10 @@
 {
   "Network": {
+    "holds": "Expired bandwidth reservations awaiting settlement",
+    "subscription": "Subscription",
+    "reserved": "Reserved bytes",
+    "expires": "Expired at",
+    "unlimited": "Unlimited",
     "resolution": "Resolution mode",
     "filter": "Resolution mode filter",
     "normal": "Normal DNS",

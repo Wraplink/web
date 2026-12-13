@@ -1,4 +1,5 @@
 "use client";
+import BandwidthHolds from "./BandwidthHolds";
 import {Traffic} from "./AdminNetworkContent";
 import {useAdminCapabilities} from "./adminCapabilities";
 
@@ -135,5 +136,5 @@ export default function AdminDNSQueriesContent() {
                 <span>{page} / {Math.max(1,Math.ceil(data.total/PAGE_SIZE))}</span>
                 <button disabled={loading||page*PAGE_SIZE>=data.total} onClick={()=>setPage(p=>p+1)} className="rounded border px-3 py-2 disabled:opacity-40">{fa?"بعدی":"Next"}</button></div>
         </div>
-    <div className="mt-4"><Traffic/></div></main>;
+    <div className="mt-4"><Traffic/></div><BandwidthHolds/></main>;
 }

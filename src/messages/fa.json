@@ -1,5 +1,10 @@
 {
   "Network": {
+    "holds": "رزروهای منقضی پهنای باند در انتظار تسویه",
+    "subscription": "اشتراک",
+    "reserved": "بایت رزروشده",
+    "expires": "زمان انقضا",
+    "unlimited": "نامحدود",
     "resolution": "روش پاسخ",
     "filter": "فیلتر روش پاسخ",
     "normal": "DNS عادی",

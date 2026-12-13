@@ -1,6 +1,6 @@
 # Network administration
 
-Baseline web 13aa6e8 and backend 3fb57a3. Reviewed dns-control a2adeda, edge-agent 4b2017e, edge-proxy cd878a1, platform b8e6ab7 and route-discovery 44fec50. Keep pending accounting, proxy authentication, profile export and bandwidth work independent.
+Baseline web 43f560a and backend 11f4896. Reviewed dns-control a2adeda, edge-agent 4b2017e, edge-proxy cd878a1, platform b8e6ab7 and route-discovery 44fec50. Keep pending accounting, proxy authentication, profile export and bandwidth work independent.
 
 ## Capability map and plan
 
@@ -12,7 +12,7 @@ Keep AdminLayoutGate and locale routes. Add permission-filtered links, then comp
 | Infrastructure | dns-controls, agents, route-agent-ips and TCP/UDP probes, proxy nodes and authorizations, ip-reservations, connection-lifecycle, DELETE nodes/{type}/{id} | network_monitor, network_manage for lifecycle and changes |
 | Policies | domains list, PUT, DELETE, wildcard validation, route-agent-ips, proxy-blocked-networks GET/PUT | domain_policies |
 | Sessions | sessions, POST disconnect with reason, disconnect-commands | network_monitor, network_manage for disconnect and status |
-| Monitoring | dns-queries filters, policy links, clear-all, session byte counters | network_monitor, network_manage to clear |
+| Monitoring | dns-queries filters, policy links, clear-all, session byte counters, read-only usage/holds | network_monitor, network_manage to clear |
 | Protection | content-protection settings, custom rules, source, sync, rollback, snapshots, node readiness | domain_policies |
 
 Registration and heartbeats remain service-driven. Sessions are bounded to 500 most recent reports. Transport modes such as SNI cannot establish Gaming or Developer membership. No global daily byte buckets, SNI or Full Route free capacity counters or admin event stream are available. User-specific usage and events cannot substitute for them.

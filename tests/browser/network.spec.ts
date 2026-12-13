@@ -33,6 +33,19 @@ async function setup(page: Page) {
       agents: { agents },
       "route-agent-ips": { addresses: [] },
       sessions: { items: sessions },
+      holds: {
+        items: [
+          {
+            id: "id",
+            node: "edge-held",
+            subscriptionId: "subscription",
+            reservedBytes: 512,
+            expiresAt: "2026-01-01",
+            unlimited: true,
+          },
+        ],
+        next: "",
+      },
       "dns-queries": { queries: [], total: 82 },
       "content-protection": {
         nodes: [],
@@ -109,6 +122,8 @@ for (const [locale, theme, width] of [
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
+      if (index === 4)
+        await expect(center.getByText("edge-held")).toBeVisible();
       if (index === 1) {
         await expect(
           center.getByText("edge-00", { exact: true }),
