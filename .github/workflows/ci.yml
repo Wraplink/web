@@ -53,4 +53,13 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
 
       - name: Test connections and mobile authentication in Chromium and WebKit
-        run: npx playwright test
+        run: npx playwright test --reporter=line,html
+
+      - name: Upload browser review report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-review-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: warn
