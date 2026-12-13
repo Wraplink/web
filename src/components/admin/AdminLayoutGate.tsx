@@ -29,10 +29,10 @@ export default function AdminLayoutGate({children}: {children: ReactNode}) {
   const section = pathname.match(/^\/(?:en\/|fa\/)?admin\/([^/]+)/)?.[1];
   const required = section === "dns" || /\/admin\/network\/content-protection\/?$/.test(pathname) ? "domain_policies" : adminSections.find(tab => tab.path === section)?.permission;
   const allowed = !section || (required && permissions.includes(required));
-  const linkStyle = "rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-cyan-400 hover:text-cyan-300";
+  const linkStyle = "inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 py-2 text-sm text-gray-200 hover:border-cyan-400 hover:text-cyan-300";
 
   return <AdminCapabilitiesContext.Provider value={permissions}>
-    <div className="flex items-center gap-3 border-b border-white/10 px-6 py-4">
+    <div className="flex items-center gap-3 border-b border-white/10 px-6 py-4 max-lg:ps-20">
       <img src="/wraplink-symbol.svg" alt="" width={68} height={44} className="h-11 w-auto" />
       <div><div className="font-bold text-white">WrapLink</div><div className="text-xs text-cyan-300">{fa ? "مدیریت" : "Administration"}</div></div>
     </div>

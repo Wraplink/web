@@ -707,7 +707,7 @@ test.describe("@mobile touch navigation", () => {
             const register = drawer.locator('a[href$="/auth/register"]');
             await register.scrollIntoViewIfNeeded();
             await expect(register).toBeInViewport();
-            await drawer.locator("button").tap();
+            await open.tap();
             await expect(drawer).toBeHidden();
         });
 
@@ -725,6 +725,35 @@ test.describe("@mobile touch navigation", () => {
             await expect(sidebar).toBeInViewport();
             await sidebar.locator("button").first().tap();
             await expect(sidebar).not.toBeInViewport();
+        });
+    }
+
+    for (const prefix of ["", "/en"]) {
+        test(`quick links, admin navigation and desktop resize in ${prefix || "fa"}`, async ({page}) => {
+            await page.setViewportSize({width: 414, height: 736});
+            await intercept(page);
+            await page.route("**/api/v1/admin/access/me", route =>
+                route.fulfill({json: {permissions: ["domain_policies"]}}));
+            await page.goto(prefix + "/dashboard");
+            const drawer = page.locator("#account-menu");
+            const toggle = page.locator('[aria-controls="account-menu"]');
+            await page.locator('nav.fixed a[href$="/connection"]').tap();
+            await expect(page).toHaveURL(new RegExp(prefix + "/connection$"));
+            await toggle.tap();
+            await drawer.locator('a[href$="/admin"]').tap();
+            await expect(drawer).toBeHidden();
+            const admin = page.locator('nav a[href$="/admin/domain-policies"]');
+            await admin.tap();
+            await expect(page).toHaveURL(new RegExp(prefix + "/admin/domain-policies$"));
+            await toggle.tap();
+            await expect(drawer).toBeVisible();
+            await page.touchscreen.tap(prefix ? 380 : 30, 300);
+            await expect(drawer).toBeHidden();
+            await page.setViewportSize({width: 1200, height: 800});
+            await expect(drawer).toBeVisible();
+            await expect(toggle).toBeHidden();
+            await page.setViewportSize({width: 414, height: 736});
+            await expect(drawer).toBeHidden();
         });
     }
 
@@ -877,3 +906,23 @@ for (const route of ["dashboard", "connection"]) {
         expect(state.activationCount).toBe(0);
     });
 }
+
+test.describe("@mobile public navigation before hydration", () => {
+    test.use({javaScriptEnabled: false, isMobile: true, hasTouch: true, viewport: {width: 414, height: 736}});
+
+    for (const prefix of ["", "/en"]) {
+        test(`opens, closes and follows links without scripts in ${prefix || "fa"}`, async ({page}) => {
+            await page.goto(prefix || "/");
+            const toggle = page.locator('[aria-controls="public-menu"]');
+            const drawer = page.locator("#public-menu");
+            await expect(drawer).toBeHidden();
+            await toggle.tap();
+            await expect(drawer).toBeVisible();
+            await toggle.tap();
+            await expect(drawer).toBeHidden();
+            await toggle.tap();
+            await drawer.locator('a[href$="/about"]').tap();
+            await expect(page).toHaveURL(new RegExp(prefix + "/about$"));
+        });
+    }
+});

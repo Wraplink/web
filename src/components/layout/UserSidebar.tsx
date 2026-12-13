@@ -5,14 +5,12 @@ import {
     BarChart3,
     Headphones,
     LogOut,
-    Menu,
     Package,
     Server,
     User,
     Bell,
     ShoppingBag,
     Wallet,
-    X,
     Shield,
     Wifi,
     House,
@@ -34,6 +32,7 @@ import {
 } from "@/i18n/navigation";
 
 import {adminCapabilities} from "@/lib/api/admin";
+import NavigationDrawer from "./NavigationDrawer";
 import LanguageSwitcher from "./LanguageSwitcher";
 import {getNotifications} from "@/lib/notifications";
 
@@ -62,15 +61,7 @@ const navigation = [
 const navigationGroups=["overview","services","commerce","account"] as const;
 const groupLabels={en:{overview:"Overview",services:"My services",commerce:"Shop & billing",account:"Account & help"},fa:{overview:"نمای کلی",services:"سرویس‌های من",commerce:"خرید و پرداخت",account:"حساب و پشتیبانی"}} as const;
 
-type Props = {
-    mobileOpen: boolean;
-    setMobileOpen: (open: boolean) => void;
-};
-
-export default function UserSidebar({
-    mobileOpen,
-    setMobileOpen,
-}: Props) {
+export default function UserSidebar() {
     const t = useTranslations("UserSidebar");
     const locale = useLocale();
     const pathname = usePathname();
@@ -117,7 +108,6 @@ export default function UserSidebar({
             );
         } finally {
             clearAuthSession();
-            setMobileOpen(false);
             setLoggingOut(false);
             router.push("/auth/login");
         }
@@ -127,21 +117,6 @@ export default function UserSidebar({
 
     return (
         <>
-            <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className={`fixed top-4 z-40 flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-black/70 text-white backdrop-blur-xl lg:hidden ${
-                    isRtl
-                        ? "right-4"
-                        : "left-4"
-                }`}
-                aria-expanded={mobileOpen}
-                aria-controls="account-menu"
-                aria-label={t("openMenu")}
-            >
-                <Menu size={22}/>
-            </button>
-
             {!/^\/admin(?:\/|$)/.test(pathname) && (
                 <nav aria-label={isRtl ? "دسترسی سریع" : "Quick navigation"} className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/15 bg-[#171026]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
                     {[
@@ -159,37 +134,11 @@ export default function UserSidebar({
                 </nav>
             )}
 
-            {mobileOpen && (
-                <button
-                    type="button"
-                    onClick={() => setMobileOpen(false)}
-                    className="fixed inset-0 z-40 bg-black/60 lg:hidden"
-                    aria-label={t("closeMenu")}
-                />
-            )}
-
-            <aside
-                id="account-menu"
-                className={`
-                    fixed inset-y-0 z-50 flex w-72 flex-col border-white/10
-                    bg-[#05080d]/95 backdrop-blur-2xl transition-transform duration-300
-                    ${isRtl ? "right-0 border-l" : "left-0 border-r"}
-                    ${
-                    mobileOpen
-                        ? "translate-x-0"
-                        : isRtl
-                            ? "translate-x-full lg:translate-x-0"
-                            : "-translate-x-full lg:translate-x-0"
-                }
-                `}
-            >
+            <NavigationDrawer account>
                 <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
                     <Link
                         href="/dashboard"
                         className="flex items-center gap-3"
-                        onClick={() =>
-                            setMobileOpen(false)
-                        }
                     >
                         <img src="/wraplink-symbol.svg" alt="" width={58} height={40} className="h-10 w-auto shrink-0" />
 
@@ -204,16 +153,6 @@ export default function UserSidebar({
                         </div>
                     </Link>
 
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setMobileOpen(false)
-                        }
-                        className="text-gray-400 hover:text-white lg:hidden"
-                        aria-label={t("closeMenu")}
-                    >
-                        <X size={22}/>
-                    </button>
                 </div>
 
                 <div className="border-b border-white/10 p-5">
@@ -243,7 +182,7 @@ export default function UserSidebar({
                     </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4">
+                <div className="flex-1 overflow-y-auto p-4 max-lg:min-h-48">
                     <div className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                         {t("navigation")}
                     </div>
@@ -266,9 +205,6 @@ export default function UserSidebar({
                                 <Link
                                     key={item.href}
                                     href={item.href}
-                                    onClick={() =>
-                                        setMobileOpen(false)
-                                    }
                                     aria-current={active?"page":undefined}
                                     className={`
                                         flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition
@@ -293,7 +229,7 @@ export default function UserSidebar({
                          </div>
                         ))}
                         {canAdmin && user && (
-                            <Link href="/admin" onClick={() => setMobileOpen(false)}
+                            <Link href="/admin"
                                 className="mt-4 flex items-center gap-3 rounded-xl border border-cyan-400/20 px-4 py-3 text-sm font-medium text-cyan-300 hover:bg-cyan-400/10">
                                 <Shield size={19}/>
                                 <span>{locale === "fa" ? "مدیریت" : "Administration"}</span>
@@ -313,7 +249,7 @@ export default function UserSidebar({
                         {t("logout")}
                     </button>
                 </div>
-            </aside>
+            </NavigationDrawer>
         </>
     );
 }
