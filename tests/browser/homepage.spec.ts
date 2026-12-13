@@ -51,3 +51,14 @@ test("@mobile public navigation works without JavaScript", async ({browser}) => 
         await context.close();
     }
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+    for (const locale of ["fa", "en"] as const) {
+        test(`@mobile public homepage preserves dark theme: ${locale} ${colorScheme}`, async ({page}) => {
+            await page.emulateMedia({colorScheme});
+            await page.goto(locale === "fa" ? "/" : "/en");
+            await expect(page.locator(".wl-home")).toHaveCSS("background-color", "rgb(7, 19, 31)");
+            await expect(page.locator(".wl-mode").first()).toHaveCSS("background-color", "rgb(16, 34, 52)");
+        });
+    }
+}
