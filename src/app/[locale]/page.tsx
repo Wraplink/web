@@ -38,10 +38,10 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         .wl-home .wl-benefits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:#102234;border-radius:16px;padding:20px;text-align:center}
         .wl-home .wl-benefits svg{margin:0 auto 8px;color:#42dfba}
         .wl-home .wl-benefits p{font-size:14px;margin:0}
-        .wl-home .wl-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:20px;background:#103238;border-radius:16px;text-align:center;list-style:none;margin:0}
+        .wl-home .wl-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:20px;background:linear-gradient(135deg,#102234,#103238);border:1px solid #29465b;border-radius:16px;text-align:center;list-style:none;margin:0}
         .wl-home .wl-steps span{display:block;color:#42dfba;font-size:24px;font-weight:700}
-        .wl-home .wl-center{text-align:center}
-        @media(max-width:640px){.wl-home .wl-grid{grid-template-columns:1fr}.wl-home .wl-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-home .wl-wrap{padding:18px 14px}.wl-home .wl-mode{padding:16px}.wl-home .wl-steps{padding:12px;gap:8px;font-size:14px}}
+        .wl-home .wl-center{text-align:center;padding-top:36px;padding-bottom:48px}.wl-home .wl-center h2{margin-bottom:20px}
+        @media(max-width:640px){.wl-home .wl-grid{grid-template-columns:1fr}.wl-home .wl-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-home .wl-wrap{padding:18px 14px}.wl-home .wl-mode{padding:16px;display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:12px;align-items:center}.wl-home .wl-mode svg{grid-column:1;grid-row:1 / 3;width:44px;height:44px;margin:0;padding:10px}.wl-home .wl-mode h3{grid-column:2;font-size:18px;margin:0}.wl-home .wl-mode .wl-mode-name{grid-column:2;margin:0;text-align:start}.wl-home .wl-mode p:not(.wl-mode-name),.wl-home .wl-mode .wl-link{grid-column:1 / -1}.wl-home .wl-mode p:not(.wl-mode-name){margin:10px 0 0}.wl-home .wl-steps{padding:12px;gap:8px;font-size:14px}}
         `}</style>
         <Hero locale={locale}/>
         <section className="wl-capabilities" aria-label={t("redesign.featuresLabel")}><div className="wl-benefits">{features.map(({icon:Icon,title,detail})=><div key={title}><Icon size={26} aria-hidden="true"/><div><h3>{title}</h3><p>{detail}</p></div></div>)}</div></section>
