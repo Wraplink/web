@@ -18,7 +18,7 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         {icon:Activity, title:t("redesign.managementTitle"), detail:t("redesign.managementDetail")},
         {icon:Server, title:t("redesign.infrastructureTitle"), detail:t("redesign.infrastructureDetail")},
     ];
-    return <main className="wl-home" dir={fa?"rtl":"ltr"}>
+    return <div className="wl-home" lang={locale} dir={fa?"rtl":"ltr"}>
         <style>{`
         .wl-home{background:#07131f;color:#f1f5f9;line-height:1.7}
         .wl-home *{box-sizing:border-box}
@@ -66,5 +66,5 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
         <section className="wl-wrap" aria-label={t("redesign.featuresLabel")}><div className="wl-benefits">{features.map(({icon:Icon,title,detail})=><div key={title}><Icon size={26} aria-hidden="true"/><h3>{title}</h3><p>{detail}</p></div>)}</div></section>
         <section className="wl-wrap"><h2>{t("redesign.stepsTitle")}</h2><ol className="wl-steps">{([t("redesign.stepAccount"),t("redesign.stepService"),t("redesign.stepConnect")]).map((step,i)=><li key={step}><span>{i+1}</span>{step}</li>)}</ol></section>
         <section className="wl-wrap wl-center"><h2>{t("redesign.readyTitle")}</h2><Link className="wl-link wl-primary" href="/auth/register">{t("redesign.createAccount")}</Link></section>
-    </main>;
+    </div>;
 }
