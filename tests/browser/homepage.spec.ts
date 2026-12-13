@@ -34,3 +34,20 @@ test("@mobile homepage remains usable without JavaScript", async ({browser}) => 
         await context.close();
     }
 });
+
+test("@mobile public navigation works without JavaScript", async ({browser}) => {
+    const context = await browser.newContext({javaScriptEnabled:false, viewport:{width:414,height:736}});
+    try {
+        const page = await context.newPage();
+        await page.goto("http://127.0.0.1:3211/");
+        const drawer = page.locator(".wl-public-header .public-drawer");
+        await expect(drawer.locator("summary")).toBeVisible();
+        await drawer.locator("summary").click();
+        await expect(drawer).toHaveAttribute("open", "");
+        await expect(drawer.locator('a[href*="/auth/login"]')).toBeVisible();
+        await drawer.locator("summary").click();
+        await expect(drawer).not.toHaveAttribute("open", "");
+    } finally {
+        await context.close();
+    }
+});
