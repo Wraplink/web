@@ -1,5 +1,6 @@
 import {useTranslations} from "next-intl";
 
+import OfficeMap from "@/components/contact/OfficeMap";
 import OfficeContact from "@/components/contact/OfficeContact";
 import {Link} from "@/i18n/navigation";
 
@@ -82,7 +83,10 @@ export default function Footer() {
 
                 <div className="mt-10 border-t border-white/10 pt-6">
                     <h4 className="mb-4 font-semibold text-white">{office("title")}</h4>
-                    <OfficeContact/>
+                    <div className="grid gap-6 md:grid-cols-2">
+                        <OfficeContact/>
+                        <OfficeMap compact/>
+                    </div>
                 </div>
 
                 <div className="mt-10 border-t border-white/10 pt-6 text-center text-gray-500">

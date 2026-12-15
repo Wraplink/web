@@ -2,6 +2,7 @@
 
 import {useCallback,useState,type FormEvent} from "react";
 import {Turnstile,captchaEnabled} from "@/components/security/Turnstile";
+import OfficeMap from "@/components/contact/OfficeMap";
 import OfficeContact from "@/components/contact/OfficeContact";
 import {apiClient} from "@/lib/api/client";
 import {
@@ -125,6 +126,7 @@ export default function ContactContent({
 
                         <div className="mt-8 space-y-6">
                             <OfficeContact/>
+                            <OfficeMap/>
 
                             <InfoItem
                                 icon={<Mail size={22}/>}
