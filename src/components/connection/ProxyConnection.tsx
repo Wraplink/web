@@ -25,8 +25,9 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
     const error = !data;
     const nodes = useSessionResource(getNodes, 15_000);
     const [credential, setCredential] = useState<Credential>();
+    const [custom, setCustom] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [feedback, setFeedback] = useState<"saved" | "revoked" | "failed" | "copied">();
+    const [feedback, setFeedback] = useState<"saved" | "revoked" | "failed" | "copied" | "invalidCustom" | "nameTaken" | "savedRetry">();
     const [endpointCopy, setEndpointCopy] = useState<"copied" | "failed">();
     const [protocol, setProtocol] = useState<Protocol>(() => {
         try {
@@ -60,6 +61,43 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
             setFeedback(revoke ? "revoked" : "saved");
         } catch {
             if (!controller.signal.aborted) setFeedback("failed");
+        } finally {
+            request.current = null;
+            if (!controller.signal.aborted) setBusy(false);
+        }
+    }
+
+    async function saveAndCopy(pair: Credential, profile: string) {
+        if (request.current) return;
+        if (!/^[a-zA-Z0-9._-]{3,32}$/.test(pair.username) || /^[a-fA-F0-9]{32}$/.test(pair.username) ||
+            !pair.password.trim() || Array.from(pair.password).length < 12 ||
+            new TextEncoder().encode(pair.password).length > 72) {
+            setFeedback("invalidCustom");
+            return;
+        }
+        const controller = new AbortController();
+        request.current = controller;
+        setBusy(true);
+        setFeedback(undefined);
+        try {
+            const response = await apiClient.put<{username: string}>(credentialsPath, pair, {signal: controller.signal});
+            if (response.data.username !== pair.username) throw new Error("Unconfirmed proxy credential");
+            if (controller.signal.aborted) return;
+            setCredential(pair);
+            setCustom(false);
+            setVisible(false);
+            try {
+                await navigator.clipboard.writeText(profile);
+                setFeedback("copied");
+            } catch {
+                // Some browsers require a fresh click after the network request.
+                setFeedback("savedRetry");
+            }
+        } catch (error) {
+            if (!controller.signal.aborted) {
+                const status = (error as {response?: {status?: number}})?.response?.status;
+                setFeedback(status === 409 ? "nameTaken" : status === 400 ? "invalidCustom" : "failed");
+            }
         } finally {
             request.current = null;
             if (!controller.signal.aborted) setBusy(false);
@@ -162,7 +200,7 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
             {endpointCopy && <p role="status">{t(endpointCopy)}</p>}
             <p className="text-muted-foreground">{t(`${protocol}Hint`)}</p>
             <div className="flex flex-wrap items-center justify-between gap-x-1">
-                <Dialog onOpenChange={() => setFeedback(undefined)}>
+                <Dialog onOpenChange={() => {setFeedback(undefined); setCustom(false);}}>
                     <DialogTrigger className={action + " bg-secondary text-secondary-foreground disabled:opacity-50 max-sm:w-full"} disabled={!selected || busy}>
                         <Copy className="size-4"/>{t("copyConfig")}
                     </DialogTrigger>
@@ -176,26 +214,34 @@ export default function ProxyConnection({locale, data, refresh}: {locale: string
                             </Button>
                             <p>{t("ipGuide")}</p>
                             {!secure && <p className="font-medium">{t("plainWarning")}</p>}
-                            <form key={credential?.username ?? "manual"} className="grid gap-3" autoComplete="off"
+                            <form key={custom ? "custom" : credential ? "saved" : "manual"} className="grid gap-3" autoComplete="off"
                                 onSubmit={event => {
                                     event.preventDefault();
                                     if (busy) return;
                                     const values = new FormData(event.currentTarget);
-                                    void copy(v2rayConfig(protocol, selected, profileName, credential ?? {
+                                    const pair = !custom && credential ? credential : {
                                         username: String(values.get("username")),
                                         password: String(values.get("password")),
-                                    }));
+                                    };
+                                    const profile = v2rayConfig(protocol, selected, profileName, pair);
+                                    if (custom) void saveAndCopy(pair, profile);
+                                    else void copy(profile);
                                 }}>
-                                {credential && <p>{t("username")} · <bdi>{credential.username}</bdi></p>}
-                                {!credential && <>
-                                    <p>{t("credentialGuide")}</p>
+                                <label className="flex items-center gap-2">
+                                    <input type="checkbox" checked={custom} disabled={busy || !active}
+                                        onChange={event => {setCustom(event.target.checked); setFeedback(undefined);}}/>
+                                    {t("setCustom")}
+                                </label>
+                                {!custom && credential && <p>{t("username")} · <bdi>{credential.username}</bdi></p>}
+                                {(custom || !credential) && <>
+                                    <p>{t(custom ? "customGuide" : "existingGuide")}</p>
                                     <label>{t("username")}<input className={field} dir="ltr" name="username" required pattern=".*\S.*" autoCapitalize="none" spellCheck={false}/></label>
                                     <label>{t("password")}<input className={field} dir="ltr" name="password" type="password" required/></label>
                                 </>}
                                 <p className="text-muted-foreground">{t("secretWarning")}</p>
-                                <Button type="submit" className="min-h-11 whitespace-normal" disabled={busy}>{t("copyAuthenticated")}</Button>
+                                <Button type="submit" className="min-h-11 whitespace-normal" disabled={busy || (custom && !active)}>{t(custom ? "saveAndCopy" : "copyAuthenticated")}</Button>
                             </form>
-                            {!credential && <>
+                            {!custom && !credential && <>
                                 <p className="text-muted-foreground">{t("rotateWarning")}</p>
                                 <Button type="button" variant="outline" className="min-h-11 whitespace-normal" disabled={busy || !active} onClick={() => void changeCredential(false)}>{t("rotate")}</Button>
                             </>}

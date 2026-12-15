@@ -612,6 +612,44 @@ test("V2Ray clipboard separates IP and password authentication for each listener
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("generated-secret");
 });
 
+test("HTTPS custom login saves before copy and handles username conflicts", async ({page}) => {
+    const state = await intercept(page);
+    state.mode = "proxy";
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [{
+        id:"north", region:"ca", online:true, host:"north.example.invalid", httpsPort:8443, httpsReady:true,
+    }]}));
+    const pair = {username:"v2box-test", password:'p@"ss:word+/#123'};
+    let saves = 0;
+    await page.route("**/api/v1/me/proxy/credentials", route => {
+        expect(route.request().method()).toBe("PUT");
+        expect(route.request().postDataJSON()).toEqual(pair);
+        saves++;
+        return route.fulfill(saves === 1 ? {status:409, json:{error:"unavailable"}} : {json:{username:pair.username}});
+    });
+    await page.goto("/en/dashboard");
+    await page.locator("#proxy select").last().selectOption("https");
+    await page.getByRole("button", {name:"Copy V2Ray config"}).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Create a custom proxy login").check();
+    await dialog.getByLabel("Username", {exact:true}).fill(pair.username);
+    await dialog.getByLabel("Password", {exact:true}).fill(pair.password);
+    await page.evaluate(() => navigator.clipboard.writeText("unchanged"));
+    const save = dialog.getByRole("button", {name:"Save and copy V2Ray config"});
+    await save.click();
+    await expect(dialog.getByRole("status")).toContainText("taken");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("unchanged");
+    await save.click();
+    await expect(dialog.getByRole("status")).toHaveText("Copied.");
+    const outbound = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()).outbounds[0]);
+    expect(outbound.settings.servers).toEqual([{address:"north.example.invalid",port:8443,
+        users:[{user:pair.username,pass:pair.password}]}]);
+    expect(outbound.streamSettings.security).toBe("tls");
+    await dialog.getByRole("button", {name:"Copy with username and password"}).click();
+    expect(saves).toBe(2);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(pair.password);
+});
+
 test("shared panel keeps an active account across mode changes and navigation", async ({page}) => {
     const state = await intercept(page);
     let accessReads = 0;
