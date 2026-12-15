@@ -8,6 +8,10 @@ services:
       args:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:7080}
 
+        NEXT_PUBLIC_OFFICE_MAP_LATITUDE: ${NEXT_PUBLIC_OFFICE_MAP_LATITUDE:-}
+        NEXT_PUBLIC_OFFICE_MAP_LONGITUDE: ${NEXT_PUBLIC_OFFICE_MAP_LONGITUDE:-}
+        NEXT_PUBLIC_OFFICE_MAP_ZOOM: ${NEXT_PUBLIC_OFFICE_MAP_ZOOM:-17}
+
     container_name: wraplink-web
 
     restart: unless-stopped

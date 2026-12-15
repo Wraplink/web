@@ -1337,6 +1337,8 @@
     "address": "Unit 3, No. 5, Hamid Sedigh Alley, South Bahar Street, Enghelab-e Eslami Street, Tehran, Iran.",
     "phone": "Office telephone",
     "mobile": "Mobile",
-    "email": "Email"
+    "email": "Email",
+    "mapTitle": "WrapLink office location",
+    "mapLink": "View on map"
   }
 }
