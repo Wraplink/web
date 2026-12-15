@@ -233,7 +233,29 @@
       }
     },
     "architectureTitle": "Enterprise Architecture",
-    "architectureDescription": "WrapLink is designed around scalable edge nodes, intelligent DNS control, secure APIs and centralized management."
+    "architectureDescription": "WrapLink is designed around scalable edge nodes, intelligent DNS control, secure APIs and centralized management.",
+    "team": {
+      "title": "Meet Our Team",
+      "description": "The people behind WrapLink",
+      "members": {
+        "mahdi": {
+          "name": "Mahdi Asgari Nia",
+          "role": "Software Developer"
+        },
+        "amin": {
+          "name": "Amin Asgarinia",
+          "role": "Software Developer"
+        },
+        "mansure": {
+          "name": "Mansure Tabatabaye",
+          "role": "Product Manager"
+        },
+        "yasamin": {
+          "name": "Yasamin Asgari Nia",
+          "role": "Quality Control & Testing"
+        }
+      }
+    }
   },
   "ContactPage": {
     "badge": "We're Here to Help",
@@ -1308,5 +1330,13 @@
     "saved": "Settings saved.",
     "loadError": "Could not load authentication settings.",
     "saveError": "Could not save authentication settings."
+  },
+  "OfficeContact": {
+    "title": "Contact Information",
+    "addressLabel": "Office address",
+    "address": "Unit 3, No. 5, Hamid Sedigh Alley, South Bahar Street, Enghelab-e Eslami Street, Tehran, Iran.",
+    "phone": "Office telephone",
+    "mobile": "Mobile",
+    "email": "Email"
   }
 }

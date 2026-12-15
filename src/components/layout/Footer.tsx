@@ -1,9 +1,11 @@
 import {useTranslations} from "next-intl";
 
+import OfficeContact from "@/components/contact/OfficeContact";
 import {Link} from "@/i18n/navigation";
 
 export default function Footer() {
     const t = useTranslations("Footer");
+    const office = useTranslations("OfficeContact");
     const nav = useTranslations("Navigation");
 
     return (
@@ -76,6 +78,11 @@ export default function Footer() {
 
                     </div>
 
+                </div>
+
+                <div className="mt-10 border-t border-white/10 pt-6">
+                    <h4 className="mb-4 font-semibold text-white">{office("title")}</h4>
+                    <OfficeContact/>
                 </div>
 
                 <div className="mt-10 border-t border-white/10 pt-6 text-center text-gray-500">
