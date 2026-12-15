@@ -38,3 +38,28 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 ### Cloudflare Turnstile CAPTCHA
 
 Create a Managed widget in [Cloudflare Turnstile](https://dash.cloudflare.com/) and configure `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in your web build environment (`.env.local` for local development, or the Docker build argument in deployment). This is a **public** site key embedded at `next build` time; rebuild after changing it. The Go backend separately requires the **private** `TURNSTILE_SECRET_KEY` at runtime. Never put the secret in the Next.js environment or frontend Docker build arguments. Both keys must be configured together for production enforcement. See the [platform deployment guide](https://github.com/Wraplink/platform#cloudflare-turnstile-captcha).
+
+
+## Office location map (OpenStreetMap)
+
+The Contact Us page and footer use a lazy-loaded OpenStreetMap iframe with a localized external map link. No API key or additional npm package is needed. The map uses the standard OpenStreetMap style, not a custom dark tile theme. External service availability and usage policies apply; retain attribution and review [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+
+```dotenv
+NEXT_PUBLIC_OFFICE_MAP_LATITUDE=
+NEXT_PUBLIC_OFFICE_MAP_LONGITUDE=
+NEXT_PUBLIC_OFFICE_MAP_ZOOM=17
+```
+
+Set latitude and longitude to the verified office coordinates in decimal degrees (latitude -85 to 85, longitude -180 to 180). Both are required to show the embed; blank or invalid coordinates hide the iframe and leave a localized address-search link. Zoom defaults to 17 and is clamped to 3–19. These are public build-time values, not secrets. No altitude is needed.
+
+For local development set these in `.env.local` and restart the development server. For standalone Docker builds set them in the Compose `.env` and rebuild. For central production use the platform `.env` and the platform Compose build arguments; restarting an existing image alone will not update the map.
+
+### Verification and troubleshooting
+
+- Verify the marker against the actual office location and check both Contact Us and footer in Persian and English, on desktop and mobile.
+- If the iframe is absent, check both coordinate values and rebuild the web image. Confirm the deployed image is the newly built one.
+- If the iframe is blank or blocked, test `https://www.openstreetmap.org` from the affected visitor network and inspect browser console/network errors, including any CSP frame restrictions. The external link remains available but may also be inaccessible if OSM is blocked. Server-side outbound proxy settings do not proxy visitor iframe requests.
+- Check attribution, keyboard navigation, and older mobile browsers before production rollout. Live access from Iran is not guaranteed. The embed sends requests to a third party from the visitor browser.
+- To disable the embed, clear both coordinates and rebuild/recreate only the web service. No database migration is needed.
+
+See the [platform deployment guide](https://github.com/Wraplink/platform#office-location-map-openstreetmap) for production configuration.
