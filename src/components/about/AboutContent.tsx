@@ -2,13 +2,23 @@ import {
     Shield,
     Zap,
     Globe,
-    Sparkles
+    Sparkles,
+    Code2,
+    BriefcaseBusiness,
+    ShieldCheck
 } from "lucide-react";
 import {getTranslations} from "next-intl/server";
 
 type Props = {
     locale: string;
 };
+
+const team = [
+    {key: "mahdi", initials: "MA", icon: Code2},
+    {key: "amin", initials: "AA", icon: Code2},
+    {key: "mansure", initials: "MT", icon: BriefcaseBusiness},
+    {key: "yasamin", initials: "YA", icon: ShieldCheck},
+] as const;
 
 const values = [
     {key: "performance", icon: Zap},
@@ -131,6 +141,20 @@ export default async function AboutContent({locale}: Props) {
 
             </div>
 
+            <section className="mt-24" aria-labelledby="team-heading">
+                <h2 id="team-heading" className="text-center text-4xl font-black">{t("team.title")}</h2>
+                <p className="mt-4 text-center text-gray-300">{t("team.description")}</p>
+                <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                    {team.map(({key, initials, icon: Icon}) => (
+                        <article key={key} className="rounded-3xl border border-white/10 bg-white/5 p-6 text-center">
+                            <div aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-cyan-400/30 bg-cyan-400/10 text-xl font-bold text-cyan-300">{initials}</div>
+                            <h3 className="mt-5 text-lg font-bold">{t(`team.members.${key}.name`)}</h3>
+                            <p className="mt-2 text-sm text-gray-300">{t(`team.members.${key}.role`)}</p>
+                            <Icon aria-hidden="true" size={20} className="mx-auto mt-4 text-cyan-400"/>
+                        </article>
+                    ))}
+                </div>
+            </section>
         </section>
     );
 }

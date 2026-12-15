@@ -2,6 +2,7 @@
 
 import {useCallback,useState,type FormEvent} from "react";
 import {Turnstile,captchaEnabled} from "@/components/security/Turnstile";
+import OfficeContact from "@/components/contact/OfficeContact";
 import {apiClient} from "@/lib/api/client";
 import {
     Mail,
@@ -123,10 +124,11 @@ export default function ContactContent({
                         </h2>
 
                         <div className="mt-8 space-y-6">
+                            <OfficeContact/>
 
                             <InfoItem
                                 icon={<Mail size={22}/>}
-                                title="Email"
+                                title={fa?"ایمیل پشتیبانی":"Support email"}
                                 value={t("info.email")}
                             />
 
