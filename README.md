@@ -63,3 +63,5 @@ For local development set these in `.env.local` and restart the development serv
 - To disable the embed, clear both coordinates and rebuild/recreate only the web service. No database migration is needed.
 
 See the [platform deployment guide](https://github.com/Wraplink/platform#office-location-map-openstreetmap) for production configuration.
+
+[Mail Center operator guide](docs/mail-center.md)

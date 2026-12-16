@@ -19,6 +19,9 @@ const grantOptions: {id: GrantableAdminPermission; en: string; fa: string}[] = [
   {id: "users", en: "View user directory", fa: "مشاهده فهرست کاربران"},
   {id: "orders", en: "View orders", fa: "مشاهده سفارش‌ها"},
   {id: "email_notifications", en: "Manage email notifications", fa: "مدیریت اعلان‌های ایمیلی"},
+  {id:"mail_center",en:"Open Mail Center",fa:"دسترسی به مرکز ایمیل"},
+  {id:"mail_manage",en:"Manage mail accounts",fa:"مدیریت حساب‌های ایمیل"},
+  {id:"mail_delete",en:"Retire mail accounts",fa:"حذف حساب‌های ایمیل"},
   {id: "authentication", en: "Manage Google sign-in settings", fa: "مدیریت تنظیمات ورود با گوگل"},
 ];
 
