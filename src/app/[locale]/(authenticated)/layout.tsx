@@ -19,7 +19,7 @@ export default function AuthenticatedLayout({
     const locale = useLocale();
     const pathname=usePathname();
     const isAdmin=/^\/(?:fa\/|en\/)?admin(?:\/|$)/.test(pathname);
-    const shouldApplyTheme = !isAdmin || /\/admin\/(?:network|domain-policies)(?:\/|$)/.test(pathname);
+    const shouldApplyTheme = !isAdmin || /\/admin\/(?:network|domain-policies|mail)(?:\/|$)/.test(pathname);
     useEffect(() => {
         const saved = savedTheme();
         if (shouldApplyTheme && saved) applyTheme(saved);

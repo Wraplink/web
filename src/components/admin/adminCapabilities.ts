@@ -17,6 +17,7 @@ export const adminSections = [
   {path: "domain-policies", permission: "domain_policies", en: "Domain policies", fa: "سیاست‌های دامنه"},
   {path: "access", permission: "access", en: "Permissions", fa: "مجوزها"},
   {path: "email-notifications", permission: "email_notifications", en: "Email notifications", fa: "اعلان‌های ایمیلی"},
+  {path:"mail",permission:"mail_center",en:"Mail Center",fa:"مرکز ایمیل"},
   {path: "authentication", permission: "authentication", en: "Authentication", fa: "احراز هویت"},
 ] as const;
 
