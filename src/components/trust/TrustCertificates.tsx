@@ -52,6 +52,10 @@ function Seal({item}: {item: Certificate}) {
                 {!failed && (
                     // eslint-disable-next-line @next/next/no-img-element -- The issuer checks the browser origin directly.
                     <img src={item.logoUrl} referrerPolicy="origin" {...(item.code && {code: item.code})}
+                         ref={image => {
+                             // The issuer can fail before hydration attaches onError.
+                             if (image?.complete && !image.naturalWidth) setFailed(true);
+                         }}
                          width={80} height={80} alt={title} style={{cursor: "pointer", objectFit: "contain"}}
                          loading="lazy" onError={() => setFailed(true)}/>
                 )}
