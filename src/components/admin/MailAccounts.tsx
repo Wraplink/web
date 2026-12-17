@@ -2,14 +2,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import MailboxEditor from "./MailboxEditor";
 import { apiClient } from "@/lib/api/client";
 import { useAdminCapabilities } from "./adminCapabilities";
 import type { Account } from "./MailCenter";
@@ -30,10 +23,9 @@ export default function MailAccounts({ fa }: { fa: boolean }) {
     permissions = useAdminCapabilities();
   const [items, set] = useState<Account[]>(),
     [edit, open] = useState<Account>(),
-    [confirm, verify] = useState(""),
     [error, fail] = useState(false),
-    [version, reload] = useState(0),
-    [busy, wait] = useState(false);
+    [version, reload] = useState(0);
+  const [saved, success] = useState(false);
   const [usage, stats] = useState<
     Record<string, { bytes: number; unread: number }>
   >({});
@@ -65,7 +57,6 @@ export default function MailAccounts({ fa }: { fa: boolean }) {
       .then((r) => {
         if (active) {
           set(r.data);
-          fail(false);
         }
       })
       .catch(() => {
@@ -75,39 +66,40 @@ export default function MailAccounts({ fa }: { fa: boolean }) {
       active = false;
     };
   }, [version]);
-  async function save(remove = false) {
-    wait(true);
-    try {
-      if (remove) await apiClient.delete(url, { data: { ...edit, confirm } });
-      else await apiClient.post(url, edit);
-      open(undefined);
-      reload((v) => v + 1);
-    } catch {
-      fail(true);
-    } finally {
-      wait(false);
-    }
-  }
   const warning = (
     <p role="alert">
       {t(
-        "Check permissions, addresses and administrator IDs.",
-        "مجوزها، نشانی‌ها و شناسه‌های مدیران را بررسی کنید.",
+        "Could not load or update mailbox settings.",
+        "دریافت یا تغییر تنظیمات صندوق ناموفق بود.",
       )}
     </p>
   );
   return (
     <>
+      {saved && (
+        <p role="status">
+          {t("Mailbox changes saved.", "تغییرات صندوق ذخیره شد.")}
+        </p>
+      )}
       <Button
+        disabled={!items || !domains?.configured.some(Boolean)}
         onClick={() => {
-          verify("");
+          success(false);
           open(blank);
         }}
       >
         {t("Add account", "افزودن حساب")}
       </Button>
       <div className="flex flex-wrap gap-2">
-        {domains?.configured.map((name) => (
+        {domains && !domains.configured.some(Boolean) && (
+          <p role="status">
+            {t(
+              "Configure a mail domain before adding a mailbox.",
+              "ابتدا دامنهٔ ایمیل را تنظیم کنید.",
+            )}
+          </p>
+        )}
+        {domains?.configured.filter(Boolean).map((name) => (
           <Button
             key={name}
             variant="outline"
@@ -144,12 +136,20 @@ export default function MailAccounts({ fa }: { fa: boolean }) {
       {error && !edit && (
         <>
           {warning}
-          <Button onClick={() => reload((v) => v + 1)}>
+          <Button
+            onClick={() => {
+              fail(false);
+              reload((v) => v + 1);
+            }}
+          >
             {t("Retry", "تلاش دوباره")}
           </Button>
         </>
       )}
       {!items && !error && <p>{t("Loading…", "در حال بارگذاری…")}</p>}
+      {items?.length === 0 && (
+        <p>{t("No mailboxes yet.", "هنوز صندوقی ایجاد نشده است.")}</p>
+      )}
       {items?.map((a) => (
         <Card key={a.id}>
           <CardContent className="flex flex-wrap items-center gap-3">
@@ -175,9 +175,10 @@ export default function MailAccounts({ fa }: { fa: boolean }) {
               {a.forward}
             </div>
             <Button
+              disabled={!domains}
               variant="outline"
               onClick={() => {
-                verify("");
+                success(false);
                 open(a);
               }}
             >
@@ -186,178 +187,25 @@ export default function MailAccounts({ fa }: { fa: boolean }) {
           </CardContent>
         </Card>
       ))}
-      <Dialog
-        open={!!edit}
-        onOpenChange={(v) => {
-          if (!v) open(undefined);
-        }}
-      >
-        <DialogContent
-          dir={fa ? "rtl" : "ltr"}
-          className="wraplink-user-dialog max-h-[85vh] overflow-y-auto"
-        >
-          <DialogTitle>{t("Mail account", "حساب ایمیل")}</DialogTitle>
-          <DialogDescription>
-            {t(
-              "Grant access only to authorized administrator IDs.",
-              "فقط به شناسه‌های مدیران مجاز دسترسی بدهید.",
-            )}
-          </DialogDescription>
-          {edit && (
-            <>
-              {(["address", "name", "forward"] as const).map((k, i) => (
-                <label key={k}>
-                  {
-                    (fa
-                      ? ["نشانی", "نام نمایشی", "بازارسال به"]
-                      : ["Address", "Display name", "Forward to"])[i]
-                  }
-                  <Input
-                    disabled={k === "address" && !!edit.id}
-                    value={edit[k] || ""}
-                    onChange={(e) => open({ ...edit, [k]: e.target.value })}
-                  />
-                </label>
-              ))}
-              <label>
-                {t("Quota", "سهمیه")} (MiB)
-                <Input
-                  type="number"
-                  min={1}
-                  value={edit.quota / 1048576}
-                  onChange={(e) =>
-                    open({ ...edit, quota: Number(e.target.value) * 1048576 })
-                  }
-                />
-              </label>
-              <label>
-                {t("Aliases (comma separated)", "نام‌های مستعار با ویرگول")}
-                <Input
-                  value={edit.aliases.join(",")}
-                  onChange={(e) =>
-                    open({
-                      ...edit,
-                      aliases: e.target.value
-                        ? e.target.value.split(",").map((x) => x.trim())
-                        : [],
-                    })
-                  }
-                />
-              </label>
-              <label>
-                {t("Signature", "امضا")}
-                <Textarea
-                  value={edit.signature}
-                  onChange={(e) => open({ ...edit, signature: e.target.value })}
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={edit.enabled}
-                  onChange={(e) => open({ ...edit, enabled: e.target.checked })}
-                />{" "}
-                {t("Enabled", "فعال")}
-              </label>
-              {edit.grants.map((g, i) => (
-                <div className="flex items-center gap-2" key={i}>
-                  <Input
-                    aria-label="UUID"
-                    dir="ltr"
-                    value={g.user}
-                    onChange={(e) =>
-                      open({
-                        ...edit,
-                        grants: edit.grants.map((x, j) =>
-                          i === j ? { ...x, user: e.target.value } : x,
-                        ),
-                      })
-                    }
-                  />
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={g.send}
-                      onChange={(e) =>
-                        open({
-                          ...edit,
-                          grants: edit.grants.map((x, j) =>
-                            i === j ? { ...x, send: e.target.checked } : x,
-                          ),
-                        })
-                      }
-                    />
-                    {t("Send", "ارسال")}
-                  </label>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      open({
-                        ...edit,
-                        grants: edit.grants.filter((_, j) => j !== i),
-                      })
-                    }
-                  >
-                    ×
-                  </Button>
-                </div>
-              ))}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  open({
-                    ...edit,
-                    grants: [...edit.grants, { user: "", send: false }],
-                  })
-                }
-              >
-                {t("Add administrator", "افزودن مدیر")}
-              </Button>
-              {error && warning}
-              <Button disabled={busy} onClick={() => void save()}>
-                {t("Save", "ذخیره")}
-              </Button>
-              {edit.id && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!!edit.rotate}
-                    onChange={(e) =>
-                      open({ ...edit, rotate: e.target.checked })
-                    }
-                  />{" "}
-                  {t(
-                    "Rotate mailbox credentials on save",
-                    "تغییر رمز صندوق هنگام ذخیره",
-                  )}
-                </label>
-              )}
-              {edit.id && permissions.includes("mail_delete") && (
-                <details>
-                  <summary>{t("Retire account", "حذف حساب")}</summary>
-                  <label>
-                    {t(
-                      "Type address to confirm. Stored mail is retained.",
-                      "نشانی را وارد کنید. پیام‌ها حفظ می‌شوند.",
-                    )}
-                    <Input
-                      value={confirm}
-                      onChange={(e) => verify(e.target.value)}
-                    />
-                  </label>
-                  <Button
-                    variant="destructive"
-                    disabled={busy || confirm !== edit.address}
-                    onClick={() => void save(true)}
-                  >
-                    {t("Confirm", "تأیید")}
-                  </Button>
-                </details>
-              )}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {edit && items && domains && (
+        <MailboxEditor
+          accounts={items}
+          domains={domains}
+          used={usage[edit.id]?.bytes}
+          fa={fa}
+          initial={edit}
+          canDelete={permissions.includes("mail_delete")}
+          onClose={(saved) => {
+            open(undefined);
+            if (saved) {
+              success(true);
+              fail(false);
+              set(undefined);
+              reload((v) => v + 1);
+            }
+          }}
+        />
+      )}
     </>
   );
 }
