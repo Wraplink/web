@@ -1,5 +1,10 @@
 import {test, expect} from "@playwright/test";
 
+// Keep homepage checks independent of the live issuer, including when JS is off.
+test.beforeEach(async ({page}) => {
+    await page.route("https://trustseal.enamad.ir/**", route => route.abort());
+});
+
 for (const locale of ["fa", "en"] as const) {
     for (const width of [414, 1440]) {
         test(`@mobile homepage preview ${locale} ${width}`, async ({page}, testInfo) => {

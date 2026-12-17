@@ -9,6 +9,7 @@ import fa from "@/messages/fa.json";
 
 import Navbar from "./Navbar";
 import Footer from "./Footer";
+import TrustCertificates from "@/components/trust/TrustCertificates";
 import ThemeBackground from "./ThemeBackground";
 
 type Props = {
@@ -89,6 +90,7 @@ export default function AppShell({
             {!isAuthenticatedRoute && (
                 <Footer/>
             )}
+            {normalizedPath === "/" && <TrustCertificates/>}
 
         </NextIntlClientProvider>
     );

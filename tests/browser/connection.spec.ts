@@ -965,6 +965,7 @@ test.describe("@mobile public navigation before hydration", () => {
 
     for (const prefix of ["", "/en"]) {
         test(`opens, closes and follows links without scripts in ${prefix || "fa"}`, async ({page}) => {
+            await page.route("https://trustseal.enamad.ir/**", route => route.abort());
             await page.goto(prefix || "/");
             const toggle = page.locator('[aria-controls="public-menu"]');
             const drawer = page.locator("#public-menu");
