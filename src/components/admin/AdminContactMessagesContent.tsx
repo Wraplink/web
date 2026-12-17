@@ -1,4 +1,5 @@
 "use client";
+import {useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import {apiClient} from "@/lib/api/client";
 
@@ -7,7 +8,7 @@ type Response={messages:Message[];total:number;page:number;limit:number};
 const PAGE_SIZE=20;
 
 export default function AdminContactMessagesContent({locale}:{locale:string}){
- const fa=locale==="fa";
+ const period=useSearchParams().get("period"); const fa=locale==="fa";
  const [items,setItems]=useState<Message[]>([]);
  const [query,setQuery]=useState("");
  const [search,setSearch]=useState("");
@@ -18,14 +19,14 @@ export default function AdminContactMessagesContent({locale}:{locale:string}){
  const load=useCallback(async(signal?:AbortSignal)=>{
   setLoading(true);setError("");
   try{
-   const {data}=await apiClient.get<Response>("/api/v1/admin/contact-messages",{params:{search,page,limit:PAGE_SIZE},signal});
+   const {data}=await apiClient.get<Response>("/api/v1/admin/contact-messages",{params:{period,search,page,limit:PAGE_SIZE},signal});
    if(signal?.aborted)return;
    setItems(data.messages);setTotal(data.total);
   }catch(err){
    if(signal?.aborted)return;
    setError(fa?"دریافت پیام‌ها ناموفق بود":"Unable to load contact messages");
   }finally{if(!signal?.aborted)setLoading(false)}
- },[fa,page,search]);
+ },[fa,page,search,period]);
  useEffect(()=>{const controller=new AbortController();void load(controller.signal);return()=>controller.abort()},[load]);
  const submit=(e:FormEvent)=>{e.preventDefault();setPage(1);setSearch(query.trim())};
  const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));

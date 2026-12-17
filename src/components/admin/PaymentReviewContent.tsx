@@ -122,6 +122,6 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
                     <img alt="Submitted payment receipt" src={preview.url} className="min-h-0 flex-1 object-contain"/>}
             </div>
         </div>}
-    <WalletReceiptReview locale={locale}/>
+    <div id="wallet"><WalletReceiptReview locale={locale}/></div>
 </main>;
 }

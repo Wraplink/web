@@ -1,4 +1,5 @@
 "use client";
+import {useSearchParams} from "next/navigation";
 import ConnectionLifecycle from "./ConnectionLifecycle";
 import AdminProxyNodes from "./AdminProxyNodes";
 import AdminIPReservations from "./AdminIPReservations";
@@ -129,7 +130,7 @@ export default function Infrastructure() {
   const agents = health.data?.agents ?? [];
   const routeIPs = inventory.data?.addresses ?? [];
   const [region, setRegion] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(useSearchParams().get("status")==="offline"?"offline":"");
   const [sort, setSort] = useState("id");
   const [page, setPage] = useState(1);
   const [ipPage, setIpPage] = useState(1);

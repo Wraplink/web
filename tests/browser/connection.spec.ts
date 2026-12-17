@@ -780,18 +780,22 @@ test.describe("@mobile touch navigation", () => {
             await toggle.tap();
             await drawer.locator('a[href$="/admin"]').tap();
             await expect(drawer).toBeHidden();
-            const admin = page.locator('nav a[href$="/admin/domain-policies"]');
-            await admin.tap();
+            const rail = page.locator(".opsRail");
+            const menu = page.locator(".opsTop button").first();
+            await menu.tap();
+            await rail.getByRole("button", {name: /Network|شبکه/}).tap();
+            await rail.locator('a[href$="/admin/domain-policies"]').tap();
             await expect(page).toHaveURL(new RegExp(prefix + "/admin/domain-policies$"));
-            await toggle.tap();
-            await expect(drawer).toBeVisible();
+            await expect(rail).toBeHidden();
+            await menu.tap();
+            await expect(rail).toBeVisible();
             await page.touchscreen.tap(prefix ? 380 : 30, 300);
-            await expect(drawer).toBeHidden();
+            await expect(rail).toBeHidden();
             await page.setViewportSize({width: 1200, height: 800});
-            await expect(drawer).toBeVisible();
-            await expect(toggle).toBeHidden();
+            await expect(rail).toBeVisible();
+            await expect(rail.locator('[aria-current="page"]')).toHaveAttribute("href", /domain-policies$/);
             await page.setViewportSize({width: 414, height: 736});
-            await expect(drawer).toBeHidden();
+            await expect(rail).toBeHidden();
         });
     }
 

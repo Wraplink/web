@@ -1,0 +1,372 @@
+.opsShell {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+  background: #070b18;
+  font-size: 14px;
+}
+[dir="rtl"] .opsShell {
+  font-family: var(--font-persian);
+}
+.opsBody {
+  min-width: 0;
+  flex: 1;
+}
+.opsRail,
+.opsTop,
+.opsHome {
+  color: var(--foreground);
+  background: var(--wl-bg);
+  --op-line: #2b3b55;
+  --op-soft: #b3c3d9;
+  --op-card: var(--wl-surface);
+  --op-highlight: #163459;
+  --op-blue: #8ecaff;
+}
+html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
+  --op-line: #d6e1ef;
+  --op-soft: #4c6179;
+  --op-card: white;
+  --op-highlight: #e3efff;
+  --op-blue: #124fa0;
+}
+.opsRail,
+.opsTop {
+  background: var(--op-card);
+  position: sticky;
+  top: 0;
+  z-index: 22;
+}
+.opsRail {
+  width: 233px;
+  height: 100vh;
+  overflow: auto;
+  flex: none;
+  border-inline-end: 1px solid var(--op-line);
+  padding: 14px 12px;
+  z-index: 30;
+}
+.opsTop {
+  border-bottom: 1px solid var(--op-line);
+  padding: 9px 22px;
+}
+.opsLine,
+.opsHome h2,
+.opsShell .opsTop button,
+.opsHome button,
+.opsHome summary,
+.opsRail button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.opsLine {
+  justify-content: space-between;
+  min-width: 0;
+}
+.opsLine > span,
+.opsLine > strong,
+.opsLine > a,
+.opsHome > .opsLine > div,
+.opsHome h2 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.opsBrand {
+  font-size: 20px;
+  padding: 0 6px 24px;
+}
+.opsRail .opsLine:not(.opsBrand),
+.opsTop button,
+.opsHome button,
+.opsHome select,
+.opsHome input,
+.opsHome summary,
+.opsPop a {
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  text-align: start;
+  cursor: pointer;
+}
+.opsRail .opsLine:not(.opsBrand) {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.opsRail .opsLine.opsSub {
+  padding-inline-start: 39px;
+  font-size: 13px;
+  color: var(--op-soft);
+}
+.opsRail nav {
+  margin-bottom: 26px;
+}
+.opsRail .selected,
+.opsRail .opsLine[aria-current],
+.opsRail a:hover,
+.opsRail button:hover,
+.opsTop button:hover,
+.opsHome button:hover,
+.opsTask:hover,
+.opsPop a:hover {
+  background: var(--op-highlight);
+  color: var(--op-blue);
+}
+.opsRail .opsLine[aria-current] {
+  font-weight: bold;
+  border-inline-start: 3px solid var(--op-blue);
+}
+.opsRail svg,
+.opsHome svg,
+.opsTop svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.opsRail .rotated {
+  transform: rotate(180deg);
+}
+.opsBadge {
+  border-radius: 7px;
+  background: var(--op-highlight);
+  color: var(--op-blue);
+  font-size: 12px;
+  padding: 2px 7px;
+}
+.opsHome {
+  padding: 24px;
+  min-height: 100vh;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.opsHome h1 {
+  font-size: 25px;
+  font-weight: 700;
+}
+.opsHome h2 {
+  font-weight: 650;
+  font-size: 17px;
+}
+.opsHome h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.opsHome small,
+.opsTop small {
+  font-size: 12px;
+  display: block;
+  color: var(--op-soft);
+}
+.opsHome article,
+.opsPop,
+.opsLoading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--op-line);
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--op-card);
+}
+.opsHome article > h2 {
+  margin-bottom: 14px;
+}
+.opsGrid,
+.opsStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 14px;
+}
+.opsStats {
+  grid-template-columns: repeat(auto-fit, minmax(178px, 1fr));
+}
+.opsStats strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.45;
+  margin: 5px 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.opsGrid.lead {
+  grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
+}
+.opsTask,
+.opsNote {
+  padding: 11px 0;
+  border-top: 1px solid var(--op-line);
+  font-weight: 500;
+}
+.opsTask b {
+  font-size: 18px;
+}
+.opsTask > svg:first-child {
+  height: 35px;
+  width: 35px;
+  border-radius: 10px;
+  padding: 8px;
+  background: var(--op-highlight);
+}
+.level0 {
+  color: var(--op-blue);
+}
+.level1 {
+  color: var(--connection-warning);
+}
+.level2 {
+  color: var(--destructive);
+}
+.opsRow {
+  padding: 5px 0;
+}
+.opsHome progress {
+  width: 100%;
+  height: 9px;
+  accent-color: #3286f5;
+}
+.opsHome select,
+.opsHome input,
+.opsHome button {
+  background: var(--op-card);
+  border: 1px solid var(--op-line);
+  max-width: 100%;
+}
+.opsHome summary {
+  color: white;
+  background: #145fc9;
+  font-weight: 600;
+  list-style: none;
+}
+.opsHome details {
+  position: relative;
+}
+.opsPop {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 100%;
+  width: min(355px, 92vw);
+  max-height: 72vh;
+  overflow: auto;
+  z-index: 10;
+  box-shadow: 0 12px 35px #030d2533;
+}
+.opsPop a {
+  display: block;
+}
+.opsTop .opsPop button {
+  color: var(--op-blue);
+}
+.opsTop button:disabled {
+  opacity: 0.6;
+}
+.opsHome form {
+  flex-wrap: wrap;
+}
+.opsChart {
+  height: 124px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  background: repeating-linear-gradient(
+    transparent 0,
+    transparent 30px,
+    var(--op-line) 30px,
+    var(--op-line) 31px
+  );
+  overflow: hidden;
+}
+.opsChart i {
+  flex: 1;
+  min-width: 0;
+  max-width: 56px;
+  margin: auto auto 0;
+  background: #3689ed;
+  border-radius: 4px 4px 0 0;
+}
+.opsLoading {
+  min-height: 120px;
+  background: linear-gradient(var(--op-highlight) 0 0) 16px 60px / 70% 15px
+    no-repeat;
+}
+.opsRail .opsMobile,
+.opsShade {
+  display: none;
+}
+.opsShell :focus-visible {
+  outline: 3px solid var(--op-blue, #3889ec);
+  outline-offset: 2px;
+}
+@media (min-width: 901px) {
+  .compact .opsRail {
+    width: 72px;
+  }
+  .compact .opsRail :is(strong, span, .opsSub, .opsBadge, svg:nth-of-type(2)) {
+    display: none;
+  }
+  .compact .opsRail button,
+  .compact .opsRail a {
+    justify-content: center;
+  }
+}
+@media (max-width: 900px) {
+  .opsRail {
+    display: none;
+    position: fixed;
+    inset-inline-start: 0;
+    width: min(82vw, 290px);
+  }
+  .drawer .opsRail,
+  .drawer .opsShade,
+  .opsRail .opsMobile {
+    display: block;
+  }
+  .drawer .opsShade {
+    position: fixed;
+    inset: 0;
+    background: #06132999;
+    z-index: 29;
+  }
+  .opsTop {
+    padding: 6px 12px;
+  }
+  .opsHome {
+    padding: 14px;
+    gap: 13px;
+  }
+}
+@media (max-width: 670px) {
+  .opsGrid,
+  .opsGrid.lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .opsHome h1 {
+    font-size: 20px;
+  }
+  .opsHome h2 {
+    font-size: 15px;
+  }
+  .opsStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .opsStats strong {
+    font-size: 17px;
+  }
+  .opsHome article {
+    padding: 13px;
+  }
+  .opsHome > .opsLine {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .opsHome summary {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .opsChart {
+    gap: 0;
+  }
+}
