@@ -64,11 +64,11 @@ export const queueInfo = {
   ],
   contacts: [
     Inbox,
-    "Contact messages · 24h",
-    "پیام‌های تماس · ۲۴ ساعت",
-    "contact-messages?period=day",
+    "Contact messages requiring attention",
+    "پیام‌های تماس نیازمند رسیدگی",
+    "contact-messages?status=actionable",
     "contact_messages",
-    0,
+    1,
   ],
   mail: [
     Mail,

@@ -17,11 +17,11 @@ Domain policy access remains independent of monitoring. Each child uses its own 
 
 ## Data flow
 
-Deploy Wraplink/backend PR 154 and migration 134 first. The API origin is unchanged. No new browser secrets, SMTP settings or production variables are needed. Run the usual npm ci, npm run build and deployment process. Roll back Web before the API if necessary.
+Deploy Wraplink/backend PR 154 and migrations 134 and 135 first. The API origin is unchanged. No new browser secrets, SMTP settings or production variables are needed. Run the usual npm ci, npm run build and deployment process. Roll back Web before the API if necessary.
 
 GET /api/v1/admin/access/operations serves the shell. The home page requests reportOnly=1 with inclusive from and to dates in Asia/Tehran. React Query shares the queue request, refreshes visible views every two minutes and supports manual retry. DNS and proxy health reuse the existing network endpoints. GET /api/v1/admin/mail/unread summarizes granted inboxes. The client never connects to mail protocols.
 
-Each active queue has one notification. PUT /api/v1/admin/access/operations/reads saves the displayed versions for the current administrator. The bell counts unread categories. Menu badges continue counting outstanding items even after acknowledgment. Offline agents are high priority. Receipts, open tickets and failures require review. Contacts received in 24 hours and unread mail are informational. There is no dependable response flag for email or contacts. An unavailable source is distinct from an empty queue.
+Each active queue has one notification. PUT /api/v1/admin/access/operations/reads saves the displayed versions for the current administrator. The bell counts unread categories. Menu badges continue counting outstanding items even after acknowledgment. Offline agents are high priority. Receipts, open tickets and failures require review. New and In Progress contact messages require attention regardless of age. Unread mail is informational. An unavailable source is distinct from an empty queue.
 
 Snapshots include registered users, subscriptions active, expired or due within seven days, and network presence. The reporting range affects new users, order creation, activations, popular plans and revenue. Confirmed, active and expired orders count as successful. A pending order with a failed payment may appear in both metrics. Revenue sums successful subscription payments in minor units by currency and completion date, excluding wallet funding. Growth compares the preceding equivalent period when positive. Live bandwidth is session traffic, grouped by current user mode. It is not billed consumption. See Backend docs/admin-operations.md for exact definitions.
 
@@ -29,4 +29,10 @@ Snapshots include registered users, subscriptions active, expired or due within 
 
 Run npm run build, npx tsc --noEmit and npx playwright test. Set ADMIN_AXE_PATH to a local axe-core/axe.min.js for additional serious and critical accessibility checks in admin-operations.spec.ts. Browser fixtures exercise the UI independently of the PostgreSQL and Docker tests. Use matching Playwright Chromium and WebKit binaries. If system Chrome crashes, install the matching headless shell and unset PLAYWRIGHT_CHROMIUM_EXECUTABLE.
 
-On missing sections inspect /admin/access/me permissions. Check migration 134 for read failures, mailbox grants and Dovecot TLS for mail, heartbeat freshness for agent counts and proxy enablement for missing nodes. Reopen the user dashboard to change the saved theme.
+On missing sections inspect /admin/access/me permissions. Check migrations 134 and 135 for read failures, mailbox grants and Dovecot TLS for mail, heartbeat freshness for agent counts and proxy enablement for missing nodes. Reopen the user dashboard to change the saved theme.
+
+## Contact messages
+
+Under Tickets → Contact messages, search across all messages or filter by status. The Action Center opens ?status=actionable. New and In Progress count toward Tickets alongside open support tickets for which the administrator has permission. Answered and Closed remain searchable and can be reopened. Historical messages default to New because prior responses cannot be inferred. Review this backlog after migration.
+
+Select a status and save. This records the authenticated administrator and timestamp without sending email. The list shows the last change. Backend retains the transition history. PATCH /api/v1/admin/contact-messages/{id}/status requires the current message version and contact_messages permission. If another administrator saved first, the list refreshes and shows a conflict notice. Saving refreshes both queue counts and the message list. The notification read flag never changes message status. No new environment keys are required.
