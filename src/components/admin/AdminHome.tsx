@@ -292,6 +292,12 @@ export default function AdminHome({ locale }: { locale: string }) {
     Object.values(report.data ?? {}).some((value) => value === null) ||
     dns.isError ||
     proxy.isError;
+  const modes: Record<string, string> = {
+    gaming: t("Gaming", "بازی"),
+    developer: t("Developer", "توسعه‌دهنده"),
+    proxy: t("Proxy", "پروکسی"),
+    unknown: t("Unknown", "نامشخص"),
+  };
   const names: Record<string, string> = {
     pending_payment: t("Pending payment", "در انتظار پرداخت"),
     active: t("Active", "فعال"),
@@ -304,7 +310,15 @@ export default function AdminHome({ locale }: { locale: string }) {
       <div className="opsLine">
         <div>
           <h1>{t("Admin Home", "خانه مدیریت")}</h1>
-          <small>{t("Current workload", "وضعیت جاری")}</small>
+          <small>
+            {t("Current workload", "وضعیت جاری")}
+            {q.updated > 0 &&
+              " · " +
+                new Date(q.updated).toLocaleTimeString(locale, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+          </small>
         </div>
         <button aria-label={t("Refresh", "به‌روزرسانی")} onClick={reload}>
           <RefreshCw />
@@ -366,6 +380,14 @@ export default function AdminHome({ locale }: { locale: string }) {
                         t("High priority", "فوری"),
                       ][level]
                     }
+                    {k === "tickets" &&
+                      item.firstReply != null &&
+                      " · " +
+                        item.firstReply +
+                        t(" new", " جدید") +
+                        " · " +
+                        (item.count - item.firstReply) +
+                        t(" follow-ups", " پیگیری")}
                     {item.oldest &&
                       " · " + t("oldest ", "قدیمی‌ترین ") + age(item.oldest)}
                   </small>
@@ -599,24 +621,19 @@ export default function AdminHome({ locale }: { locale: string }) {
                 "Active subscriptions by current mode",
                 "اشتراک فعال بر اساس حالت فعلی",
               )}
-              values={n.modes}
+              values={Object.fromEntries(
+                Object.entries(n.modes).map(([key, value]) => [
+                  modes[key] || key,
+                  value,
+                ]),
+              )}
             />
             <article>
               <h3>{t("Current traffic", "ترافیک فعلی")}</h3>
               {["gaming", "developer", "proxy", "unknown"].map((k) =>
                 k === "unknown" && n.usage[k] == null ? null : (
                   <div key={k}>
-                    {row(
-                      (
-                        {
-                          gaming: t("Gaming", "بازی"),
-                          developer: t("Developer", "توسعه‌دهنده"),
-                          proxy: t("Proxy", "پروکسی"),
-                          unknown: t("Unknown", "نامشخص"),
-                        } as Record<string, string>
-                      )[k],
-                      bytes(Number(n.usage[k] || 0)),
-                    )}
+                    {row(modes[k], bytes(Number(n.usage[k] || 0)))}
                   </div>
                 ),
               )}

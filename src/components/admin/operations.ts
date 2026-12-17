@@ -82,6 +82,7 @@ export const queueInfo = {
 export type Key = keyof typeof queueInfo;
 export type Queue = {
   count: number;
+  firstReply?: number;
   version: string;
   oldest?: string;
   latest?: string;
