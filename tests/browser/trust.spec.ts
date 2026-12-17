@@ -24,12 +24,15 @@ for (const fa of [true, false]) {
             const section = page.locator("footer + section");
             await expect(section).toHaveAttribute("dir", fa ? "rtl" : "ltr");
             await expect(section.getByRole("heading")).toHaveText(fa ? "مجوزها و گواهینامه‌ها" : "Trust & Certifications");
-            await expect(section).toHaveCSS("background-color", colorScheme === "dark" ? "rgb(11, 25, 41)" : "rgb(241, 245, 249)");
+            await expect(section).toHaveCSS("background-color", "rgba(0, 0, 0, 0.2)");
             const seal = section.getByRole("link");
             await expect(seal).toHaveAttribute("href", origin + query);
             await expect(seal).toHaveAttribute("referrerpolicy", "origin");
             await seal.scrollIntoViewIfNeeded();
-            await expect(seal).toHaveText(fa ? "نماد اعتماد الکترونیکی" : "eNamad");
+            const fallback = seal.locator('img[src="/certificates/enamad.jpg"]');
+            await expect(fallback).toBeVisible();
+            await expect.poll(() => fallback.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+            await expect(seal).toHaveCSS("background-color", "rgb(255, 255, 255)");
             await info.attach("section", {body: await section.screenshot(), contentType: "image/png"});
             const request = await logo;
             expect(request.resourceType()).toBe("image");
