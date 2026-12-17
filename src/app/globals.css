@@ -346,3 +346,12 @@ details[open] > summary > .drawer-open { display: none; }
   .wraplink-connection,.wraplink-content-protection,.wraplink-user-dialog {--muted:var(--wl-surface);--muted-foreground:var(--foreground);--secondary:var(--wl-surface);--border:#64748b}
   .wraplink-connection,.wraplink-content-protection {--card:var(--wl-surface)}
 }
+
+/* Older WebKit lacks individual transforms. Scope fallbacks to the editor. */
+@supports not (translate: -50% -50%) {
+  .wraplink-user-dialog.mailbox-editor { transform: translate(-50%, -50%); }
+}
+@media (max-width: 639px) {
+  .mailbox-editor button { min-height: 44px; min-width: 44px; }
+  .mailbox-editor footer { padding-bottom: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}

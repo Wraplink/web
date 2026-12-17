@@ -25,7 +25,7 @@ export type Account = {
   enabled: boolean;
   canSend: boolean;
   aliases: string[];
-  grants: { user: string; send: boolean }[];
+  grants: { user: string; send: boolean; name?: string; email?: string }[];
   forward?: string;
   rotate?: boolean;
 };
