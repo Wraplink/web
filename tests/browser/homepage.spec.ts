@@ -1,5 +1,10 @@
 import {test, expect} from "@playwright/test";
 
+// Keep homepage checks independent of the live issuer, including when JS is off.
+test.beforeEach(async ({page}) => {
+    await page.route("https://trustseal.enamad.ir/**", route => route.abort());
+});
+
 for (const locale of ["fa", "en"]) {
     for (const width of [320, 360, 375, 414, 1280]) {
         test(`@mobile homepage ${locale} at ${width}px`, async ({page}) => {
@@ -26,6 +31,7 @@ test("@mobile homepage remains usable without JavaScript", async ({browser}) => 
     const context = await browser.newContext({javaScriptEnabled:false, viewport:{width:414,height:736}});
     try {
         const page = await context.newPage();
+        await page.route("https://trustseal.enamad.ir/**", route => route.abort());
         await page.goto("http://127.0.0.1:3211/");
         await expect(page.locator(".wl-home .wl-mode")).toHaveCount(3);
         await expect(page.locator(".wl-hero a").first()).toBeVisible();
@@ -39,6 +45,7 @@ test("@mobile public navigation works without JavaScript", async ({browser}) => 
     const context = await browser.newContext({javaScriptEnabled:false, viewport:{width:414,height:736}});
     try {
         const page = await context.newPage();
+        await page.route("https://trustseal.enamad.ir/**", route => route.abort());
         await page.goto("http://127.0.0.1:3211/");
         const drawer = page.locator(".wl-public-header .public-drawer");
         await expect(drawer.locator("summary")).toBeVisible();
