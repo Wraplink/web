@@ -57,7 +57,11 @@ function Seal({item}: {item: Certificate}) {
                      }}
                      width={80} height={80} alt="" hidden={failed} style={{cursor: "pointer", objectFit: "contain"}}
                      loading="lazy" onError={() => setFailed(true)}/>
-                {failed && <span>{title}</span>}
+                {failed && (item.id === "enamad" ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- Local fallback for issuer outages.
+                    <img src="/certificates/enamad.jpg" width={80} height={80}
+                         alt={title} style={{objectFit: "contain"}}/>
+                ) : <span>{title}</span>)}
             </a>
             {item.mode !== "external" && (
                 <Dialog open={open} onOpenChange={setOpen}>
