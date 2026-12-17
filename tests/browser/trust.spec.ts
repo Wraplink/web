@@ -15,10 +15,11 @@ test("orders multiple certificates and omits disabled entries", () => {
 
 for (const fa of [true, false]) {
     for (const colorScheme of ["dark", "light"] as const) {
-        test(`@mobile trust verification ${fa ? "fa" : "en"} ${colorScheme}`, async ({page}, info) => {
+        test(`@mobile trust verification ${fa ? "fa" : "en"} ${colorScheme}`, async ({page, context}, info) => {
             await page.setViewportSize({width: fa ? 414 : 1280, height: 736});
             await page.emulateMedia({colorScheme});
-            await page.route(origin + "**", route => route.abort());
+            const logo = context.waitForEvent("request", request => request.url() === origin + "logo.aspx" + query);
+            await context.route(origin + "**", route => route.abort());
             await page.goto(fa ? "/" : "/en");
             const section = page.locator("footer + section");
             await expect(section).toHaveAttribute("dir", fa ? "rtl" : "ltr");
@@ -30,23 +31,24 @@ for (const fa of [true, false]) {
             await seal.scrollIntoViewIfNeeded();
             await expect(seal).toHaveText(fa ? "نماد اعتماد الکترونیکی" : "eNamad");
             await info.attach("section", {body: await section.screenshot(), contentType: "image/png"});
-            await seal.focus();
-            await page.keyboard.press("Enter");
-            const dialog = page.getByRole("dialog");
-            await expect(dialog).toBeVisible();
-            await expect(dialog.locator("iframe")).toHaveCount(0);
-            const external = dialog.getByRole("link");
-            await expect(external).toHaveAttribute("href", origin + query);
-            await expect(external).toHaveAttribute("target", "_blank");
-            await expect(external).toHaveAttribute("referrerpolicy", "origin");
-            await expect(dialog).toBeInViewport({ratio: 0.99});
-            await info.attach("dialog", {body: await page.screenshot(), contentType: "image/png"});
-            await page.keyboard.press("Escape");
-            await expect(dialog).toBeHidden();
-            await expect(seal).toBeFocused();
-            await seal.click();
-            await dialog.getByRole("button", {name: fa ? "بستن" : "Close"}).click();
-            await expect(dialog).toBeHidden();
+            const request = await logo;
+            expect(request.resourceType()).toBe("image");
+            expect(await request.headerValue("referer")).toBe(new URL(page.url()).origin + "/");
+            await expect(seal).toHaveAttribute("target", "_blank");
+            await expect(seal).toHaveAttribute("rel", "noopener");
+            await expect(seal).toHaveAccessibleName(fa ? "استعلام نماد اعتماد الکترونیکی" : "Verify eNamad");
+            const verification = context.waitForEvent("request", req => req.url() === origin + query);
+            if (fa) {
+                await seal.click();
+            } else {
+                await seal.focus();
+                await page.keyboard.press("Enter");
+            }
+            const navigation = await verification;
+            expect(navigation.isNavigationRequest()).toBe(true);
+            expect(await navigation.headerValue("referer")).toBe(new URL(page.url()).origin + "/");
+            await expect(section).toBeVisible();
+            await expect(page.locator('[role="dialog"], iframe[src*="trustseal.enamad.ir"]')).toHaveCount(0);
         });
     }
 }
@@ -60,6 +62,8 @@ test("official dynamic seal remains a direct link without JavaScript", async ({b
     await expect(link).toHaveAttribute("target", "_blank");
     const image = link.locator("img");
     await expect(image).toHaveAttribute("src", origin + "logo.aspx" + query);
+    await expect(image).toHaveAttribute("alt", "");
+    await expect(image).toHaveCSS("cursor", "pointer");
     await expect(image).toHaveAttribute("code", code);
     await expect(image).toHaveAttribute("referrerpolicy", "origin");
     await page.close();

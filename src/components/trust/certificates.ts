@@ -23,8 +23,8 @@ export const certificates: readonly Certificate[] = [
         code,
         enabled: true,
         order: 10,
-        // Keep verification external until the issuer confirms framing is permitted.
-        mode: "dialog",
+        // Preserve the issuer's native new-tab navigation.
+        mode: "external",
     },
 ];
 

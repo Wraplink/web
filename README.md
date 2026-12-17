@@ -74,9 +74,8 @@ keys under `Trust` in both `src/messages/{fa,en}.json`, official HTTPS `logoUrl`
 `verificationUrl`, `enabled`, numeric `order` (lowest first), and a verification `mode`.
 Use `code` only for issuers requiring that image attribute. Disabling every entry hides the section.
 
-- `external` follows the issuer link directly. Use this when required by the issuer.
-- `dialog` shows instructions with an official new-tab link. eNamad uses this mode pending
-  confirmation of framing permission and issuer rules for click handling.
+- `external` follows the issuer link directly. eNamad uses this mode so no script intercepts the issuer link.
+- `dialog` shows instructions with an official new-tab link.
 - `iframe` loads the official page on demand and keeps the external link visible.
   First check the issuer's terms, redirects, CSP frame-ancestors and X-Frame-Options
   from the registered domain. A cross-origin frame load event cannot confirm success.
@@ -84,9 +83,33 @@ Use `code` only for issuers requiring that image attribute. Disabling every entr
 
 This repository sets no application CSP. If a hosting layer enforces one, allow
 `https://trustseal.enamad.ir` in homepage `img-src` for the dynamic logo. No eNamad
-`frame-src` permission is needed in dialog mode. Add only individual approved origins
+`frame-src` permission is needed in external mode. Add only individual approved origins
 to the relevant directives when onboarding issuers. Preserve the original URL, code,
 origin referrer policy and direct browser request. Verify the live logo and link from
 the registered site before release. Local tests simulate issuer failure.
 
 Run `npx playwright test homepage trust` for homepage and certificate checks.
+
+#### Verify eNamad from Iran
+
+From a Linux checkout of this branch, run `bash scripts/check-enamad.sh` with Bash,
+getent and curl. The script sends HTTPS GETs with the registered origin as Referer,
+prints redirect and framing headers plus connection timings, and discards the bodies.
+It is a diagnostic only. Neither rendering nor verification contacts eNamad from the
+WrapLink server. The visitor's browser requests the official logo directly and opens
+the original verification URL in a new tab. Both elements use referrerpolicy="origin".
+The link carries the localized accessible name. Keep the empty image alt, supplied
+code attribute, capitalization and query values in sync with the issuer snippet.
+
+- Check for a successful image response with an image MIME type and a verification
+  page with the correct business and domain. HTTP 200 alone cannot confirm validity.
+- If DNS succeeds but TCP times out before TLS, compare networks. No HTTP headers
+  have arrived, so this cannot establish a framing restriction or a geographic block.
+- Check the final document for enforced CSP frame-ancestors and X-Frame-Options.
+  DENY, SAMEORIGIN or a policy excluding WrapLink can prevent cross-origin embedding.
+  Missing headers do not establish issuer consent. Keep external mode unless approved.
+- On an authorized registered-domain preview, use browser Network tools to confirm
+  the direct image URL, Referer https://wraplink.ir/, decoded logo and native new-tab
+  navigation. Check desktop and mobile from Iran. Confirm issuer and payment provider
+  acceptance separately. Never use a saved seal, reverse proxy or altered headers to
+  work around framing restrictions.

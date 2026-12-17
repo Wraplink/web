@@ -43,22 +43,20 @@ function Seal({item}: {item: Certificate}) {
             <a {...link} ref={trigger} className={styles.seal}
                aria-haspopup={item.mode === "external" ? undefined : "dialog"}
                aria-label={t("verify", {title})}
-               onClick={event => {
-                   if (item.mode === "external" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+               onClick={item.mode === "external" ? undefined : event => {
+                   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                    event.preventDefault();
                    setLoading(true);
                    setOpen(true);
                }}>
-                {!failed && (
-                    // eslint-disable-next-line @next/next/no-img-element -- The issuer checks the browser origin directly.
-                    <img src={item.logoUrl} referrerPolicy="origin" {...(item.code && {code: item.code})}
-                         ref={image => {
-                             // The issuer can fail before hydration attaches onError.
-                             if (image?.complete && !image.naturalWidth) setFailed(true);
-                         }}
-                         width={80} height={80} alt={title} style={{cursor: "pointer", objectFit: "contain"}}
-                         loading="lazy" onError={() => setFailed(true)}/>
-                )}
+                {/* eslint-disable-next-line @next/next/no-img-element -- Direct browser request required by the issuer. */}
+                <img src={item.logoUrl} referrerPolicy="origin" {...(item.code && {code: item.code})}
+                     ref={image => {
+                         // The issuer can fail before hydration attaches onError.
+                         if (image?.complete && !image.naturalWidth) setFailed(true);
+                     }}
+                     width={80} height={80} alt="" hidden={failed} style={{cursor: "pointer", objectFit: "contain"}}
+                     loading="lazy" onError={() => setFailed(true)}/>
                 {failed && <span>{title}</span>}
             </a>
             {item.mode !== "external" && (
