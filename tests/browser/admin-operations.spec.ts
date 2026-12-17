@@ -71,9 +71,7 @@ for (const [locale, width, theme] of [
         const result = await (
           window as unknown as {
             axe: {
-              run: (
-                selector: string,
-              ) => Promise<{
+              run: (selector: string) => Promise<{
                 violations: {
                   id: string;
                   impact: string;
@@ -167,3 +165,45 @@ test("@mobile operations queue loading, empty, partial and retry", async ({
   await home.getByRole("button", { name: "Retry" }).click();
   await expect(home.getByText("No pending items")).toBeVisible();
 });
+
+for (const locale of ["fa", "en"]) {
+  test("@mobile filtered order bookmark " + locale, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.route("**/api/v1/**", (route) => {
+      const url = new URL(route.request().url()),
+        path = url.pathname;
+      const json = path.endsWith("/refresh")
+        ? { accessToken: "fixture" }
+        : path.endsWith("/access/me")
+          ? { permissions: ["orders"] }
+          : path.endsWith("/orders")
+            ? {
+                orders:
+                  url.searchParams.get("queue") === "failed"
+                    ? [
+                        {
+                          id: "ord-3",
+                          email: "user@example.test",
+                          status: "pending_payment",
+                          amountMinor: 420,
+                          currency: "IRR",
+                          createdAt: "2026-01-01",
+                        },
+                      ]
+                    : [],
+              }
+            : path.endsWith("/operations")
+              ? { reads: {}, failed: { count: 1, version: "test" } }
+              : { id: "admin", full_name: "Admin" };
+      return route.fulfill({ json });
+    });
+    await page.goto(
+      (locale === "fa" ? "" : "/en") + "/admin/orders?queue=failed",
+    );
+    await expect(page.getByText("ord-3")).toBeVisible({ timeout: 30000 });
+    await page.getByRole("link", { name: /All orders|همه سفارش‌ها/ }).click();
+    await expect(
+      page.getByText(/No matching orders|سفارشی یافت نشد/),
+    ).toBeVisible();
+  });
+}
