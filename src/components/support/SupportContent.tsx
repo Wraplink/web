@@ -8,7 +8,7 @@ export default function SupportContent({admin=false,locale="en"}:{admin?:boolean
  const [tickets,setTickets]=useState<SupportTicket[]>([]);
  const [selected,setSelected]=useState<SupportTicket|null>(null);
  const [messages,setMessages]=useState<SupportMessage[]>([]);
- const [search,setSearch]=useState("");const [status,setStatus]=useState("");
+ const [search,setSearch]=useState("");const [status,setStatus]=useState(useSearchParams().get("status")==="open"?"open":"");
  const [page,setPage]=useState(0);const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  const [subject,setSubject]=useState("");const [category,setCategory]=useState("technical");const [priority,setPriority]=useState("medium");const [orderNumber,setOrderNumber]=useState("");const [initialMessage,setInitialMessage]=useState("");const [reply,setReply]=useState("");
  const load=useCallback(async()=>{setLoading(true);setError("");try{const data=await listTickets(admin,{search,status,limit:25,offset:page*25});setTickets(data.tickets);}catch{setError(fa?"دریافت تیکت‌ها ناموفق بود":"Unable to load tickets")}finally{setLoading(false)}},[admin,search,status,page,fa]);

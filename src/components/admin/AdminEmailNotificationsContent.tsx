@@ -1,4 +1,5 @@
 "use client";
+import {useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import AdminMarketingSettings from "./AdminMarketingSettings";
@@ -15,7 +16,7 @@ const categories:Record<string,string>={bandwidth:"مصرف حجم",subscription
 const statuses:Record<string,string>={pending:"در انتظار",processing:"در حال ارسال",sent:"ارسال‌شده",failed:"ناموفق",suppressed:"متوقف‌شده"};
 export default function AdminEmailNotificationsContent(){
  const locale=useLocale(),fa=locale==="fa";
- const [events,setEvents]=useState<Event[]>([]);
+ const deliveryFilter=useSearchParams().get("status"); const [events,setEvents]=useState<Event[]>([]);
  const [enabled,setEnabled]=useState<boolean|null>(null);
  const [stats,setStats]=useState<Record<string,number>>({});
  const [deliveries,setDeliveries]=useState<Delivery[]>([]);
@@ -27,10 +28,10 @@ export default function AdminEmailNotificationsContent(){
  const [notice,setNotice]=useState("");
  const refresh=useCallback(async()=>{
  try{
- const [e,g,s,d,a]=await Promise.all([apiClient.get<{events:Event[]}>(base+"/events"),apiClient.get<{enabled:boolean}>(base+"/settings"),apiClient.get<Record<string,number>>(base+"/statistics"),apiClient.get<{deliveries:Delivery[]}>(base+"/deliveries"),apiClient.get<{audit:Audit[]}>(base+"/audit")]);
+ const [e,g,s,d,a]=await Promise.all([apiClient.get<{events:Event[]}>(base+"/events"),apiClient.get<{enabled:boolean}>(base+"/settings"),apiClient.get<Record<string,number>>(base+"/statistics"),apiClient.get<{deliveries:Delivery[]}>(base+"/deliveries"+(deliveryFilter==="failed"?"?status=failed":"")),apiClient.get<{audit:Audit[]}>(base+"/audit")]);
  setEvents(e.data.events);setEnabled(g.data.enabled);setStats(s.data);setDeliveries(d.data.deliveries);setAudit(a.data.audit);setError("");
  }catch{setError(fa?"دریافت تنظیمات ناموفق بود. دسترسی و فعال بودن سرویس را بررسی کنید.":"Unable to load settings. Check permissions and service availability.");}
- },[fa]);
+ },[fa,deliveryFilter]);
  useEffect(()=>{void refresh()},[refresh]);
  async function mutate(action:()=>Promise<unknown>,test=false){
  setBusy(true);setError("");setNotice("");
@@ -50,8 +51,8 @@ export default function AdminEmailNotificationsContent(){
  <section className="rounded-xl border border-white/15 p-5"><h2 className="mb-4 text-lg font-bold">{fa?"رویدادها":"Events"}</h2><select aria-label={fa?"دسته‌بندی":"Category"} className="mb-4 rounded border border-border bg-popover text-popover-foreground [&>option]:bg-popover [&>option]:text-popover-foreground p-2" value={category} onChange={e=>setCategory(e.target.value)}><option value="">{fa?"همه دسته‌ها":"All categories"}</option>{[...new Set(events.map(e=>e.category))].map(c=><option key={c} value={c}>{fa?categories[c]??c:c}</option>)}</select>
  <input className="mb-4 ms-2 rounded border bg-transparent p-2" aria-label={fa?"جستجوی رویداد":"Search events"} placeholder={fa?"جستجو":"Search"} value={search} onChange={e=>setSearch(e.target.value)}/>
  {events.filter(e=>(!category||e.category===category)&&(!search|| (emailEventLabel(e.code,fa)+" "+e.code).toLowerCase().includes(search.toLowerCase()))).map(e=><label key={e.code} className="flex items-center justify-between gap-3 border-b border-white/10 py-3"><span><span className="block text-sm" >{emailEventLabel(e.code,fa)}</span>{!e.supported&&<small className="block text-gray-400">{fa?"هنوز پیاده‌سازی نشده":"Not yet implemented"}</small>}{e.required&&<small className="text-gray-400">{fa?"ضروری":"Required"}</small>}</span><input type="checkbox" checked={e.enabled} disabled={busy||e.required||!e.supported} onChange={ev=>{const value=ev.target.checked;void mutate(()=>apiClient.patch(base+"/events/"+encodeURIComponent(e.code),{enabled:value}))}}/></label>)}</section>
- <section className="overflow-x-auto rounded-xl border border-white/15 p-5"><h2 className="mb-3 text-lg font-bold">{fa?"تاریخچه ارسال":"Delivery history"}</h2><table className="w-full text-start text-sm"><thead><tr>{(fa?["رویداد","وضعیت","تلاش","زمان"]:["Event","Status","Attempts","Time"]).map(t=><th key={t} className="p-2 text-start">{t}</th>)}</tr></thead><tbody>{deliveries.map(d=><tr key={d.id} className="border-t border-white/10"><td className="p-2">{emailEventLabel(d.code,fa)}</td><td>{fa?statuses[d.status]??d.status:d.status}</td><td>{d.attempts}</td><td>{new Date(d.createdAt).toLocaleString(locale)}</td></tr>)}</tbody></table></section>
- <section className="overflow-x-auto rounded-xl border border-white/15 p-5"><h2 className="mb-3 text-lg font-bold">{fa?"تاریخچه تغییرات":"Settings audit"}</h2>{audit.map(a=><div key={a.id} className="flex flex-wrap justify-between gap-2 border-b border-white/10 py-2 text-sm"><span>{emailEventLabel(a.code,fa)}</span><span>{a.enabled?(fa?"فعال":"Enabled"):(fa?"غیرفعال":"Disabled")}</span><span>{a.actorId}</span><span>{new Date(a.createdAt).toLocaleString(locale)}</span></div>)}</section>
+ <section id="deliveries" className="overflow-x-auto rounded-xl border border-white/15 p-5"><h2 className="mb-3 text-lg font-bold">{fa?"تاریخچه ارسال":"Delivery history"}</h2><table className="w-full text-start text-sm"><thead><tr>{(fa?["رویداد","وضعیت","تلاش","زمان"]:["Event","Status","Attempts","Time"]).map(t=><th key={t} className="p-2 text-start">{t}</th>)}</tr></thead><tbody>{deliveries.map(d=><tr key={d.id} className="border-t border-white/10"><td className="p-2">{emailEventLabel(d.code,fa)}</td><td>{fa?statuses[d.status]??d.status:d.status}</td><td>{d.attempts}</td><td>{new Date(d.createdAt).toLocaleString(locale)}</td></tr>)}</tbody></table></section>
+ <section id="deliveries" className="overflow-x-auto rounded-xl border border-white/15 p-5"><h2 className="mb-3 text-lg font-bold">{fa?"تاریخچه تغییرات":"Settings audit"}</h2>{audit.map(a=><div key={a.id} className="flex flex-wrap justify-between gap-2 border-b border-white/10 py-2 text-sm"><span>{emailEventLabel(a.code,fa)}</span><span>{a.enabled?(fa?"فعال":"Enabled"):(fa?"غیرفعال":"Disabled")}</span><span>{a.actorId}</span><span>{new Date(a.createdAt).toLocaleString(locale)}</span></div>)}</section>
  </>}
  </main>
 }

@@ -1,4 +1,6 @@
 "use client";
+import {Link} from "@/i18n/navigation";
+import {useSearchParams} from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import {
   RefreshCw,
@@ -94,13 +96,17 @@ function download(file: Attachment) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 export default function MailCenter({ locale }: { locale: string }) {
+ const params=useSearchParams();
+ return <MailboxView key={params.toString()} locale={locale}/>;
+}
+function MailboxView({locale}:{locale:string}) {
   const fa = locale === "fa",
     t = (en: string, ir: string) => (fa ? ir : en);
   const caps = useAdminCapabilities();
-  const [accounts, setAccounts] = useState<Account[]>([]),
+  const params=useSearchParams();const unreadOnly=params.get("unread")==="1"; const [accounts, setAccounts] = useState<Account[]>([]),
     [account, pick] = useState(""),
     [folder, choose] = useState("INBOX"),
-    [view, show] = useState("list");
+    [view, show] = useState(params.get("manage")==="1"&&caps.includes("mail_manage")?"manage":"list");
   const [result, setResult] = useState<List>(),
     [message, read] = useState<Msg>(),
     [selection, check] = useState<Msg[]>([]);
@@ -172,7 +178,7 @@ export default function MailCenter({ locale }: { locale: string }) {
             account,
             folder,
             page,
-            ...filter,
+            ...filter,unread:unreadOnly&&folder==="INBOX",
           }),
         ]);
         if (active) {
@@ -197,7 +203,7 @@ export default function MailCenter({ locale }: { locale: string }) {
       active = false;
       clearInterval(timer);
     };
-  }, [view, version, page, account, folder, filter]);
+  }, [view, version, page, account, folder, filter,unreadOnly]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     wait(true);
@@ -344,6 +350,7 @@ export default function MailCenter({ locale }: { locale: string }) {
           )}
         </p>
       )}
+      {unreadOnly&&folder==="INBOX"&&<Link href="/admin/mail">{t("Unread only · Show all","فقط خوانده‌نشده · نمایش همه")}</Link>}
       {notice && <p role="status">{notice}</p>}
       {view === "manage" && <MailAccounts fa={fa} />}
       {view === "list" && (

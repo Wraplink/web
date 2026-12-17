@@ -19,12 +19,11 @@ export default function AuthenticatedLayout({
     const locale = useLocale();
     const pathname=usePathname();
     const isAdmin=/^\/(?:fa\/|en\/)?admin(?:\/|$)/.test(pathname);
-    const shouldApplyTheme = !isAdmin || /\/admin\/(?:network|domain-policies|mail)(?:\/|$)/.test(pathname);
     useEffect(() => {
         const saved = savedTheme();
-        if (shouldApplyTheme && saved) applyTheme(saved);
+        if (saved) applyTheme(saved);
         return () => { delete document.documentElement.dataset.wraplinkTheme; };
-    }, [shouldApplyTheme]);
+    }, []);
 
     const isRtl = locale === "fa";
 
@@ -34,11 +33,11 @@ export default function AuthenticatedLayout({
 
             <div lang={locale} dir={isRtl?"rtl":"ltr"} className={isAdmin?"min-h-screen":"wraplink-user-zone min-h-screen"}>
 
-                <UserSidebar/>
+                {!isAdmin && <UserSidebar/>}
 
                 <div
                     className={
-                        (isRtl ? "lg:pr-72" : "lg:pl-72") +
+                        (isAdmin ? "" : isRtl ? "lg:pr-72" : "lg:pl-72") +
                         (isAdmin ? "" : " pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0")
                     }
                 >
