@@ -1,4 +1,14 @@
 {
+  "Trust": {
+    "heading": "Trust & Certifications",
+    "enamadTitle": "eNamad",
+    "enamadDescription": "Check WrapLink’s electronic trust seal on the official eNamad website.",
+    "verify": "Verify {title}",
+    "externalHint": "The official site opens in a new tab.",
+    "external": "Open official site",
+    "loading": "Loading verification…",
+    "close": "Close"
+  },
   "Network": {
     "holds": "Expired bandwidth reservations awaiting settlement",
     "subscription": "Subscription",

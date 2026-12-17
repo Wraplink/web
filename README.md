@@ -65,3 +65,28 @@ For local development set these in `.env.local` and restart the development serv
 See the [platform deployment guide](https://github.com/Wraplink/platform#office-location-map-openstreetmap) for production configuration.
 
 [Mail Center operator guide](docs/mail-center.md)
+
+### Homepage trust certificates
+
+The public homepage renders `TrustCertificates` after the shared footer. Add an entry in
+`src/components/trust/certificates.ts` with a unique stable `id`, title and description
+keys under `Trust` in both `src/messages/{fa,en}.json`, official HTTPS `logoUrl` and
+`verificationUrl`, `enabled`, numeric `order` (lowest first), and a verification `mode`.
+Use `code` only for issuers requiring that image attribute. Disabling every entry hides the section.
+
+- `external` follows the issuer link directly. Use this when required by the issuer.
+- `dialog` shows instructions with an official new-tab link. eNamad uses this mode pending
+  confirmation of framing permission and issuer rules for click handling.
+- `iframe` loads the official page on demand and keeps the external link visible.
+  First check the issuer's terms, redirects, CSP frame-ancestors and X-Frame-Options
+  from the registered domain. A cross-origin frame load event cannot confirm success.
+  Switch back to dialog or external mode if blocked. Never proxy the page.
+
+This repository sets no application CSP. If a hosting layer enforces one, allow
+`https://trustseal.enamad.ir` in homepage `img-src` for the dynamic logo. No eNamad
+`frame-src` permission is needed in dialog mode. Add only individual approved origins
+to the relevant directives when onboarding issuers. Preserve the original URL, code,
+origin referrer policy and direct browser request. Verify the live logo and link from
+the registered site before release. Local tests simulate issuer failure.
+
+Run `npx playwright test homepage trust` for homepage and certificate checks.
