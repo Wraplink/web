@@ -95,6 +95,12 @@ for (const [locale, theme, width] of [
     const center = page.locator(".network-center");
     const links = center.locator("nav").first().getByRole("link");
     await expect(links).toHaveCount(6);
+    const destinations = (nodes: Element[]) =>
+      nodes.map((node) => node.getAttribute("href"));
+    await expect(page.locator(".opsSub")).toHaveCount(6);
+    expect(await links.evaluateAll(destinations)).toEqual(
+      await page.locator(".opsSub").evaluateAll(destinations),
+    );
     await expect(
       center.getByText("27", { exact: false }).first(),
     ).toBeVisible();
@@ -122,9 +128,9 @@ for (const [locale, theme, width] of [
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      if (index === 4)
+      if (index === 2)
         await expect(center.getByText("edge-held")).toBeVisible();
-      if (index === 1) {
+      if (index === 3) {
         await expect(
           center.getByText("edge-00", { exact: true }),
         ).toBeVisible();
@@ -149,7 +155,7 @@ for (const [locale, theme, width] of [
           await expect(center.locator("details[open]")).toContainText("SNI 10");
         }
       }
-      if (index === 2 && width === 1360) {
+      if (index === 4 && width === 1360) {
         const request = page.waitForRequest((r) =>
           r.url().includes("protocol=udp"),
         );
