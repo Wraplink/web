@@ -27,7 +27,7 @@ export const queueInfo = {
     "Failed email deliveries",
     "ارسال ایمیل ناموفق",
     "email-notifications?status=failed#deliveries",
-    "email_notifications",
+    "email_view",
     1,
   ],
   receipts: [
@@ -35,7 +35,7 @@ export const queueInfo = {
     "Order receipts to verify",
     "رسیدهای سفارش در انتظار بررسی",
     "payment-reviews",
-    "payment_review",
+    "receipts_view",
     1,
   ],
   wallet: [
@@ -43,7 +43,7 @@ export const queueInfo = {
     "Wallet receipts to verify",
     "رسیدهای کیف پول در انتظار بررسی",
     "payment-reviews#wallet",
-    "payment_review",
+    "receipts_view",
     1,
   ],
   tickets: [
@@ -51,7 +51,7 @@ export const queueInfo = {
     "Open support tickets",
     "تیکت‌های باز",
     "support?status=open",
-    "support",
+    "tickets_view",
     1,
   ],
   failed: [
@@ -67,7 +67,7 @@ export const queueInfo = {
     "Contact messages requiring attention",
     "پیام‌های تماس نیازمند رسیدگی",
     "contact-messages?status=actionable",
-    "contact_messages",
+    "contacts_view",
     1,
   ],
   mail: [

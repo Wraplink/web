@@ -1,10 +1,12 @@
 "use client";
+import {useAdminCapabilities} from "./adminCapabilities";
 
 import {useCallback, useEffect, useState} from "react";
 import WalletReceiptReview from "./WalletReceiptReview";
 import {downloadReceipt, listPendingReceipts, reviewReceipt, type PendingReceipt} from "@/lib/api/paymentReviews";
 
 export default function PaymentReviewContent({locale}: {locale: string}) {
+ const caps=useAdminCapabilities();
     const [orderNumber,setOrderNumber]=useState("");
     const [account,setAccount]=useState("");
     const [dateFrom,setDateFrom]=useState("");
@@ -103,9 +105,9 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
                             <div className="flex flex-wrap gap-2">
                                 <button type="button" disabled={busy !== null} onClick={() => void showAttachment(item)}
                                     className="rounded-lg border border-cyan-400 px-3 py-2 text-cyan-300">View receipt</button>
-                                <button type="button" disabled={busy !== null} onClick={() => void decide(item, "approved")}
+                                <button type="button" disabled={!caps.includes("receipts_decide")||busy !== null} onClick={() => void decide(item, "approved")}
                                     className="rounded-lg bg-green-600 px-3 py-2 text-white disabled:opacity-40">Approve</button>
-                                <button type="button" disabled={busy !== null} onClick={() => void decide(item, "rejected")}
+                                <button type="button" disabled={!caps.includes("receipts_decide")||busy !== null} onClick={() => void decide(item, "rejected")}
                                     className="rounded-lg bg-red-600 px-3 py-2 text-white disabled:opacity-40">Reject</button>
                             </div>
                         </div>

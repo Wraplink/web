@@ -1,3 +1,4 @@
+import {useAdminCapabilities} from "./adminCapabilities";
 import {useEffect, useState} from "react";
 import {useLocale, useTranslations} from "next-intl";
 
@@ -31,6 +32,8 @@ type Page = {items: Authorization[]; next: string};
 const path = "/api/v1/admin/network/proxy";
 
 export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
+ const caps=useAdminCapabilities();
+
     const t = useTranslations("AdminProxyNodes");
     const locale = useLocale();
     const [nodes, setNodes] = useState<ProxyNode[]>();
@@ -130,17 +133,17 @@ export default function AdminProxyNodes({canManage}: {canManage: boolean}) {
             </div>
         </form>}
         <h3 className="mt-5 font-semibold">{t("authorizations")}</h3>
-        <Link className="text-sm text-cyan-300 underline" href="/admin/network/online-users">{t("manageSessions")}</Link>
+        {caps.includes("sessions_view")&&<Link className="text-sm text-cyan-300 underline" href="/admin/network/online-users">{t("manageSessions")}</Link>}
         {!error && authorizations?.items.length === 0 && <p className="mt-2 text-sm">{t("noAuthorizations")}</p>}
         {authorizations && authorizations.items.length > 0 && <div className="mt-3 overflow-x-auto">
             <table className="w-full text-start text-sm">
-                <thead><tr>{(["ip", "user", "subscription", "used"] as const).map((field) => <th key={field} className="p-2 text-start">{t(field)}</th>)}{canManage && <th className="p-2 text-start">{t("actions")}</th>}</tr></thead>
+                <thead><tr>{(["ip", "user", "subscription", "used"] as const).map((field) => <th key={field} className="p-2 text-start">{t(field)}</th>)}{caps.includes("proxy_revoke") && <th className="p-2 text-start">{t("actions")}</th>}</tr></thead>
                 <tbody>{authorizations.items.map((row) => <tr key={row.id} className="border-t border-white/10">
                     <td className="p-2"><bdi>{row.ip}</bdi></td>
                     <td className="p-2"><bdi>{row.userId}</bdi></td>
                     <td className="p-2"><bdi>{row.subscriptionId}</bdi></td>
                     <td className="p-2">{bytes.format(row.usedBytes / 1e6)}</td>
-                    {canManage && <td className="p-2"><Button size="sm" type="button" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" disabled={busy}
+                    {caps.includes("proxy_revoke") && <td className="p-2"><Button size="sm" type="button" variant="outline" className="border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800 hover:text-white" disabled={busy}
                         onClick={() => {
                             if (window.confirm(t("confirmRevoke", {ip: row.ip}))) {
                                 void mutate(() => apiClient.delete(path + "/authorizations/" + row.id));

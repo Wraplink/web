@@ -1,4 +1,5 @@
 "use client";
+import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
 
 import {useEffect, useState} from "react";
 import {useTranslations} from "next-intl";
@@ -9,6 +10,8 @@ type Settings = {enabled: boolean; configured: boolean};
 const endpoint = "/api/v1/admin/auth/google/settings";
 
 export default function AdminGoogleAuthContent() {
+ const caps=useAdminCapabilities();
+
     const t = useTranslations("AdminGoogleAuth");
     const [settings, setSettings] = useState<Settings>();
     const [saving, setSaving] = useState(false);
@@ -49,7 +52,7 @@ export default function AdminGoogleAuthContent() {
                         <input
                             type="checkbox"
                             checked={settings.enabled}
-                            disabled={saving || (!settings.configured && !settings.enabled)}
+                            disabled={!caps.includes("auth_update") || saving || (!settings.configured && !settings.enabled)}
                             onChange={() => void toggle()}
                             className="h-4 w-4 accent-cyan-400"
                         />

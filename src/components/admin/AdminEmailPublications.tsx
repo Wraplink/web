@@ -1,4 +1,5 @@
 "use client";
+import {useAdminCapabilities} from "./adminCapabilities";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {apiClient} from "@/lib/api/client";
 import {emailEventLabel} from "./emailEventLabels";
@@ -10,6 +11,7 @@ type Publication={id:string;code:string;status:string;audience:string;recipientC
 type Preview=Publication&{content:{subjectFa:string;bodyFa:string;subjectEn:string;bodyEn:string}};
 const initial={code:codes[0],audience:"selected",ids:"",subjectFa:"",bodyFa:"",subjectEn:"",bodyEn:""};
 export default function AdminEmailPublications({fa}:{fa:boolean}){
+ const canSearch=useAdminCapabilities().includes("users");
  const [draft,setDraft]=useState(initial);
  const [query,setQuery]=useState("");
  const [customers,setCustomers]=useState<Customer[]>([]);
@@ -17,9 +19,9 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  const [searching,setSearching]=useState(false);
  const [searchError,setSearchError]=useState("");
  async function search(){
- if(searching||busy||query.trim().length<2)return;
+ if(!canSearch||searching||busy||query.trim().length<2)return;
  setSearching(true);setSearchError("");setCustomers([]);
- try{const r=await apiClient.get<{users:Customer[]}>("/api/v1/admin/users?limit=50&search="+encodeURIComponent(query.trim()));setCustomers(r.data.users);if(!r.data.users.length)setSearchError(fa?"کاربری یافت نشد.":"No customers found.")}
+ try{const r=await apiClient.get<{users:Customer[]}>("/api/v1/admin/access/users?limit=50&search="+encodeURIComponent(query.trim()));setCustomers(r.data.users);if(!r.data.users.length)setSearchError(fa?"کاربری یافت نشد.":"No customers found.")}
  catch{setSearchError(fa?"جستجو ناموفق بود. دسترسی مدیریت کاربران را بررسی کنید.":"Search failed. Check user-directory permissions.")}
  finally{setSearching(false)}
  }
@@ -69,7 +71,7 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  <label className="block">{t("Audience","گیرندگان")}<select className="w-full rounded-lg border border-border bg-popover p-2 text-popover-foreground [&>option]:bg-popover [&>option]:text-popover-foreground" disabled={busy} value={draft.audience} onChange={e=>setDraft({...draft,audience:e.target.value})}><option value="selected">{t("Selected customers","کاربران منتخب")}</option><option value="all">{promotional?t("All eligible opted-in customers","همه کاربران واجد شرایط و دارای رضایت"):t("All active verified customers","همه کاربران فعال و تأییدشده")}</option></select></label>
  {draft.audience==="selected"&&<div className="space-y-2">
  <label className="block">{t("Search customers by name or email","جستجوی کاربران با نام یا ایمیل")}<input className={field} maxLength={100} disabled={busy||searching} value={query} onChange={e=>{setQuery(e.target.value);setCustomers([]);setSearchError("")}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void search()}}}/></label>
- <button type="button" className={button} disabled={busy||searching||query.trim().length<2} onClick={()=>void search()}>{searching?t("Searching…","در حال جستجو…"):t("Search","جستجو")}</button>
+ <button type="button" className={button} disabled={!canSearch||busy||searching||query.trim().length<2} onClick={()=>void search()}>{searching?t("Searching…","در حال جستجو…"):t("Search","جستجو")}</button>
  {searchError&&<p role="status" className="text-sm text-gray-400">{searchError}</p>}
  {customers.length>0&&<div className="max-h-60 overflow-auto space-y-2">{customers.map(c=>{
  const checked=selected.some(x=>x.id===c.id);

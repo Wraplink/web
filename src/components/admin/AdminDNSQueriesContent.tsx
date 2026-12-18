@@ -14,8 +14,8 @@ const PAGE_SIZE = 25;
 
 export default function AdminDNSQueriesContent() {
     const permissions = useAdminCapabilities();
-    const canManage = permissions.includes("network_manage");
-    const canManageDomains = permissions.includes("domain_policies");
+    const canManage = permissions.includes("dns_clear");
+    const canManageDomains = permissions.includes("domains_view");
     const locale = useLocale();
     const fa = locale === "fa";
     const [search, setSearch] = useState("");
@@ -88,7 +88,7 @@ export default function AdminDNSQueriesContent() {
         <div className="flex flex-wrap items-center justify-between gap-4">
             <div><h1 className="text-3xl font-bold">{fa?"پایش درخواست‌های DNS":"DNS Query Monitoring"}</h1>
                 <p className="mt-2 text-sm text-gray-400">{fa?"درخواست‌های ثبت‌شده توسط کنترلرهای DNS":"Queries reported by registered DNS controllers"}</p></div>
-            <div className="flex flex-wrap gap-3"><Link href="/admin/network" className="rounded-lg border border-white/20 px-4 py-2">{fa?"شبکه":"Network"}</Link>
+            <div className="flex flex-wrap gap-3">{permissions.includes("network_monitor")&&<Link href="/admin/network" className="rounded-lg border border-white/20 px-4 py-2">{fa?"شبکه":"Network"}</Link>}
                 <button type="button" onClick={()=>setRefresh(n=>n+1)} className="rounded-lg bg-cyan-600 px-4 py-2 text-white">{fa?"به‌روزرسانی":"Refresh"}</button>
                 {canManage && <button type="button" disabled={clearing} onClick={()=>setConfirmClear(true)} className="rounded-lg border border-red-500/60 px-4 py-2 text-red-300 disabled:opacity-50">{fa?"حذف گزارش‌ها":"Clear reports"}</button>}</div>
         </div>
@@ -136,5 +136,5 @@ export default function AdminDNSQueriesContent() {
                 <span>{page} / {Math.max(1,Math.ceil(data.total/PAGE_SIZE))}</span>
                 <button disabled={loading||page*PAGE_SIZE>=data.total} onClick={()=>setPage(p=>p+1)} className="rounded border px-3 py-2 disabled:opacity-40">{fa?"بعدی":"Next"}</button></div>
         </div>
-    <div className="mt-4"><Traffic/></div><BandwidthHolds/></main>;
+    {permissions.includes("network_monitor")&&<><div className="mt-4"><Traffic/></div><BandwidthHolds/></>}</main>;
 }

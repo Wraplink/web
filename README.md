@@ -116,8 +116,18 @@ code attribute, capitalization and query values in sync with the issuer snippet.
 
 ### Admin navigation
 
-Edit [adminGroups](src/components/admin/adminNavigation.ts) to change the sidebar and quick-access links together. Add an `item(path, icon, englishLabel, persianLabel, ...requiredCapabilities)` in display order. Paths are relative to `/admin`. Supply every required capability, including the base capability for a restricted view such as `mail?manage=1`. Only Admin Home omits capabilities. Add the page in both authenticated route trees and enforce authorization on the server.
+Edit [adminGroups](src/components/admin/adminNavigation.ts) to change the sidebar and quick-access links together. Add an `item(path, icon, englishLabel, persianLabel, ...requiredCapabilities)` in display order. Paths are relative to `/admin`. Supply every required capability, including the base capability for a restricted view such as `mail?manage=1`. Admin Home uses dashboard_view, inherited from any active admin grant. Add the page in both authenticated route trees and enforce authorization on the server.
 
 The resolver selects the longest matching path on a segment boundary, then the most specific matching query. Details, create and edit routes inherit the matching item. It checks permissions after matching so a denied route cannot inherit a broader grant. AdminShell renders the same filtered items in both locations. Groups with multiple configured destinations get a scrolling bar even when only one is authorized. NetworkFrame retains Network's query client and styling. Pages should not add another bar.
 
 Run `node --experimental-strip-types --test tests/admin-navigation.test.mjs` on Node 22 and `npx playwright test network.spec.ts` to check routing, permissions, link order and mobile navigation.
+
+### User permissions
+
+Merge and release the [backend authorization update and migration 137](https://github.com/Wraplink/backend/blob/main/docs/admin-rbac.md) first. That document maps every sidebar resource to its operations. The web app needs the exact-user lookup and atomic assignment endpoint. No new deployment variables are required.
+
+In Users → Permissions, choose a listed administrator or load an exact user UUID. The list excludes protected accounts. The checkboxes show direct assignments. Inherited rows come from other grants such as the legacy section bundles. Remove the parent grant to remove inherited access. Mailbox permissions and feature availability still apply. Independent payment and discount roles limit which grants an access administrator may change.
+
+Search in English, Persian or by key. Group and global selection include filtered rows. Reset restores the loaded assignment, Cancel closes the editor, and Save opens a confirmation of all direct changes. A concurrent edit rejects the entire save. Reload the account before retrying. Server authorization is checked on every request. The shell refreshes capabilities on navigation and window focus.
+
+Keep [the ordered resource matrix](src/components/admin/permissionMatrix.ts), [navigation and inheritance](src/components/admin/adminNavigation.ts) and the backend catalog in sync. Update both authenticated route trees. The legacy DNS editor shares the domain policy gate. Proxy and blocked networks have dedicated routes for staff without broader network grants. Run the navigation test above and `npx playwright test admin-rbac.spec.ts network.spec.ts`.

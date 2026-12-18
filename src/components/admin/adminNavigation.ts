@@ -42,12 +42,101 @@ function item(
   };
 }
 export type AdminItem = ReturnType<typeof item>;
+export const inherited: Partial<Record<AdminCapability, AdminCapability[]>> = {
+  payment_review: ["receipts_view", "receipts_decide", "wallet_decide"],
+  discount_admin: [
+    "discounts_view",
+    "discounts_create",
+    "discounts_disable",
+    "discounts_email",
+  ],
+  receipts_decide: ["receipts_view"],
+  wallet_decide: ["receipts_view"],
+  discounts_create: ["discounts_view"],
+  discounts_disable: ["discounts_view"],
+  discounts_email: ["discounts_view"],
+  plans: ["plans_view", "plans_save", "plans_retire"],
+  starter_plans: ["starter_view", "starter_create", "starter_update"],
+  support: ["tickets_view", "tickets_reply", "tickets_status"],
+  contact_messages: ["contacts_view", "contacts_update"],
+  authentication: ["auth_view", "auth_update"],
+  network_manage: [
+    "network_monitor",
+    "sessions_disconnect",
+    "dns_clear",
+    "nodes_delete",
+    "ip_release",
+    "lifecycle_manage",
+    "usage_reconcile",
+    "proxy_update",
+    "proxy_revoke",
+  ],
+  network_monitor: ["sessions_view", "dns_view", "proxy_view"],
+  domains_save: ["domains_view"],
+  domains_delete: ["domains_view"],
+  domain_policies: [
+    "domains_view",
+    "domains_save",
+    "domains_delete",
+    "protection_view",
+    "protection_manage",
+    "blocked_manage",
+  ],
+  payment_methods: [
+    "methods_view",
+    "methods_update",
+    "cards_create",
+    "cards_update",
+  ],
+  email_notifications: [
+    "email_view",
+    "email_settings",
+    "email_test",
+    "email_publish",
+    "email_message",
+  ],
+  plans_save: ["plans_view"],
+  plans_retire: ["plans_view"],
+  starter_create: ["starter_view"],
+  starter_update: ["starter_view"],
+  tickets_reply: ["tickets_view"],
+  tickets_status: ["tickets_view"],
+  contacts_update: ["contacts_view"],
+  auth_update: ["auth_view"],
+  sessions_disconnect: ["sessions_view"],
+  dns_clear: ["dns_view"],
+  nodes_delete: ["network_monitor"],
+  ip_release: ["network_monitor"],
+  lifecycle_manage: ["network_monitor"],
+  usage_reconcile: ["network_monitor"],
+  proxy_update: ["proxy_view"],
+  proxy_revoke: ["proxy_view"],
+  protection_manage: ["protection_view"],
+  blocked_manage: [],
+  methods_update: ["methods_view"],
+  cards_create: ["methods_view"],
+  cards_update: ["methods_view"],
+  email_settings: ["email_view"],
+  email_test: ["email_view"],
+  email_publish: ["email_view"],
+  email_message: ["email_view"],
+};
+export function effectiveGrants(direct: readonly AdminCapability[]) {
+  const result = new Set(direct);
+  for (const grant of result)
+    for (const child of inherited[grant] ?? []) result.add(child);
+  if (result.size) result.add("dashboard_view");
+  return result;
+}
+
 export const adminGroups = [
   {
     icon: LayoutDashboard,
     en: "Overview",
     fa: "نمای کلی",
-    items: [item("", LayoutDashboard, "Admin Home", "خانه مدیریت")],
+    items: [
+      item("", LayoutDashboard, "Admin Home", "خانه مدیریت", "dashboard_view"),
+    ],
   },
   {
     icon: Users,
@@ -56,13 +145,7 @@ export const adminGroups = [
     items: [
       item("users", Users, "User management", "مدیریت کاربران", "users"),
       item("access", KeyRound, "Permissions", "مجوزها", "access"),
-      item(
-        "authentication",
-        Lock,
-        "Authentication",
-        "احراز هویت",
-        "authentication",
-      ),
+      item("authentication", Lock, "Authentication", "احراز هویت", "auth_view"),
     ],
   },
   {
@@ -82,7 +165,7 @@ export const adminGroups = [
         Receipt,
         "Payment reviews",
         "بررسی پرداخت‌ها",
-        "payment_review",
+        "receipts_view",
       ),
     ],
   },
@@ -91,13 +174,13 @@ export const adminGroups = [
     en: "Plans",
     fa: "پلن‌ها",
     items: [
-      item("plans", Layers, "Plan management", "مدیریت پلن‌ها", "plans"),
+      item("plans", Layers, "Plan management", "مدیریت پلن‌ها", "plans_view"),
       item(
         "starter-plans",
         Gift,
         "Starter plans",
         "پلن‌های شروع رایگان",
-        "starter_plans",
+        "starter_view",
       ),
     ],
   },
@@ -119,14 +202,14 @@ export const adminGroups = [
         Users,
         "Online users",
         "کاربران آنلاین",
-        "network_monitor",
+        "sessions_view",
       ),
       item(
         "network/dns-queries",
         Activity,
         "DNS queries",
         "درخواست‌های DNS",
-        "network_monitor",
+        "dns_view",
       ),
       item(
         "network/infrastructure",
@@ -135,19 +218,27 @@ export const adminGroups = [
         "عامل‌ها و زیرساخت",
         "network_monitor",
       ),
+      item("network/proxy", Server, "Proxy", "پروکسی", "proxy_view"),
+      item(
+        "network/blocked",
+        ShieldCheck,
+        "Blocked networks",
+        "شبکه‌های مسدود",
+        "blocked_manage",
+      ),
       item(
         "domain-policies",
         SlidersHorizontal,
         "Domain policies",
         "سیاست‌های دامنه",
-        "domain_policies",
+        "domains_view",
       ),
       item(
         "network/content-protection",
         ShieldCheck,
         "Content protection",
         "محافظت محتوا",
-        "domain_policies",
+        "protection_view",
       ),
     ],
   },
@@ -161,14 +252,14 @@ export const adminGroups = [
         Ticket,
         "Support tickets",
         "تیکت‌های پشتیبانی",
-        "support",
+        "tickets_view",
       ),
       item(
         "contact-messages",
         MessageSquare,
         "Contact messages",
         "پیام‌های تماس",
-        "contact_messages",
+        "contacts_view",
       ),
     ],
   },
@@ -198,21 +289,21 @@ export const adminGroups = [
         MailCheck,
         "Email notifications",
         "اعلان‌های ایمیلی",
-        "email_notifications",
+        "email_view",
       ),
       item(
         "payment-methods",
         CreditCard,
         "Payment methods",
         "روش‌های پرداخت",
-        "payment_methods",
+        "methods_view",
       ),
       item(
         "discounts",
         BadgePercent,
         "Discounts",
         "تخفیف‌ها",
-        "discount_admin",
+        "discounts_view",
       ),
     ],
   },
@@ -236,9 +327,11 @@ export function adminNavigation(
   search: Pick<URLSearchParams, "get">,
   caps: readonly AdminCapability[],
 ) {
+  const effective = effectiveGrants(caps);
   const path = pathname
     .replace(/^\/(?:en\/|fa\/)?admin(?:\/|$)/, "")
-    .replace(/\/+$/, "");
+    .replace(/\/+$/, "")
+    .replace(/^dns\/domains$/, "domain-policies");
   // Match before filtering so restricted children cannot fall back to an allowed ancestor.
   const current = routes.find(
     ({ slug, params }) =>
@@ -250,7 +343,7 @@ export function adminNavigation(
       ...group,
       hasSubmenus: group.items.length > 1,
       items: group.items.filter((entry) =>
-        entry.permissions.every((permission) => caps.includes(permission)),
+        entry.permissions.every((permission) => effective.has(permission)),
       ),
     }))
     .filter((group) => group.items.length);

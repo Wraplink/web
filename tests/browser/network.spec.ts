@@ -94,10 +94,10 @@ for (const [locale, theme, width] of [
     await page.goto("/" + locale + "/admin/network");
     const center = page.locator(".network-center");
     const links = center.locator("nav").first().getByRole("link");
-    await expect(links).toHaveCount(6);
+    await expect(links).toHaveCount(8);
     const destinations = (nodes: Element[]) =>
       nodes.map((node) => node.getAttribute("href"));
-    await expect(page.locator(".opsSub")).toHaveCount(6);
+    await expect(page.locator(".opsSub")).toHaveCount(8);
     expect(await links.evaluateAll(destinations)).toEqual(
       await page.locator(".opsSub").evaluateAll(destinations),
     );
@@ -119,7 +119,7 @@ for (const [locale, theme, width] of [
       path: info.outputPath("overview-" + width + ".png"),
       fullPage: true,
     });
-    for (const index of [1, 2, 3, 4, 5, 0]) {
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 0]) {
       await links.nth(index).click();
       await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
       await expect(center.locator("main")).toBeVisible();
@@ -155,7 +155,7 @@ for (const [locale, theme, width] of [
           await expect(center.locator("details[open]")).toContainText("SNI 10");
         }
       }
-      if (index === 4 && width === 1360) {
+      if (index === 6 && width === 1360) {
         const request = page.waitForRequest((r) =>
           r.url().includes("protocol=udp"),
         );
@@ -172,7 +172,7 @@ for (const [locale, theme, width] of [
       await expect(center.getByRole("alert")).toBeVisible();
       await expect(center.getByText("270", { exact: true })).toHaveCount(0);
       await page.goBack();
-      await expect(links.nth(5)).toHaveAttribute("aria-current", "page");
+      await expect(links.nth(7)).toHaveAttribute("aria-current", "page");
     }
   });
 }

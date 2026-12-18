@@ -6,10 +6,10 @@ import {
   adminNavigation,
 } from "../src/components/admin/adminNavigation.ts";
 
-const all = adminGroups.flatMap((group) =>
+const navigationCaps = adminGroups.flatMap((group) =>
   group.items.flatMap((item) => item.permissions),
 );
-function resolve(route, caps = all) {
+function resolve(route, caps = navigationCaps) {
   const url = new URL(route, "https://example.org");
   return adminNavigation(url.pathname, url.searchParams, caps);
 }
@@ -59,8 +59,10 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "network/online-users",
     "network/dns-queries",
     "network/infrastructure",
+    "network/proxy",
   ]);
   assert.deepEqual(paths("/admin/domain-policies", ["domain_policies"]), [
+    "network/blocked",
     "domain-policies",
     "network/content-protection",
   ]);
@@ -71,4 +73,48 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
   assert.deepEqual(paths("/admin/mail", ["mail_center"]), ["mail"]);
   for (const cap of ["mail_manage", "mail_center"])
     assert.equal(paths("/admin/mail?manage=1", [cap]), undefined);
+});
+
+import {
+  all,
+  resources,
+  toggle,
+  descriptions,
+  assigned,
+} from "../src/components/admin/permissionMatrix.ts";
+import { effectiveGrants } from "../src/components/admin/adminNavigation.ts";
+test("matrix covers unique assignable resources without access or accidental escalation", () => {
+  assert.equal(new Set(all).size, all.length);
+  assert.deepEqual(new Set(all), new Set(Object.keys(descriptions)));
+  assert(!all.includes("access"));
+  for (const group of adminGroups)
+    for (const item of group.items)
+      if (item.path !== "access") assert(resources[item.path]);
+  assert.deepEqual(toggle(toggle([], all), all), []);
+  assert.deepEqual(
+    toggle(["users", "plans_view"], ["plans_view", "plans_save"]),
+    ["users", "plans_view", "plans_save"],
+  );
+  assert.deepEqual(
+    assigned({
+      sections: ["users"],
+      paymentReview: true,
+      discountAdmin: false,
+    }),
+    ["users", "payment_review"],
+  );
+  assert(effectiveGrants(["network_manage"]).has("proxy_revoke"));
+  assert(!effectiveGrants(["proxy_update"]).has("proxy_revoke"));
+  assert(!effectiveGrants(["tickets_view"]).has("tickets_reply"));
+  assert(!resolve("/admin/network/online-users", ["proxy_view"]).active);
+  assert(resolve("/fa/admin/network/proxy", ["proxy_update"]).active);
+  assert(!resolve("/admin/access", ["users"]).active);
+  assert(resolve("/admin/dns/domains", ["domain_policies"]).active);
+  assert(!resolve("/admin", []).active);
+});
+test("independent finance roles do not flow from general administration", () => {
+  assert(!effectiveGrants(["access"]).has("wallet_decide"));
+  assert(!effectiveGrants(["receipts_view"]).has("receipts_decide"));
+  assert(effectiveGrants(["discount_admin"]).has("discounts_create"));
+  assert(!effectiveGrants(["discounts_email"]).has("discounts_create"));
 });

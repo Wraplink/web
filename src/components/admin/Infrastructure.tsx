@@ -107,7 +107,7 @@ function fullRouteStatus(
 }
 export default function Infrastructure() {
   const permissions = useAdminCapabilities();
-  const canManage = permissions.includes("network_manage");
+  const canManage = permissions.includes("nodes_delete");
   const locale = useLocale();
   const t = useTranslations("Network");
   const dns = useReading<{ nodes: DNSNode[] }>("dns-controls");
@@ -748,9 +748,9 @@ export default function Infrastructure() {
         {!error && !loading && !visibleRouteIPs.length && <p>{t("empty")}</p>}
         {pager(visibleRouteIPs.length, ipCurrent, setIpPage)}
       </section>
-      <AdminProxyNodes key={proxyVersion} canManage={canManage} />
-      <AdminIPReservations canRelease={canManage} />
-      {canManage && <ConnectionLifecycle />}
+      <AdminProxyNodes key={proxyVersion} canManage={permissions.includes("proxy_update")} />
+      <AdminIPReservations canRelease={permissions.includes("ip_release")} />
+      {permissions.includes("lifecycle_manage") && <ConnectionLifecycle />}
       <Link
         href="/admin"
         locale={locale}
