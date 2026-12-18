@@ -8,6 +8,13 @@ for (const locale of ["en", "fa"]) {
       if (fa) await page.setViewportSize({ width: 390, height: 844 });
       const state = {
         generation: 1,
+        social_catalog: {
+          version: 1,
+          apps: [
+            { id: "telegram", name: "Telegram" },
+            { id: "signal", name: "Signal" },
+          ],
+        },
         settings: { enabled: false, modes: {} },
         source: "",
         approved_sources: ["fixture"],
@@ -52,15 +59,25 @@ for (const locale of ["en", "fa"]) {
         });
       });
       const theme = fa ? "arctic-frost" : "neon-purple";
-      await page.addInitScript((id) => localStorage.setItem("wraplink-theme", id), theme);
+      await page.addInitScript(
+        (id) => localStorage.setItem("wraplink-theme", id),
+        theme,
+      );
       await page.goto("/" + locale + "/admin/network/content-protection");
       await expect(page.getByText(/node-a/)).toBeVisible();
-      await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme", theme);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-wraplink-theme",
+        theme,
+      );
       await expect(page.locator("button[aria-pressed=true]").first()).toHaveCSS(
-        "background-color", fa ? "rgb(0, 119, 255)" : "rgb(168, 85, 247)",
+        "background-color",
+        fa ? "rgb(0, 119, 255)" : "rgb(168, 85, 247)",
       );
       await page.getByText(fa ? "مدیریت منبع" : "Manage source").click();
-      await expect(page.getByRole("combobox")).toHaveCSS("color-scheme", fa ? "light" : "dark");
+      await expect(page.getByRole("combobox")).toHaveCSS(
+        "color-scheme",
+        fa ? "light" : "dark",
+      );
       await page.getByRole("combobox").selectOption("fixture");
       await page.getByText(fa ? "ذخیره منبع" : "Save source").click();
       await page.getByText(fa ? "همگام‌سازی دستی" : "Sync now").click();
@@ -71,6 +88,9 @@ for (const locale of ["en", "fa"]) {
       await page
         .getByLabel(fa ? "محافظت در این حالت" : "Protect this mode")
         .check();
+      await page.getByRole("searchbox").fill("tele");
+      await expect(page.getByLabel("Signal", { exact: true })).toHaveCount(0);
+      await page.getByLabel("Telegram", { exact: true }).check();
       await page
         .getByLabel(fa ? "دامنه‌های بزرگسالان" : "Adult domains")
         .check();
@@ -82,7 +102,13 @@ for (const locale of ["en", "fa"]) {
         .poll(() => state.settings)
         .toMatchObject({
           enabled: true,
-          modes: { developer: { adult: true, deny: ["blocked.test"] } },
+          modes: {
+            developer: {
+              social: ["telegram"],
+              adult: true,
+              deny: ["blocked.test"],
+            },
+          },
         });
       expect(
         await page.evaluate(
