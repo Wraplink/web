@@ -1,4 +1,5 @@
 "use client";
+import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
 
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -53,6 +54,8 @@ function ContactList({
   initial: string;
   day: boolean;
 }) {
+ const caps=useAdminCapabilities();
+
   const fa = locale === "fa",
     t = (en: string, ir: string) => (fa ? ir : en);
   const labels: Record<Status, string> = {
@@ -279,7 +282,7 @@ function ContactList({
                 aria-label={t("Status for ", "وضعیت ") + item.subject}
                 className={control + " max-w-full"}
                 defaultValue={item.status}
-                disabled={save.isPending}
+                disabled={!caps.includes("contacts_update")||save.isPending}
               >
                 {statuses.map((s) => (
                   <option key={s} value={s}>
@@ -288,7 +291,7 @@ function ContactList({
                 ))}
               </select>
               <button
-                disabled={save.isPending || list.isFetching}
+                disabled={!caps.includes("contacts_update")||save.isPending || list.isFetching}
                 className={control}
               >
                 {t("Save status", "ذخیره وضعیت")}

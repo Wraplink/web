@@ -1,4 +1,5 @@
 "use client";
+import {useAdminCapabilities} from "./adminCapabilities";
 import { Link } from "@/i18n/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -45,6 +46,7 @@ function configuredConnectionModes(policy: DomainPolicy) {
 }
 
 export default function AdminDomainPoliciesContent() {
+ const caps=useAdminCapabilities();
   const t = useTranslations("Network");
   const [protocolFilter, setProtocolFilter] = useState("");
   const locale = useLocale();
@@ -258,12 +260,12 @@ export default function AdminDomainPoliciesContent() {
           ? "سیاست‌های تفکیک دامنه"
           : "Domain resolution policies"}
       </h1>
-      <Link
+      {caps.includes("protection_view")&&<Link
         href="/admin/network/content-protection"
         className="text-cyan-300 underline"
       >
         {locale === "fa" ? "محافظت از محتوا" : "Content Protection"}
-      </Link>
+      </Link>}
 
       {listFailed && <p role="alert">{t("stale")}</p>}
       {error && (
@@ -275,7 +277,7 @@ export default function AdminDomainPoliciesContent() {
         <p className="mt-2 text-sm text-gray-400">
           {t("revision")} {policiesLoading || listFailed ? "—" : revision}
         </p>
-        <form
+        {caps.includes("domains_save")&&<form
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -401,7 +403,7 @@ export default function AdminDomainPoliciesContent() {
               {saving ? t("saving") : t("save")}
             </button>
           </div>
-        </form>
+        </form>}
         {message && (
           <p role="status" className="mt-3 text-green-400">
             {message}
@@ -571,14 +573,14 @@ export default function AdminDomainPoliciesContent() {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => edit(p)}
+                        disabled={!caps.includes("domains_save")} onClick={() => edit(p)}
                         className="rounded border px-3 py-1"
                       >
                         {t("edit")}
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeleteTarget(p.domain)}
+                        disabled={!caps.includes("domains_delete")} onClick={() => setDeleteTarget(p.domain)}
                         className="rounded border border-red-400/40 px-3 py-1 text-red-300"
                       >
                         {t("delete")}
@@ -675,7 +677,7 @@ export default function AdminDomainPoliciesContent() {
           </div>
         </div>
       )}
-      <ProxyBlockedNetworks />
+      {caps.includes("blocked_manage")&&<ProxyBlockedNetworks />}
       <Link href="/admin" className="mt-8 inline-block text-cyan-300">
         {locale === "fa" ? "بازگشت به مدیریت" : "Back to admin overview"}
       </Link>

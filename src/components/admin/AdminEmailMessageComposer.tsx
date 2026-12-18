@@ -1,10 +1,12 @@
 "use client";
+import {useAdminCapabilities} from "./adminCapabilities";
 import {useRef,useState} from "react";
 import {apiClient} from "@/lib/api/client";
 
 type Customer={id:string;email:string;name:string;status:string;emailVerified:boolean};
 const empty={userId:"",subjectFa:"",bodyFa:"",subjectEn:"",bodyEn:""};
 export default function AdminEmailMessageComposer({fa,onPublished}:{fa:boolean;onPublished:()=>Promise<void>}){
+ const canSearch=useAdminCapabilities().includes("users");
  const [draft,setDraft]=useState(empty);
  const [query,setQuery]=useState("");
  const [customers,setCustomers]=useState<Customer[]>([]);
@@ -12,10 +14,10 @@ export default function AdminEmailMessageComposer({fa,onPublished}:{fa:boolean;o
  const [searchNotice,setSearchNotice]=useState("");
  const [selected,setSelected]=useState<Customer|null>(null);
  async function searchCustomers(){
- if(searching||busy||query.trim().length<2)return;
+ if(!canSearch||searching||busy||query.trim().length<2)return;
  setSearching(true);setSearchNotice("");setCustomers([]);
  try{
- const result=await apiClient.get<{users:Customer[]}>("/api/v1/admin/users?limit=50&search="+encodeURIComponent(query.trim()));
+ const result=await apiClient.get<{users:Customer[]}>("/api/v1/admin/access/users?limit=50&search="+encodeURIComponent(query.trim()));
  setCustomers(result.data.users);
  if(!result.data.users.length)setSearchNotice(fa?"کاربری یافت نشد.":"No customers found.");
  }catch{setSearchNotice(fa?"جستجو ناموفق بود. دسترسی مدیریت کاربران را بررسی کنید.":"Search failed. Check user-directory permissions.");}
@@ -50,7 +52,7 @@ export default function AdminEmailMessageComposer({fa,onPublished}:{fa:boolean;o
  <p className="text-sm text-gray-400">{fa?"ارسال ایمیل تابع تنظیمات اعلان کاربر و مدیر است.":"Delivery respects administrator and customer email preferences."}</p>
  <div className="space-y-2">
  <label className="block space-y-1"><span>{fa?"جستجوی کاربر با نام یا ایمیل":"Find customer by name or email"}</span><input className={field} maxLength={100} disabled={busy||searching} value={query} onChange={e=>{setQuery(e.target.value);setCustomers([]);setSearchNotice("")}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void searchCustomers()}}}/></label>
- <button className={button} disabled={busy||searching||query.trim().length<2} onClick={()=>void searchCustomers()}>{searching?(fa?"در حال جستجو…":"Searching…"):(fa?"جستجو":"Search")}</button>
+ <button className={button} disabled={!canSearch||busy||searching||query.trim().length<2} onClick={()=>void searchCustomers()}>{searching?(fa?"در حال جستجو…":"Searching…"):(fa?"جستجو":"Search")}</button>
  {searchNotice&&<p role="status" className="text-sm text-gray-400">{searchNotice}</p>}
  {customers.length>0&&<div className="max-h-64 space-y-2 overflow-auto rounded-lg border border-white/15 p-2">{customers.map(c=>{
  const eligible=c.status==="active"&&c.emailVerified;

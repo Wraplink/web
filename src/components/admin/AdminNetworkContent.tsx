@@ -86,7 +86,7 @@ export function Traffic() {
 
 export default function AdminNetworkContent() {
   const t = useTranslations("Network");
-  const canProtect = useAdminCapabilities().includes("domain_policies");
+  const canProtect = useAdminCapabilities().includes("protection_view");
   const dns = useReading<{ nodes: DNSNode[] }>("dns-controls");
   const agents = useReading<{ agents: EdgeAgent[] }>("agents");
   const queries = useReading<{ total: number }>(

@@ -1,4 +1,5 @@
 "use client";
+import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
@@ -86,6 +87,8 @@ const primary =
   "rounded-lg bg-primary px-5 py-2 font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-50";
 
 export default function ContentProtection() {
+ const caps=useAdminCapabilities();
+
   const fa = useLocale() === "fa";
   const tr = (en: string, faText: string) => (fa ? faText : en);
   const [status, setStatus] = useState<Status>();
@@ -229,7 +232,7 @@ export default function ContentProtection() {
         </p>
       )}
       <p role="status">{message}</p>
-      <fieldset disabled={busy} className={card}>
+      <fieldset disabled={!caps.includes("protection_manage") || busy} className={card}>
         <label className="flex items-center gap-3 text-lg font-bold">
           <input
             type="checkbox"
@@ -453,14 +456,14 @@ export default function ContentProtection() {
         <div className="flex flex-wrap gap-3">
           <button
             className={button}
-            disabled={busy || !!draft}
+            disabled={!caps.includes("protection_manage") || busy || !!draft}
             onClick={() => dialog.current?.showModal()}
           >
             {tr("Manage source", "مدیریت منبع")}
           </button>
           <button
             className={button}
-            disabled={busy || !!draft || !status.source}
+            disabled={!caps.includes("protection_manage") || busy || !!draft || !status.source}
             onClick={() => void submit("sync", {})}
           >
             {tr("Sync now", "همگام‌سازی دستی")}
@@ -518,7 +521,7 @@ export default function ContentProtection() {
               />
             </label>
             <div className="flex gap-3">
-              <button className={primary} disabled={busy}>
+              <button className={primary} disabled={!caps.includes("protection_manage") || busy}>
                 {tr("Save source", "ذخیره منبع")}
               </button>
               <button
@@ -535,7 +538,7 @@ export default function ContentProtection() {
             .filter((s) => s.id !== status.active_id)
             .map((s) => (
               <button
-                disabled={busy}
+                disabled={!caps.includes("protection_manage") || busy}
                 className={button + " mt-3 block"}
                 key={s.id}
                 onClick={() => {

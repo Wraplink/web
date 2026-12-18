@@ -145,10 +145,10 @@ function Chart({
 }
 const shortcuts = [
   ["users", "users", "Manage users", "مدیریت کاربران"],
-  ["plans", "plans", "Create plan", "ایجاد پلن"],
+  ["plans_save", "plans", "Create plan", "ایجاد پلن"],
   ["orders", "orders?queue=pending", "Pending orders", "سفارش‌های در انتظار"],
-  ["payment_review", "payment-reviews", "Review payments", "بررسی پرداخت‌ها"],
-  ["support", "support?status=open", "Open tickets", "تیکت‌های باز"],
+  ["receipts_view", "payment-reviews", "Review payments", "بررسی پرداخت‌ها"],
+  ["tickets_view", "support?status=open", "Open tickets", "تیکت‌های باز"],
   ["mail_center", "mail", "Inbox", "صندوق ورودی"],
   [
     "network_monitor",
@@ -156,7 +156,7 @@ const shortcuts = [
     "Manage agents",
     "مدیریت عامل‌ها",
   ],
-  ["discount_admin", "discounts", "Create discount", "ایجاد تخفیف"],
+  ["discounts_create", "discounts", "Create discount", "ایجاد تخفیف"],
 ] as const;
 export default function AdminHome({ locale }: { locale: string }) {
   const fa = locale === "fa",

@@ -24,7 +24,7 @@ export type Session = {
 type Command = {commandId: string; status: string; errorCode?: string};
 
 export default function AdminOnlineUsersContent() {
-  const canManage = useAdminCapabilities().includes("network_manage");
+  const canManage = useAdminCapabilities().includes("sessions_disconnect");
   const locale = useLocale();
   const fa = locale === "fa";
   const bytes = new Intl.NumberFormat(locale, {style: "unit", unit: "megabyte", maximumFractionDigits: 2});

@@ -1,250 +1,417 @@
 "use client";
+import { useState, useEffect } from "react";
+import { useAdminCapabilities } from "./adminCapabilities";
+import { useLocale } from "next-intl";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  adminPermissions,
+  saveAdminPermissions,
+  type AdminPermission,
+  type GrantableAdminPermission as Grant,
+} from "@/lib/api/admin";
+import { adminGroups, effectiveGrants, inherited } from "./adminNavigation";
+import {
+  all,
+  assigned,
+  descriptions,
+  resources,
+  toggle,
+} from "./permissionMatrix";
 
-import {useEffect, useRef, useState} from "react";
-import {useLocale} from "next-intl";
-import {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
-import {adminPermissions, updateAdminPermission, type AdminPermission, type GrantableAdminPermission} from "@/lib/api/admin";
-
-const grantOptions: {id: GrantableAdminPermission; en: string; fa: string}[] = [
-  {id: "payment_review", en: "Review payments", fa: "بررسی پرداخت‌ها"},
-  {id: "payment_methods", en: "Manage payment methods", fa: "مدیریت روش‌های پرداخت"},
-  {id: "discount_admin", en: "Manage discounts", fa: "مدیریت تخفیف‌ها"},
-  {id: "plans", en: "Manage plans", fa: "مدیریت پلن‌ها"},
-  {id: "starter_plans", en: "Manage starter plans", fa: "مدیریت پلن‌های شروع رایگان"},
-  {id: "support", en: "Reply to and manage support tickets", fa: "پاسخ‌گویی و مدیریت تیکت‌ها"},
-  {id: "contact_messages", en: "View contact messages", fa: "مشاهده پیام‌های تماس"},
-  {id: "network_monitor", en: "Monitor network (read-only)", fa: "پایش شبکه (فقط خواندنی)"},
-  {id: "network_manage", en: "Manage network (includes monitoring)", fa: "مدیریت شبکه (شامل پایش)"},
-  {id: "domain_policies", en: "Manage domain policies", fa: "مدیریت سیاست‌های دامنه"},
-  {id: "users", en: "View user directory", fa: "مشاهده فهرست کاربران"},
-  {id: "orders", en: "View orders", fa: "مشاهده سفارش‌ها"},
-  {id: "email_notifications", en: "Manage email notifications", fa: "مدیریت اعلان‌های ایمیلی"},
-  {id:"mail_center",en:"Open Mail Center",fa:"دسترسی به مرکز ایمیل"},
-  {id:"mail_manage",en:"Manage mail accounts",fa:"مدیریت حساب‌های ایمیل"},
-  {id:"mail_delete",en:"Retire mail accounts",fa:"حذف حساب‌های ایمیل"},
-  {id: "authentication", en: "Manage Google sign-in settings", fa: "مدیریت تنظیمات ورود با گوگل"},
-];
-
-type PermissionOption = typeof grantOptions[number];
-
-type PermissionChange = {
-  userId: string;
-  options: PermissionOption[];
-  enabled: boolean;
-};
-
-function hasGrant(user: AdminPermission, permission: GrantableAdminPermission) {
-  if (permission === "payment_review") return user.paymentReview;
-  if (permission === "discount_admin") return user.discountAdmin;
-  return user.sections.includes(permission);
-}
-
-function PermissionChecklist({
-  label, options, selected, disabled, fa, onToggle,
+const control =
+  "rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-50";
+function Bulk({
+  ids,
+  value,
+  label,
+  onChange,
 }: {
+  ids: Grant[];
+  value: Grant[];
   label: string;
-  options: PermissionOption[];
-  selected: GrantableAdminPermission[];
-  disabled: boolean;
-  fa: boolean;
-  onToggle: (id: GrantableAdminPermission) => void;
+  onChange: (value: Grant[]) => void;
 }) {
+  const count = ids.filter((id) => value.includes(id)).length;
   return (
-    <fieldset disabled={disabled} className="min-w-0">
-      <legend className="mb-2 text-sm font-semibold">{label}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {options.map(option => (
-          <label key={option.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-white/15 px-3 py-2 text-sm has-checked:border-cyan-400/60 has-checked:bg-cyan-500/10 has-disabled:opacity-60">
-            <input
-              type="checkbox"
-              checked={selected.includes(option.id)}
-              onChange={() => onToggle(option.id)}
-              className="size-4 shrink-0 accent-cyan-500"
-            />
-            {fa ? option.fa : option.en}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium">
+      <input
+        type="checkbox"
+        className="size-4 accent-primary"
+        checked={count === ids.length}
+        ref={(el) => {
+          if (el) el.indeterminate = count > 0 && count < ids.length;
+        }}
+        onChange={() => onChange(toggle(value, ids))}
+      />
+      {label}{" "}
+      <bdi>
+        {count}/{ids.length}
+      </bdi>
+    </label>
   );
 }
-
-function togglePermission(selected: GrantableAdminPermission[], id: GrantableAdminPermission) {
-  return selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id];
-}
-
 export default function AdminAccessContent() {
-  const fa = useLocale() === "fa";
-  const [users, setUsers] = useState<AdminPermission[]>([]);
-  const [target, setTarget] = useState("");
-  const [grants, setGrants] = useState<GrantableAdminPermission[]>([]);
-  const [revocations, setRevocations] = useState<Record<string, GrantableAdminPermission[]>>({});
-  const [failures, setFailures] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pendingChange, setPendingChange] = useState<PermissionChange | null>(null);
-  const targetInput = useRef<HTMLInputElement>(null);
-  const grantLabel = fa ? "اعطای مجوزهای انتخاب‌شده" : "Grant selected permissions";
-  const revokeLabel = fa ? "لغو مجوزهای انتخاب‌شده" : "Revoke selected permissions";
-  const formatCount = new Intl.NumberFormat(fa ? "fa" : "en");
-  const loadError = fa ? "بارگذاری مجوزها ناموفق بود." : "Unable to load permissions.";
-
-  useEffect(() => {
-    let active = true;
-    adminPermissions().then(
-      result => { if (active) setUsers(result); },
-      () => { if (active) setError(loadError); },
+  const caps = useAdminCapabilities();
+  const allowed = (key: Grant) =>
+    (["payment_review", "discount_admin"] as const).every(
+      (role) =>
+        caps.includes(role) ||
+        (key !== role && !inherited[role]?.includes(key)),
     );
-    return () => { active = false; };
-  }, [loadError]);
-
-  async function confirmChange() {
-    if (!pendingChange || busy) return;
-    const {userId, options, enabled} = pendingChange;
-    setPendingChange(null);
+  const fa = useLocale() === "fa",
+    t = (en: string, ir: string) => (fa ? ir : en);
+  const [users, setUsers] = useState<AdminPermission[]>([]),
+    [user, setUser] = useState<AdminPermission>(),
+    [id, setId] = useState(""),
+    [value, setValue] = useState<Grant[]>([]),
+    [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [busy, setBusy] = useState(false),
+    [confirm, setConfirm] = useState(false),
+    [message, setMessage] = useState("");
+  const initial = user ? assigned(user) : [],
+    effective = effectiveGrants(value),
+    changes = all.filter(
+      (key) => initial.includes(key) !== value.includes(key),
+    ),
+    dirty = changes.length > 0;
+  const warning = t(
+    "Discard unsaved changes?",
+    "تغییرات ذخیره‌نشده کنار گذاشته شود؟",
+  );
+  useEffect(() => {
+    let live = true;
+    adminPermissions().then(
+      (rows) => {
+        if (live) setUsers(rows);
+      },
+      () => {
+        if (live)
+          setMessage(fa ? "خطا در دریافت فهرست" : "Unable to load accounts");
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [fa]);
+  useEffect(() => {
+    if (!dirty) return;
+    const unload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const navigate = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("a[href]") &&
+        !window.confirm(warning)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", unload);
+    document.addEventListener("click", navigate, true);
+    return () => {
+      window.removeEventListener("beforeunload", unload);
+      document.removeEventListener("click", navigate, true);
+    };
+  }, [dirty, warning]);
+  async function open(target: string) {
+    if (!target || busy || (dirty && !window.confirm(warning))) return;
     setBusy(true);
-    setError("");
-    setNotice("");
-    setFailures([]);
-    const succeeded = new Set<GrantableAdminPermission>();
-    const rejected: string[] = [];
+    setMessage("");
     try {
-      for (const option of options) {
-        try {
-          await updateAdminPermission(userId, option.id, enabled);
-          succeeded.add(option.id);
-        } catch (err) {
-          const detail = (err as {response?: {data?: {error?: string}}}).response?.data?.error;
-          const name = fa ? option.fa : option.en;
-          rejected.push(detail ? `${name} — ${detail}` : name);
-        }
-      }
-      if (enabled) {
-        setGrants(current => current.filter(id => !succeeded.has(id)));
-      } else {
-        setRevocations(current => ({
-          ...current,
-          [userId]: (current[userId] ?? []).filter(id => !succeeded.has(id)),
-        }));
-      }
-      if (succeeded.size) {
-        const count = formatCount.format(succeeded.size);
-        setNotice(fa ? `${count} مجوز به‌روزرسانی شد.` : `Permissions updated: ${count}.`);
-      }
-      setFailures(rejected);
-      await adminPermissions().then(setUsers, () => setError(loadError));
+      const [row] = await adminPermissions(target.trim());
+      if (!row || row.userId !== target.trim().toLowerCase()) throw Error();
+      setUser(row);
+      setValue(assigned(row));
+      setId(row.userId);
+    } catch {
+      setMessage(
+        t(
+          "Account not found, protected or unavailable.",
+          "حساب یافت نشد، محافظت‌شده یا در دسترس نیست.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
   }
-
-  return <main className="mx-auto max-w-5xl px-6 py-12">
-    <h1 className="text-3xl font-bold">{fa ? "مجوزهای مدیریت" : "Administrator permissions"}</h1>
-    <p className="my-4 text-gray-400">{fa ? "مجوزها را برای هر کاربر انتخاب کنید. تغییرات ثبت می‌شوند." : "Grant or revoke permissions for a user. Changes are audited."}</p>
-    {error && <p role="alert" className="mb-4 text-red-400">{error}</p>}
-    {notice && <p role="status" className="mb-4 text-green-300">{notice}</p>}
-    {failures.length > 0 && (
-      <div role="alert" className="mb-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-red-200">
-        <p>{fa ? "به‌روزرسانی این مجوزها ناموفق بود." : "These permissions could not be updated."}</p>
-        <ul className="mt-1 list-disc ps-5">{failures.map(message => <li key={message}>{message}</li>)}</ul>
-      </div>
-    )}
-    <form onSubmit={event => {
-      event.preventDefault();
-      const options = grantOptions.filter(option => grants.includes(option.id));
-      if (!busy && options.length && target.trim()) {
-        setPendingChange({userId: target.trim(), options, enabled: true});
-      }
-    }} className="mb-8 grid gap-4 rounded-xl border border-white/15 p-4">
-      <label className="grid gap-2 text-sm font-semibold">
-        {fa ? "شناسه کاربر" : "User UUID"}
-        <input ref={targetInput} dir="ltr" required disabled={busy} value={target} onChange={event => {
-          setTarget(event.target.value);
-          setGrants([]);
-        }} className="min-w-0 rounded-lg border border-white/25 bg-transparent p-3 font-normal" />
-      </label>
-      <PermissionChecklist
-        label={fa ? "مجوزهای قابل اعطا" : "Permissions to grant"}
-        options={grantOptions}
-        selected={grants}
-        disabled={busy}
-        fa={fa}
-        onToggle={id => setGrants(current => togglePermission(current, id))}
-      />
-      <button disabled={busy || !target.trim() || !grants.length} className="justify-self-start rounded-lg bg-cyan-700 px-4 py-2 font-medium disabled:opacity-50">
-        {grantLabel}{grants.length > 0 && ` (${formatCount.format(grants.length)})`}
-      </button>
-    </form>
-    <div className="space-y-3">
-      {users.map(user => {
-        const assigned = grantOptions.filter(option => hasGrant(user, option.id));
-        const selected = revocations[user.userId] ?? [];
-        const options = assigned.filter(option => selected.includes(option.id));
-        return (
-          <article key={user.userId} className="space-y-3 rounded-xl border border-white/15 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 font-semibold">
-                <bdi className="break-all">{user.email}</bdi>
-                <bdi dir="ltr" className="block break-all text-xs font-normal text-gray-400">{user.userId}</bdi>
-              </div>
-              <button type="button" disabled={busy} onClick={() => {
-                if (target !== user.userId) setGrants([]);
-                setTarget(user.userId);
-                targetInput.current?.focus();
-              }} className="rounded-lg border border-cyan-400/40 px-3 py-2 text-sm disabled:opacity-50">
-                {fa ? "انتخاب کاربر" : "Select user"}
-              </button>
-            </div>
-            {assigned.length > 0 && (
-              <>
-                <PermissionChecklist
-                  label={fa ? "مجوزهای فعلی" : "Current permissions"}
-                  options={assigned}
-                  selected={selected}
-                  disabled={busy}
-                  fa={fa}
-                  onToggle={id => setRevocations(current => ({
-                    ...current,
-                    [user.userId]: togglePermission(current[user.userId] ?? [], id),
-                  }))}
-                />
-                <button
-                  type="button"
-                  disabled={busy || !options.length}
-                  onClick={() => setPendingChange({userId: user.userId, options, enabled: false})}
-                  className="rounded-lg border border-red-400/50 px-3 py-2 text-sm font-medium text-red-200 disabled:opacity-50"
-                >
-                  {revokeLabel}{options.length > 0 && ` (${formatCount.format(options.length)})`}
-                </button>
-              </>
-            )}
-          </article>
+  async function save() {
+    if (!user || busy) return;
+    setBusy(true);
+    setConfirm(false);
+    try {
+      await saveAdminPermissions(user.userId, initial, value);
+      const row = {
+        ...user,
+        paymentReview: value.includes("payment_review"),
+        discountAdmin: value.includes("discount_admin"),
+        sections: value.filter(
+          (key) => key !== "payment_review" && key !== "discount_admin",
+        ),
+      };
+      setUser(row);
+      setUsers((old) => [
+        ...(value.length ? [row] : []),
+        ...old.filter((item) => item.userId !== row.userId),
+      ]);
+      setMessage(t("Permissions saved.", "مجوزها ذخیره شدند."));
+    } catch {
+      setMessage(
+        t(
+          "Save failed. Reload the account to check for concurrent changes.",
+          "ذخیره ناموفق بود. حساب را برای بررسی تغییرات هم‌زمان دوباره بارگذاری کنید.",
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const bulk = (ids: Grant[], label: string) => (
+    <Bulk ids={ids} label={label} value={value} onChange={setValue} />
+  );
+  const groups = adminGroups
+    .map((group) => {
+      const rows = group.items.map((item) => {
+        const ids: Grant[] = (
+          resources[item.path as keyof typeof resources] ?? []
+        ).filter(allowed);
+        const matches = ids.filter(
+          (key) =>
+            [group.en, group.fa, item.en, item.fa, key, ...descriptions[key]]
+              .join(" ")
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()) &&
+            (filter === "all" ||
+              (filter === "assigned"
+                ? value.includes(key)
+                : filter === "inherited"
+                  ? effective.has(key) && !value.includes(key)
+                  : !effective.has(key))),
         );
-      })}
-    </div>
-    <Dialog open={pendingChange !== null} onOpenChange={open => { if (!open) setPendingChange(null); }}>
-      <DialogContent dir={fa ? "rtl" : "ltr"} showCloseButton={false} className="border border-white/15 bg-slate-950 text-white">
-        {pendingChange && <>
+        return { item, ids, matches };
+      });
+      return {
+        group,
+        rows: rows.filter((row) => row.matches.length),
+        ids: rows.flatMap((row) => row.ids),
+      };
+    })
+    .filter((group) => group.rows.length);
+  return (
+    <main
+      dir={fa ? "rtl" : "ltr"}
+      className="mx-auto max-w-6xl space-y-5 p-4 text-foreground sm:p-8"
+    >
+      <h1 className="text-2xl font-bold">
+        {t("User permissions", "مجوزهای کاربران")}
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Only access administrators can edit assignments. Protected accounts are excluded.",
+          "فقط مدیران دسترسی می‌توانند مجوزها را ویرایش کنند. حساب‌های محافظت‌شده مستثنا هستند.",
+        )}
+      </p>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void open(id);
+        }}
+      >
+        <select
+          disabled={busy}
+          aria-label={t("Existing administrators", "مدیران فعلی")}
+          className={control + " max-w-full"}
+          value=""
+          onChange={(e) => void open(e.target.value)}
+        >
+          <option value="">{t("Choose administrator", "انتخاب مدیر")}</option>
+          {users.map((u) => (
+            <option key={u.userId} value={u.userId}>
+              {u.email}
+            </option>
+          ))}
+        </select>
+        <input
+          required
+          dir="ltr"
+          className={control + " min-w-0 flex-1"}
+          aria-label={t("User ID", "شناسه کاربر")}
+          placeholder={t("User ID (UUID)", "شناسه کاربر")}
+          value={id}
+          onChange={(e) => setId(e.target.value)}
+        />
+        <button disabled={busy} className={control}>
+          {t("Load account", "بارگذاری حساب")}
+        </button>
+      </form>
+      <div role="status">{message}</div>
+      {user && (
+        <fieldset className="min-w-0 space-y-3" disabled={busy}>
+          <legend className="mb-3 break-all font-semibold">
+            <bdi>{user.email}</bdi>
+          </legend>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              className={control + " min-w-0 flex-1"}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("Search permissions", "جستجوی مجوزها")}
+              aria-label={t("Search permissions", "جستجوی مجوزها")}
+            />
+            <select
+              className={control}
+              aria-label={t("Filter", "فیلتر")}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="all">{t("All", "همه")}</option>
+              <option value="assigned">{t("Assigned", "مستقیم")}</option>
+              <option value="inherited">{t("Inherited", "ارثی")}</option>
+              <option value="none">{t("No access", "بدون دسترسی")}</option>
+            </select>
+            {bulk(all.filter(allowed), t("Select all", "انتخاب همه"))}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Checkboxes edit direct grants. Inherited access comes from other grants. Bulk changes include filtered rows.",
+              "گزینه‌ها مجوز مستقیم را تغییر می‌دهند. دسترسی ارثی ناشی از سایر مجوزهاست. انتخاب گروهی شامل ردیف‌های فیلترشده است.",
+            )}
+          </p>
+          {!groups.length && <p>{t("No matches", "نتیجه‌ای یافت نشد")}</p>}
+          {groups.map(({ group, rows, ids }) => (
+            <details
+              key={group.en}
+              open
+              className="rounded-xl border border-border bg-card text-card-foreground"
+            >
+              <summary className="cursor-pointer p-4 font-semibold">
+                {t(group.en, group.fa)}{" "}
+                <bdi className="ms-2 text-sm text-muted-foreground">
+                  {ids.filter((key) => value.includes(key)).length}/{ids.length}
+                </bdi>
+              </summary>
+              <div className="px-4">
+                {bulk(ids, t("All in ", "همه در ") + t(group.en, group.fa))}
+              </div>
+              {rows.map(({ item, ids, matches }) => (
+                <div
+                  key={item.path}
+                  className="grid gap-2 border-t border-border p-4 md:grid-cols-[14rem_1fr]"
+                >
+                  <div>{bulk(ids, t(item.en, item.fa))}</div>
+                  <div className="grid gap-1">
+                    {matches.map((key) => (
+                      <label
+                        key={key}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm hover:bg-muted"
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-primary"
+                          checked={value.includes(key)}
+                          onChange={() => setValue(toggle(value, [key]))}
+                        />
+                        <span className="flex-1">
+                          {descriptions[key][fa ? 1 : 0]}
+                          <bdi className="block text-xs text-muted-foreground">
+                            {key}
+                          </bdi>
+                        </span>
+                        <span className="text-xs">
+                          {value.includes(key)
+                            ? t("Assigned", "مستقیم")
+                            : effective.has(key)
+                              ? t("Inherited", "ارثی")
+                              : "—"}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </details>
+          ))}
+          <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-lg">
+            <span className="me-auto text-sm" aria-live="polite">
+              {value.length} {t("assigned", "مستقیم")} · {effective.size}{" "}
+              {t("effective", "مؤثر")}{" "}
+              {dirty && t("· Unsaved changes", "· تغییرات ذخیره‌نشده")}
+            </span>
+            <button
+              className={control}
+              disabled={!dirty}
+              onClick={() => setValue(initial)}
+            >
+              {t("Reset", "بازنشانی")}
+            </button>
+            <button
+              className={control}
+              onClick={() => {
+                if (!dirty || window.confirm(warning)) {
+                  setUser(undefined);
+                  setValue([]);
+                  setId("");
+                  setMessage("");
+                }
+              }}
+            >
+              {t("Cancel", "انصراف")}
+            </button>
+            <button
+              className="rounded-lg bg-primary px-5 py-2 text-primary-foreground disabled:opacity-50"
+              disabled={!dirty}
+              onClick={() => setConfirm(true)}
+            >
+              {t("Save", "ذخیره")} ({changes.length})
+            </button>
+          </footer>
+        </fieldset>
+      )}
+      <Dialog open={confirm} onOpenChange={setConfirm}>
+        <DialogContent dir={fa ? "rtl" : "ltr"}>
           <DialogHeader>
             <DialogTitle>
-              {pendingChange.enabled ? (fa ? "مجوزها اعطا شوند؟" : "Grant these permissions?") : (fa ? "مجوزها لغو شوند؟" : "Revoke these permissions?")}
+              {t("Confirm access changes", "تأیید تغییرات دسترسی")}
             </DialogTitle>
-            <DialogDescription className="text-gray-300">
-              <bdi dir="ltr" className="mt-1 block break-all text-xs text-gray-400">{pendingChange.userId}</bdi>
+            <DialogDescription>
+              <bdi>{user?.email}</bdi> ·{" "}
+              {t(
+                "Changes apply on the next request.",
+                "تغییرات در درخواست بعدی اعمال می‌شوند.",
+              )}
             </DialogDescription>
           </DialogHeader>
-          <ul className="max-h-52 list-disc space-y-1 overflow-auto ps-5 text-sm text-gray-200">
-            {pendingChange.options.map(option => <li key={option.id}>{fa ? option.fa : option.en}</li>)}
+          <ul className="max-h-60 overflow-auto">
+            {changes.map((key) => (
+              <li key={key}>
+                {value.includes(key) ? t("Grant", "اعطا") : t("Revoke", "لغو")}{" "}
+                <bdi>{key}</bdi>
+              </li>
+            ))}
           </ul>
-          <DialogFooter className="border-white/15 bg-white/5">
-            <DialogClose className="rounded-lg border border-white/20 px-4 py-2">{fa ? "انصراف" : "Cancel"}</DialogClose>
-            <button type="button" onClick={() => void confirmChange()} className={`rounded-lg px-4 py-2 ${pendingChange.enabled ? "bg-cyan-700" : "bg-red-700"}`}>
-              {pendingChange.enabled ? grantLabel : revokeLabel}
+          <DialogFooter>
+            <DialogClose className={control}>
+              {t("Cancel", "انصراف")}
+            </DialogClose>
+            <button className={control} onClick={() => void save()}>
+              {t("Confirm changes", "تأیید تغییرات")}
             </button>
           </DialogFooter>
-        </>}
-      </DialogContent>
-    </Dialog>
-  </main>;
+        </DialogContent>
+      </Dialog>
+    </main>
+  );
 }

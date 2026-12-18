@@ -1,8 +1,11 @@
 "use client";
+import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
 import {useCallback,useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {changeTicketStatus,createTicket,getTicket,listTickets,replyTicket,type SupportTicket,type SupportMessage,type TicketStatus} from "@/lib/api/support";
 export default function SupportContent({admin=false,locale="en"}:{admin?:boolean;locale?:string}){
+ const caps=useAdminCapabilities();
+
  const fa=locale==="fa";
  const ticketFromNotification=useSearchParams().get("ticket");
  const [tickets,setTickets]=useState<SupportTicket[]>([]);
@@ -45,10 +48,10 @@ export default function SupportContent({admin=false,locale="en"}:{admin?:boolean
      <p className="mt-2 text-sm text-gray-400">{selected.category} · {selected.priority} priority · {selected.status}</p>
      {admin&&<p className="mt-2 text-sm">Customer: {selected.fullName} · {selected.email} · {selected.userId}</p>}
      {selected.orderNumber&&<p className="text-sm">Related order: WL-{selected.orderNumber}</p>}
-     {admin&&<div className="mt-4 flex flex-wrap gap-2">{(["open","pending","resolved","closed"] as TicketStatus[]).map(x=><button key={x} type="button" disabled={busy||selected.status===x} onClick={()=>void update(x)} className="rounded-lg border border-white/20 px-3 py-2 disabled:opacity-40">{x}</button>)}</div>}
+     {admin&&caps.includes("tickets_status")&&<div className="mt-4 flex flex-wrap gap-2">{(["open","pending","resolved","closed"] as TicketStatus[]).map(x=><button key={x} type="button" disabled={busy||selected.status===x} onClick={()=>void update(x)} className="rounded-lg border border-white/20 px-3 py-2 disabled:opacity-40">{x}</button>)}</div>}
      {!admin&&selected.status!=="closed"&&<button type="button" disabled={busy} onClick={()=>void update("closed")} className="mt-3 rounded border border-red-400/40 px-3 py-2 text-red-300">Close ticket</button>}
      <div className="my-6 max-h-[480px] space-y-3 overflow-y-auto">{messages.map(m=><div key={m.id} className={"rounded-xl p-4 "+(m.sender==="support"?"bg-cyan-500/10":"bg-white/5")}><div className="text-xs text-gray-400">{m.sender==="support"?"Support":"Customer"} · {new Date(m.date).toLocaleString()}</div><p className="mt-2 whitespace-pre-wrap break-words">{m.message}</p></div>)}</div>
-     {selected.status!=="closed"&&<form onSubmit={e=>{e.preventDefault();void send()}}><textarea aria-label="Reply" value={reply} onChange={e=>setReply(e.target.value)} maxLength={10000} required rows={4} className="w-full rounded-lg border border-white/20 bg-transparent p-3" placeholder="Write your reply…"/><button disabled={busy||!reply.trim()} className="mt-3 rounded-lg bg-cyan-500 px-5 py-2 font-semibold text-black disabled:opacity-40">Send reply</button></form>}
+     {(!admin||caps.includes("tickets_reply"))&&selected.status!=="closed"&&<form onSubmit={e=>{e.preventDefault();void send()}}><textarea aria-label="Reply" value={reply} onChange={e=>setReply(e.target.value)} maxLength={10000} required rows={4} className="w-full rounded-lg border border-white/20 bg-transparent p-3" placeholder="Write your reply…"/><button disabled={busy||!reply.trim()} className="mt-3 rounded-lg bg-cyan-500 px-5 py-2 font-semibold text-black disabled:opacity-40">Send reply</button></form>}
     </section>:!admin?<form onSubmit={e=>void create(e)} className="space-y-4 rounded-xl border border-white/15 p-5">
      <h2 className="text-xl font-bold">Create support ticket</h2>
      <input aria-label="Subject" required minLength={3} maxLength={200} placeholder="Subject" value={subject} onChange={e=>setSubject(e.target.value)} className="w-full rounded-lg border border-white/20 bg-transparent p-3"/>
