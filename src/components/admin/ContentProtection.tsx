@@ -41,6 +41,7 @@ const controls = [
 ] as const;
 type Mode = (typeof modes)[number][0];
 type Rules = Partial<Record<(typeof controls)[number][0], boolean>> & {
+  social?: string[];
   allow?: string[];
   deny?: string[];
 };
@@ -52,6 +53,7 @@ type Snapshot = {
   created_at: string;
 };
 type NodeStatus = {
+  social?: Record<string, number>;
   kind: string;
   id: string;
   generation: number;
@@ -61,6 +63,7 @@ type NodeStatus = {
   mapped: number;
 };
 export type Status = {
+  social_catalog?: { version: number; apps: { id: string; name: string }[] };
   generation: number;
   settings: Settings;
   approved_sources: string[];
@@ -87,6 +90,8 @@ export default function ContentProtection() {
   const tr = (en: string, faText: string) => (fa ? faText : en);
   const [status, setStatus] = useState<Status>();
   const [draft, setDraft] = useState<Settings>();
+  const [query, setQuery] = useState("");
+  const [onlySelected, setOnlySelected] = useState(false);
   const [mode, setMode] = useState<Mode>("developer");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -111,10 +116,15 @@ export default function ContentProtection() {
         })
         .catch(() => {
           if (!controller.signal.aborted) setError(true);
-        }).finally(() => {pending = false});
+        })
+        .finally(() => {
+          pending = false;
+        });
     };
     void load();
-    const timer = setInterval(() => {if (!document.hidden) void load()}, 30000);
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30000);
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -167,7 +177,10 @@ export default function ContentProtection() {
   };
   if (!status || !settings)
     return (
-      <div className="wraplink-content-protection bg-background p-8 text-foreground" role="status">
+      <div
+        className="wraplink-content-protection bg-background p-8 text-foreground"
+        role="status"
+      >
         {error ? (
           <button className={button} onClick={reload}>
             {tr("Retry loading", "تلاش مجدد")}
@@ -180,6 +193,9 @@ export default function ContentProtection() {
   const rules = settings.modes[mode];
   const change = (value: Rules | undefined) =>
     edit({ ...settings, modes: { ...settings.modes, [mode]: value } });
+  const apps = status.social_catalog?.apps ?? [];
+  const selected = rules?.social ?? [];
+  const select = (social: string[]) => change({ ...rules, social });
   const active = status.snapshots.find((s) => s.id === status.active_id);
   return (
     <main
@@ -266,6 +282,103 @@ export default function ContentProtection() {
                   </label>
                 ))}
             </div>
+            {apps.length > 0 && (
+              <fieldset className="my-5 space-y-3 rounded-xl border border-border p-4">
+                <legend className="px-2 font-semibold">
+                  {tr(
+                    "Social Networks and Messaging Applications",
+                    "شبکه‌های اجتماعی و پیام‌رسان‌ها",
+                  )}
+                </legend>
+                <p className="text-sm text-muted-foreground">
+                  {tr(
+                    "LinkedIn is excluded from this restriction.",
+                    "لینکدین از این محدودیت مستثنی است",
+                  )}
+                </p>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={apps.every((a) => selected.includes(a.id))}
+                    onChange={(e) =>
+                      select(e.target.checked ? apps.map((a) => a.id) : [])
+                    }
+                  />
+                  {tr(
+                    "Block all social networks",
+                    "مسدودسازی تمام شبکه‌های اجتماعی",
+                  )}
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    className={button}
+                    onClick={() => select(apps.map((a) => a.id))}
+                  >
+                    {tr("Select all", "انتخاب همه")}
+                  </button>
+                  <button
+                    type="button"
+                    className={button}
+                    onClick={() => select([])}
+                  >
+                    {tr("Deselect all", "لغو انتخاب همه")}
+                  </button>
+                  <span aria-live="polite">
+                    {tr("Selected", "انتخاب‌شده")} {selected.length} /{" "}
+                    {apps.length}
+                  </span>
+                </div>
+                <input
+                  type="search"
+                  className={field}
+                  aria-label={tr(
+                    "Search social networks",
+                    "جستجوی شبکه اجتماعی",
+                  )}
+                  placeholder={tr(
+                    "Search social networks",
+                    "جستجوی شبکه اجتماعی",
+                  )}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <label className="flex gap-2">
+                  <input
+                    type="checkbox"
+                    checked={onlySelected}
+                    onChange={(e) => setOnlySelected(e.target.checked)}
+                  />
+                  {tr("Selected only", "فقط انتخاب‌شده‌ها")}
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {apps
+                    .filter(
+                      (a) =>
+                        a.name
+                          .toLowerCase()
+                          .includes(query.trim().toLowerCase()) &&
+                        (!onlySelected || selected.includes(a.id)),
+                    )
+                    .map((a) => (
+                      <label key={a.id} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(a.id)}
+                          onChange={(e) =>
+                            select(
+                              e.target.checked
+                                ? [...selected, a.id]
+                                : selected.filter((id) => id !== a.id),
+                            )
+                          }
+                        />
+                        <bdi>{a.name}</bdi>
+                      </label>
+                    ))}
+                </div>
+              </fieldset>
+            )}
             {rules.adult && !active && (
               <p className="my-4" role="alert">
                 {tr(
@@ -355,10 +468,7 @@ export default function ContentProtection() {
         </div>
         <dialog
           ref={dialog}
-          className={
-            card +
-            " m-auto w-[min(94vw,30rem)] backdrop:bg-black/50"
-          }
+          className={card + " m-auto w-[min(94vw,30rem)] backdrop:bg-black/50"}
         >
           <form
             key={status.generation}
@@ -469,7 +579,14 @@ export default function ContentProtection() {
             <strong>
               {n.ready ? tr("Ready", "آماده") : tr("Not ready", "آماده نیست")}
             </strong>
-            <span>{date(n.seen_at)}</span>
+            <span>
+              {tr("Last report", "آخرین گزارش")} {date(n.seen_at)}
+            </span>
+            {Object.entries(n.social ?? {}).map(([key, count]) => (
+              <span key={key} dir="ltr">
+                {key} · {count}
+              </span>
+            ))}
             <span>
               {tr("Blocked", "مسدود")} {n.blocked} · {tr("Restricted", "محدود")}{" "}
               {n.mapped}
