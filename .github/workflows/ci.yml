@@ -41,8 +41,8 @@ jobs:
           src/components/bandwidth/BandwidthContent.tsx
           src/hooks/useConnectionRealtime.ts
 
-      - name: Session stream regression tests
-        run: node --experimental-strip-types --test --test-timeout=10000 tests/session-stream.test.mjs tests/session-lifecycle.test.mjs
+      - name: Session and admin navigation regression tests
+        run: node --experimental-strip-types --test --test-timeout=10000 tests/session-stream.test.mjs tests/session-lifecycle.test.mjs tests/admin-navigation.test.mjs
 
       - name: Build
         env:

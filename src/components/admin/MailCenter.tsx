@@ -1,5 +1,5 @@
 "use client";
-import {Link} from "@/i18n/navigation";
+import {Link,useRouter} from "@/i18n/navigation";
 import {useSearchParams} from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -103,6 +103,7 @@ function MailboxView({locale}:{locale:string}) {
   const fa = locale === "fa",
     t = (en: string, ir: string) => (fa ? ir : en);
   const caps = useAdminCapabilities();
+  const router=useRouter();
   const params=useSearchParams();const unreadOnly=params.get("unread")==="1"; const [accounts, setAccounts] = useState<Account[]>([]),
     [account, pick] = useState(""),
     [folder, choose] = useState("INBOX"),
@@ -317,7 +318,7 @@ function MailboxView({locale}:{locale:string}) {
     >
       <header className="flex flex-wrap items-center gap-3">
         {view !== "list" && (
-          <Button variant="outline" onClick={reset}>
+          <Button variant="outline" onClick={view === "manage" ? () => router.push("/admin/mail") : reset}>
             <ArrowLeft className="rtl:rotate-180" />
             {t("Back", "بازگشت")}
           </Button>
@@ -330,7 +331,7 @@ function MailboxView({locale}:{locale:string}) {
               : t("Mail Center", "مرکز ایمیل")}
         </h1>
         {view === "list" && caps.includes("mail_manage") && (
-          <Button variant="outline" onClick={() => show("manage")}>
+          <Button variant="outline" onClick={() => router.push("/admin/mail?manage=1")}>
             <Settings />
             {t("Accounts", "حساب‌ها")}
           </Button>

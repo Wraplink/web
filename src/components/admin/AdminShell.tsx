@@ -5,27 +5,12 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  Bell,
-  ChevronDown,
-  Menu,
-  Users,
-  ShoppingBag,
-  LayoutDashboard,
-  Settings,
-  MessagesSquare,
-  Network,
-  Layers,
-  Mail,
-  ArrowLeft,
-  X,
-  Check,
-} from "lucide-react";
+import { Bell, ChevronDown, Menu, ArrowLeft, X, Check } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
 import { apiClient } from "@/lib/api/client";
-import { adminSections, useAdminCapabilities } from "./adminCapabilities";
+import { useAdminCapabilities } from "./adminCapabilities";
 import {
   endpoint,
   queueInfo,
@@ -35,46 +20,9 @@ import {
 } from "./operations";
 import "./operations.css";
 
-const groups = [
-  [LayoutDashboard, "Overview", "نمای کلی", [""]],
-  [Users, "Users", "کاربران", ["users", "access", "authentication"]],
-  [ShoppingBag, "Orders", "سفارش‌ها", ["orders", "payment-reviews"]],
-  [Layers, "Plans", "پلن‌ها", ["plans", "starter-plans"]],
-  [
-    Network,
-    "Network",
-    "شبکه",
-    [
-      "network",
-      "network/online-users",
-      "network/dns-queries",
-      "network/infrastructure",
-      "domain-policies",
-      "network/content-protection",
-    ],
-  ],
-  [MessagesSquare, "Tickets", "تیکت‌ها", ["support", "contact-messages"]],
-  [Mail, "Mail", "ایمیل", ["mail", "mail?manage=1"]],
-  [
-    Settings,
-    "Config",
-    "تنظیمات",
-    ["email-notifications", "payment-methods", "discounts"],
-  ],
-] as const;
-const labels: Record<string, [string, string]> = {
-  "": ["Admin Home", "خانه مدیریت"],
-  users: ["User management", "مدیریت کاربران"],
-  orders: ["Order management", "مدیریت سفارش‌ها"],
-  plans: ["Plan management", "مدیریت پلن‌ها"],
-  network: ["Network overview", "نمای کلی شبکه"],
-  "network/infrastructure": ["Agents", "عامل‌ها و زیرساخت"],
-  "network/dns-queries": ["DNS queries", "درخواست‌های DNS"],
-  "network/online-users": ["Online users", "کاربران آنلاین"],
-  "network/content-protection": ["Content protection", "محافظت محتوا"],
-  mail: ["Inbox", "صندوق ورودی"],
-  "mail?manage=1": ["Accounts & domains", "حساب‌ها و دامنه‌ها"],
-};
+import { adminNavigation } from "./adminNavigation";
+import AdminQuickAccess from "./AdminQuickAccess";
+import NetworkFrame from "./NetworkFrame";
 type Props = { pathname: string; fa: boolean; children: ReactNode };
 export default function AdminShell(props: Props) {
   const [client] = useState(() => new QueryClient());
@@ -89,11 +37,20 @@ function Shell({ pathname, fa, children }: Props) {
   const caps = useAdminCapabilities(),
     client = useQueryClient(),
     q = useQueues();
-  const manage = useSearchParams().get("manage") === "1";
-  const current =
-    manage && pathname.endsWith("/mail")
-      ? "mail?manage=1"
-      : pathname.replace(/^\/(?:en\/|fa\/)?admin\/?/, "").replace(/\/$/, "");
+  const {
+    groups,
+    active: parent,
+    current,
+  } = adminNavigation(pathname, useSearchParams(), caps);
+  const quick =
+    parent?.hasSubmenus && current ? (
+      <AdminQuickAccess
+        items={parent.items}
+        current={current}
+        label={t(parent.en, parent.fa)}
+        fa={fa}
+      />
+    ) : null;
   const [compact, collapse] = useState(() => {
       try {
         return localStorage.getItem("wl-admin-compact") === "1";
@@ -201,24 +158,9 @@ function Shell({ pathname, fa, children }: Props) {
           </button>
         </div>
         <nav aria-label={t("Administrator navigation", "منوی مدیریت")}>
-          {groups.map(([Icon, en, ir, paths]) => {
-            const allowed = paths.filter((path) => {
-              if (!path) return true;
-              const permission =
-                path === "mail?manage=1"
-                  ? "mail_manage"
-                  : path === "network/content-protection"
-                    ? "domain_policies"
-                    : adminSections.find((x) => x.path === path.split("/")[0])
-                        ?.permission;
-              return (
-                permission &&
-                caps.includes(permission) &&
-                (en !== "Mail" || caps.includes("mail_center"))
-              );
-            });
-            if (!allowed.length) return null;
-            const active = allowed.some((p) => p === current),
+          {groups.map((group) => {
+            const { icon: Icon, en, fa: ir, items } = group;
+            const active = group === parent,
               open = expanded[en] ?? active;
             const total = (paths: readonly string[]) =>
               q.pending.reduce(
@@ -229,7 +171,7 @@ function Shell({ pathname, fa, children }: Props) {
                     : 0),
                 0,
               );
-            const n = total(allowed);
+            const n = total(items.map((item) => item.path));
             return (
               <div key={en}>
                 <button
@@ -253,23 +195,20 @@ function Shell({ pathname, fa, children }: Props) {
                   <ChevronDown className={open ? "rotated" : ""} />
                 </button>
                 {open &&
-                  allowed.map((p) => {
-                    const item = adminSections.find((x) => x.path === p);
+                  items.map(({ path: p, href, en, fa: ir }) => {
                     const count = total([p]);
                     return (
                       <Link
                         key={p}
                         className="opsLine opsSub"
-                        href={"/admin" + (p ? "/" + p : "")}
-                        aria-current={current === p ? "page" : undefined}
+                        href={href}
+                        aria-current={current?.path === p ? "page" : undefined}
                         onClick={() => {
                           close();
                           set({});
                         }}
                       >
-                        <span>
-                          {labels[p]?.[+fa] ?? (fa ? item?.fa : item?.en)}
-                        </span>
+                        <span>{t(en, ir)}</span>
                         {count > 0 && <b className="opsBadge">{count}</b>}
                       </Link>
                     );
@@ -376,7 +315,32 @@ function Shell({ pathname, fa, children }: Props) {
             </section>
           )}
         </header>
-        <div onClick={() => show(false)}>{children}</div>
+        <div onClick={() => show(false)}>
+          {!parent ? (
+            <p className="p-10" role="alert">
+              {t(
+                "You do not have permission to access this section.",
+                "شما به این بخش دسترسی ندارید.",
+              )}
+            </p>
+          ) : parent.network ? (
+            <NetworkFrame>
+              <div className="mb-5">{quick}</div>
+              {children}
+            </NetworkFrame>
+          ) : (
+            <>
+              {quick && (
+                <div className="bg-background">
+                  <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-5 sm:pt-5">
+                    {quick}
+                  </div>
+                </div>
+              )}
+              {children}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

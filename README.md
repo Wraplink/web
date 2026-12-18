@@ -113,3 +113,11 @@ code attribute, capitalization and query values in sync with the issuer snippet.
   navigation. Check desktop and mobile from Iran. Confirm issuer and payment provider
   acceptance separately. Never use a saved seal, reverse proxy or altered headers to
   work around framing restrictions.
+
+### Admin navigation
+
+Edit [adminGroups](src/components/admin/adminNavigation.ts) to change the sidebar and quick-access links together. Add an `item(path, icon, englishLabel, persianLabel, ...requiredCapabilities)` in display order. Paths are relative to `/admin`. Supply every required capability, including the base capability for a restricted view such as `mail?manage=1`. Only Admin Home omits capabilities. Add the page in both authenticated route trees and enforce authorization on the server.
+
+The resolver selects the longest matching path on a segment boundary, then the most specific matching query. Details, create and edit routes inherit the matching item. It checks permissions after matching so a denied route cannot inherit a broader grant. AdminShell renders the same filtered items in both locations. Groups with multiple configured destinations get a scrolling bar even when only one is authorized. NetworkFrame retains Network's query client and styling. Pages should not add another bar.
+
+Run `node --experimental-strip-types --test tests/admin-navigation.test.mjs` on Node 22 and `npx playwright test network.spec.ts` to check routing, permissions, link order and mobile navigation.
