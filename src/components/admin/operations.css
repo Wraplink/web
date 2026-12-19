@@ -2,7 +2,8 @@
   display: flex;
   align-items: flex-start;
   min-height: 100vh;
-  background: #070b18;
+  background: var(--wl-bg);
+  color: var(--foreground);
   font-size: 14px;
   font-family:
     system-ui,
@@ -20,21 +21,25 @@
 }
 .opsRail,
 .opsTop,
-.opsHome {
+.opsHome,
+.opsQuick {
   color: var(--foreground);
   background: var(--wl-bg);
-  --op-line: #2b3b55;
-  --op-soft: #b3c3d9;
+  --op-line: var(--border);
+  --op-soft: var(--muted-foreground);
   --op-card: var(--wl-surface);
-  --op-highlight: #163459;
-  --op-blue: #8ecaff;
+  --op-highlight: var(--wl-bg);
+  --op-accent: var(--foreground);
 }
-html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
-  --op-line: #d6e1ef;
-  --op-soft: #4c6179;
-  --op-card: white;
-  --op-highlight: #e3efff;
-  --op-blue: #124fa0;
+@supports (color: color-mix(in srgb, red, blue)) {
+  .opsRail,
+  .opsTop,
+  .opsHome,
+  .opsQuick {
+    --op-highlight: color-mix(in srgb, var(--wl-surface) 90%, var(--wl-accent));
+    /* Keep text legible even with low-contrast accents. */
+    --op-accent: color-mix(in srgb, var(--wl-accent) 55%, var(--foreground));
+  }
 }
 .opsRail,
 .opsTop {
@@ -108,6 +113,7 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
 .opsRail nav {
   margin-bottom: 26px;
 }
+.opsQuick a:hover,
 .opsRail .selected,
 .opsRail .opsLine[aria-current],
 .opsRail a:hover,
@@ -117,11 +123,15 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
 .opsTask:hover,
 .opsPop a:hover {
   background: var(--op-highlight);
-  color: var(--op-blue);
+  color: var(--op-accent);
+}
+.opsQuick a[aria-current] {
+  border-bottom-color: var(--wl-accent);
+  color: var(--op-accent);
 }
 .opsRail .opsLine[aria-current] {
   font-weight: bold;
-  border-inline-start: 3px solid var(--op-blue);
+  border-inline-start: 3px solid var(--wl-accent);
 }
 .opsRail svg,
 .opsHome svg,
@@ -136,7 +146,7 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
 .opsBadge {
   border-radius: 7px;
   background: var(--op-highlight);
-  color: var(--op-blue);
+  color: var(--op-accent);
   font-size: 12px;
   padding: 2px 7px;
 }
@@ -217,7 +227,7 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
   background: var(--op-highlight);
 }
 .level0 {
-  color: var(--op-blue);
+  color: var(--op-accent);
 }
 .level1 {
   color: var(--connection-warning);
@@ -268,7 +278,7 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
   display: block;
 }
 .opsTop .opsPop button {
-  color: var(--op-blue);
+  color: var(--op-accent);
 }
 .opsTop button:disabled {
   opacity: 0.6;
@@ -307,7 +317,7 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
   display: none;
 }
 .opsShell :focus-visible {
-  outline: 3px solid var(--op-blue, #3889ec);
+  outline: 3px solid var(--wl-accent);
   outline-offset: 2px;
 }
 @media (min-width: 901px) {
@@ -337,7 +347,7 @@ html[data-wraplink-theme="arctic-frost"] :is(.opsRail, .opsTop, .opsHome) {
   .drawer .opsShade {
     position: fixed;
     inset: 0;
-    background: #06132999;
+    background: rgba(0, 0, 0, 0.6);
     z-index: 29;
   }
   .opsTop {

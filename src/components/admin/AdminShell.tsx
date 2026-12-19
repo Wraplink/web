@@ -331,7 +331,7 @@ function Shell({ pathname, fa, children }: Props) {
           ) : (
             <>
               {quick && (
-                <div className="bg-background">
+                <div className="bg-[var(--wl-bg)]">
                   <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-5 sm:pt-5">
                     {quick}
                   </div>
