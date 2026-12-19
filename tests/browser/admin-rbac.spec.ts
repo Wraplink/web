@@ -1,8 +1,11 @@
 import { test, expect } from "@playwright/test";
 const userId = "00000000-0000-4000-8000-000000000137";
-test("admin matrix confirms direct changes and protects inherited grants", async ({
+test("@mobile admin matrix confirms direct changes and protects inherited grants", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("wraplink-theme", "neon-purple"),
+  );
   let saved: unknown;
   await page.route("**/api/v1/**", (route) => {
     const url = new URL(route.request().url()),
@@ -38,6 +41,8 @@ test("admin matrix confirms direct changes and protects inherited grants", async
       .first(),
   ).toBeVisible();
   const search = page.getByRole("searchbox", { name: "Search permissions" });
+  await expect(search).toHaveCSS("background-color", "rgb(20, 11, 45)");
+  await expect(page.locator("main footer")).toHaveCSS("color", "rgb(248, 250, 252)");
   await search.fill("plans_view");
   await expect(
     page
@@ -53,6 +58,7 @@ test("admin matrix confirms direct changes and protects inherited grants", async
   await page.getByRole("button", { name: "Reset" }).click();
   await page.getByRole("checkbox", { name: /Reply to tickets/ }).check();
   await page.getByRole("button", { name: /Save \(1\)/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCSS("background-color", "rgb(38, 20, 65)");
   expect(saved).toBeUndefined();
   await page.getByRole("button", { name: "Confirm changes" }).click();
   await expect(page.getByText("Permissions saved.")).toBeVisible();
@@ -83,7 +89,7 @@ test("@mobile Persian permission matrix stays within the viewport and supports b
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.addInitScript(() =>
-    localStorage.setItem("wraplink-theme", "light"),
+    localStorage.setItem("wraplink-theme", "arctic-frost"),
   );
   await page.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -109,6 +115,8 @@ test("@mobile Persian permission matrix stays within the viewport and supports b
   await page.getByLabel("مدیران فعلی").selectOption(userId);
   const all = page.getByRole("checkbox", { name: /انتخاب همه/ });
   await expect(all).toHaveJSProperty("indeterminate", true);
+  await expect(page.getByRole("searchbox")).toHaveCSS("background-color", "rgb(234, 244, 255)");
+  await expect(page.locator("main details").first()).toHaveCSS("color", "rgb(20, 35, 56)");
   await all.check();
   await expect(all).toBeChecked();
   await page.getByRole("button", { name: "بازنشانی" }).click();
