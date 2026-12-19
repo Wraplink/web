@@ -84,6 +84,7 @@ import {
 } from "../src/components/admin/permissionMatrix.ts";
 import { effectiveGrants } from "../src/components/admin/adminNavigation.ts";
 test("matrix covers unique assignable resources without access or accidental escalation", () => {
+  assert.equal(all.length, 64);
   assert.equal(new Set(all).size, all.length);
   assert.deepEqual(new Set(all), new Set(Object.keys(descriptions)));
   assert(!all.includes("access"));
