@@ -5,7 +5,6 @@ import {
     Database,
     Eye,
     FileText,
-    Globe2,
     Lock,
     Mail,
     Shield,

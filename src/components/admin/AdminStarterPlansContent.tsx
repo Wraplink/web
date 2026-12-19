@@ -1,6 +1,7 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import {Link} from "@/i18n/navigation";
 import {apiClient} from "@/lib/api/client";
@@ -11,6 +12,7 @@ export default function AdminStarterPlansContent(){
  const caps=useAdminCapabilities();
 
  const fa=useLocale()==="fa";
+ const canViewPlans=caps.includes("plans_view");
  const [plans,setPlans]=useState<Plan[]>([]);
  const [policies,setPolicies]=useState<Policy[]>([]);
  const [planId,setPlanId]=useState("");
@@ -23,18 +25,36 @@ export default function AdminStarterPlansContent(){
  const [busy,setBusy]=useState<string|null>(null);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
- async function load(){
-  setLoading(true);setError("");
-  try{
-   const [p,s]=await Promise.all([
-    caps.includes("plans_view")?apiClient.get<{plans:Plan[]}>("/api/v1/admin/plans/"):{data:{plans:[] as Plan[]}},
-    apiClient.get<{policies:Policy[]}>("/api/v1/admin/starter-policies/")
-   ]);
-   setPlans(p.data.plans??[]);setPolicies(s.data.policies??[]);
-  }catch(e){setError((e as {response?:{data?:{error?:string}}}).response?.data?.error||(fa?"دریافت اطلاعات ناموفق بود.":"Unable to load starter policies."))}
-  finally{setLoading(false)}
- }
- useEffect(()=>{void load()},[]);
+ const fetchLatest = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const [p, s] = await Promise.all([
+           canViewPlans
+             ? apiClient.get<{plans: Plan[]}>("/api/v1/admin/plans/")
+             : {data: {plans: [] as Plan[]}},
+           apiClient.get<{policies: Policy[]}>("/api/v1/admin/starter-policies/"),
+         ]);
+         if (!isCurrent()) return;
+         setPlans(p.data.plans ?? []);
+         setPolicies(s.data.policies ?? []);
+       } catch (e) {
+         if (!isCurrent()) return;
+         setError(
+           (e as {response?: {data?: {error?: string}}}).response?.data?.error ||
+             (fa ? "دریافت اطلاعات ناموفق بود." : "Unable to load starter policies."),
+         );
+       } finally {
+         if (isCurrent()) setLoading(false);
+       }
+     },
+     [fa, canViewPlans],
+   ),
+ );
+ const load = () => {
+     setLoading(true);setError("");
+     return fetchLatest();
+ };
  async function create(e:React.FormEvent){
   e.preventDefault();setError("");setNotice("");
   if(!planId||!Number.isSafeInteger(minutes)||minutes<1||!Number.isSafeInteger(days)||days<1||!Number.isSafeInteger(priority)){setError(fa?"مقادیر معتبر نیست.":"Invalid policy values.");return}
@@ -60,7 +80,14 @@ export default function AdminStarterPlansContent(){
   }catch(e){setError((e as {response?:{data?:{error?:string}}}).response?.data?.error||(fa?"به‌روزرسانی ناموفق بود.":"Could not update policy."))}
   finally{setBusy(null)}
  }
- const eligible=plans.filter(p=>p.active&&!p.archivedAt&&p.priceMinor===0&&(!p.publishAt||new Date(p.publishAt).getTime()<=Date.now()));
+ const [now,setNow]=useState(Date.now);
+ const eligible=plans.filter(p=>p.active&&!p.archivedAt&&p.priceMinor===0&&(!p.publishAt||new Date(p.publishAt).getTime()<=now));
+ useEffect(()=>{
+  const next=Math.min(...plans.map(p=>p.publishAt?Date.parse(p.publishAt):0).filter(time=>time>now));
+  if(!Number.isFinite(next))return;
+  const timer=window.setTimeout(()=>setNow(Date.now()),Math.min(2147483647,Math.max(0,next-Date.now())));
+  return ()=>window.clearTimeout(timer);
+ },[plans,now]);
  return <main className="mx-auto max-w-5xl px-6 py-10" dir={fa?"rtl":"ltr"}>
   <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-bold">{fa?"پلن‌های شروع رایگان":"Starter Plans"}</h1>{caps.includes("plans_view")&&<Link href="/admin/plans" className="text-cyan-300">{fa?"مدیریت پلن‌ها":"Manage plans"}</Link>}</div>
   <p className="mt-3 text-sm text-slate-400">{fa?"پس از تأیید ایمیل، یک پلن رایگان برای کاربر جدید رزرو می‌شود. زمان استفاده با فعال‌سازی دستی شروع می‌شود.":"Reserve one free trial after email verification. The trial countdown starts only when the user activates it."}</p>

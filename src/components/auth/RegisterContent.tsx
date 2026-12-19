@@ -119,7 +119,7 @@ function RegisterForm({locale}: Props) {
         }
 
         return "strong";
-    }, [password]);
+    }, [googleSignup, password]);
 
     function validate(): boolean {
         const nextErrors: FormErrors = {};
@@ -220,7 +220,7 @@ function RegisterForm({locale}: Props) {
         try {
             await apiClient.post("/api/v1/auth/register", registrationPayload, {headers: {"X-Turnstile-Token": captchaToken}});
             router.push((locale === "en" ? "/en" : "") + "/auth/verify-email?email=" + encodeURIComponent(email.trim().toLowerCase()));
-        } catch (error) {
+        } catch {
             setErrors(previous => ({...previous, email: t("validation.registrationFailed")}));
         } finally {
             setIsSubmitting(false);

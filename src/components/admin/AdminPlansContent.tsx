@@ -1,6 +1,7 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "./adminCapabilities";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useMemo,useRef,useState} from "react";
 import {Link} from "@/i18n/navigation";
 import {useLocale} from "next-intl";
 import {Dialog,DialogClose,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle} from "@/components/ui/dialog";
@@ -20,8 +21,35 @@ export default function AdminPlansContent(){
  const searchInput=useRef<HTMLInputElement>(null);
  const [retiringCode,setRetiringCode]=useState<string|null>(null);
  const [editingCode,setEditingCode]=useState<string|null>(null);
- async function load(){setLoading(true);setError("");try{const {data}=await apiClient.get<{plans:Plan[]}>("/api/v1/admin/plans/");setItems(data.plans??[])}catch(e){setError((e as {response?:{status?:number}}).response?.status===403?(fa?"دسترسی مدیر لازم است.":"Administrator permission required."):(fa?"دریافت پلن‌ها ناموفق بود.":"Unable to load plans."))}finally{setLoading(false)}}
- useEffect(()=>{void load()},[]);
+ const fetchLatest = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const {data} = await apiClient.get<{plans: Plan[]}>("/api/v1/admin/plans/");
+         if (!isCurrent()) return;
+         setItems(data.plans ?? []);
+       } catch (e) {
+         if (!isCurrent()) return;
+         setError(
+           (e as {response?: {status?: number}}).response?.status === 403
+             ? fa
+               ? "دسترسی مدیر لازم است."
+               : "Administrator permission required."
+             : fa
+               ? "دریافت پلن‌ها ناموفق بود."
+               : "Unable to load plans.",
+         );
+       } finally {
+         if (isCurrent()) setLoading(false);
+       }
+     },
+     [fa],
+   ),
+ );
+ const load = () => {
+     setLoading(true);setError("");
+     return fetchLatest();
+ };
  const filtered=useMemo(()=>items.filter(p=>(p.code+" "+p.name).toLowerCase().includes(search.toLowerCase())),[items,search]);
  const visible=filtered.slice((page-1)*10,page*10);
  const update=<K extends keyof Draft>(key:K,value:Draft[K])=>setDraft(p=>({...p,[key]:value}));

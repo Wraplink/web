@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
     Activity,
     BarChart3,
@@ -140,7 +141,7 @@ export default function UserSidebar() {
                         href="/dashboard"
                         className="flex items-center gap-3"
                     >
-                        <img src="/wraplink-symbol.svg" alt="" width={58} height={40} className="h-10 w-auto shrink-0" />
+                        <Image unoptimized loading="eager" src="/wraplink-symbol.svg" alt="" width={40} height={40} className="h-10 w-auto shrink-0" />
 
                         <div>
                             <div className="font-bold text-white">

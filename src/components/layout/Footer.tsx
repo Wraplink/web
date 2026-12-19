@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {useTranslations} from "next-intl";
 
 import OfficeMap from "@/components/contact/OfficeMap";
@@ -18,7 +19,7 @@ export default function Footer() {
 
                     <div>
                         <h3 className="flex items-center gap-3 text-2xl font-bold text-white">
-                            <img src="/wraplink-symbol.svg" alt="" width={62} height={44} className="h-11 w-auto" />
+                            <Image unoptimized loading="eager" src="/wraplink-symbol.svg" alt="" width={44} height={44} className="h-11 w-auto" />
                             WrapLink
                         </h3>
 

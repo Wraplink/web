@@ -16,26 +16,24 @@ export default function VerifyEmailContent({locale}: Props) {
     const search = useSearchParams();
     const token = search.get("token");
     const email = search.get("email") ?? "";
+    // Removing the token from the URL must not reset a request in flight.
     const [status, setStatus] = useState<Status>(token ? "checking" : "pending");
     const [seconds, setSeconds] = useState(30);
     const [captchaToken,setCaptchaToken]=useState("");
     const onCaptchaToken=useCallback((token:string)=>setCaptchaToken(token),[]);
     const [sending, setSending] = useState(false);
     const [notice, setNotice] = useState("");
-    const attempted = useRef<string | null>(null);
     const savedToken = useRef<string | null>(null);
 
     useEffect(() => {
-        if (!token) {setStatus("pending"); return;}
-        if (attempted.current === token) return;
-        attempted.current = token;
+        if (!token) return;
+        if (savedToken.current === token) return;
         savedToken.current = token;
-        setStatus("checking");
         // Remove the secret from browser history as soon as it has been captured.
         window.history.replaceState(window.history.state, "", window.location.pathname);
         apiClient.post("/api/v1/auth/verify-email", {token})
-            .then(() => setStatus("verified"))
-            .catch((error) => setStatus(error?.response?.status === 400 ? "invalid" : "error"));
+            .then(() => { if (savedToken.current === token) setStatus("verified"); })
+            .catch((error) => { if (savedToken.current === token) setStatus(error?.response?.status === 400 ? "invalid" : "error"); });
     }, [token]);
 
     useEffect(() => {
@@ -45,14 +43,15 @@ export default function VerifyEmailContent({locale}: Props) {
     }, [seconds]);
 
     async function retryVerification() {
-        if (!savedToken.current) return;
+        const token = savedToken.current;
+        if (!token) return;
         setStatus("checking");
         try {
-            await apiClient.post("/api/v1/auth/verify-email", {token: savedToken.current});
-            setStatus("verified");
+            await apiClient.post("/api/v1/auth/verify-email", {token});
+            if (savedToken.current === token) setStatus("verified");
         } catch (error: unknown) {
             const status = (error as {response?: {status?: number}})?.response?.status;
-            setStatus(status === 400 ? "invalid" : "error");
+            if (savedToken.current === token) setStatus(status === 400 ? "invalid" : "error");
         }
     }
 

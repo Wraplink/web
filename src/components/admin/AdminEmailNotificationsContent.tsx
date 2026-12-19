@@ -1,7 +1,8 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
 import {useSearchParams} from "next/navigation";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useState} from "react";
 import {useLocale} from "next-intl";
 import AdminMarketingSettings from "./AdminMarketingSettings";
 import AdminEmailPublications from "./AdminEmailPublications";
@@ -29,13 +30,38 @@ export default function AdminEmailNotificationsContent(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
- const refresh=useCallback(async()=>{
- try{
- const [e,g,s,d,a]=await Promise.all([apiClient.get<{events:Event[]}>(base+"/events"),apiClient.get<{enabled:boolean}>(base+"/settings"),apiClient.get<Record<string,number>>(base+"/statistics"),apiClient.get<{deliveries:Delivery[]}>(base+"/deliveries"+(deliveryFilter==="failed"?"?status=failed":"")),apiClient.get<{audit:Audit[]}>(base+"/audit")]);
- setEvents(e.data.events);setEnabled(g.data.enabled);setStats(s.data);setDeliveries(d.data.deliveries);setAudit(a.data.audit);setError("");
- }catch{setError(fa?"دریافت تنظیمات ناموفق بود. دسترسی و فعال بودن سرویس را بررسی کنید.":"Unable to load settings. Check permissions and service availability.");}
- },[fa,deliveryFilter]);
- useEffect(()=>{void refresh()},[refresh]);
+ const refresh = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const [e, g, s, d, a] = await Promise.all([
+           apiClient.get<{events: Event[]}>(base + "/events"),
+           apiClient.get<{enabled: boolean}>(base + "/settings"),
+           apiClient.get<Record<string, number>>(base + "/statistics"),
+           apiClient.get<{deliveries: Delivery[]}>(
+             base + "/deliveries" + (deliveryFilter === "failed" ? "?status=failed" : ""),
+           ),
+           apiClient.get<{audit: Audit[]}>(base + "/audit"),
+         ]);
+         if (!isCurrent()) return;
+         setEvents(e.data.events);
+         setEnabled(g.data.enabled);
+         setStats(s.data);
+         setDeliveries(d.data.deliveries);
+         setAudit(a.data.audit);
+         setError("");
+       } catch {
+         if (!isCurrent()) return;
+         setError(
+           fa
+             ? "دریافت تنظیمات ناموفق بود. دسترسی و فعال بودن سرویس را بررسی کنید."
+             : "Unable to load settings. Check permissions and service availability.",
+         );
+       }
+     },
+     [fa, deliveryFilter],
+   ),
+ );
  async function mutate(action:()=>Promise<unknown>,test=false){
  setBusy(true);setError("");setNotice("");
  try{await action();setNotice(test?(fa?"پیام توسط سرور ایمیل پذیرفته شد.":"Test message accepted by the mail relay."):(fa?"تنظیمات ذخیره شد.":"Settings saved."));await refresh();}

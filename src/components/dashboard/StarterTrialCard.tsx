@@ -1,4 +1,5 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useCallback,useEffect,useState} from "react";
 import {apiClient} from "@/lib/api/client";
 import {Link} from "@/i18n/navigation";
@@ -17,14 +18,24 @@ export default function StarterTrialCard({locale}:{locale:string}){
  const [now,setNow]=useState(()=>Date.now());
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState("");
- const load=useCallback(async()=>{
-  try{
-   const {data}=await apiClient.get<{claims:Claim[]}>("/api/v1/me/starter-claims");
-   setClaims(data.claims??[]);setError("");
-  }catch{setError(fa?"دریافت پلن آزمایشی ناموفق بود.":"Unable to load trial status.")}
-  finally{setLoading(false)}
- },[fa]);
- useEffect(()=>{void load()},[load]);
+ const load = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const {data} = await apiClient.get<{claims: Claim[]}>("/api/v1/me/starter-claims");
+         if (!isCurrent()) return;
+         setClaims(data.claims ?? []);
+         setError("");
+       } catch {
+         if (!isCurrent()) return;
+         setError(fa ? "دریافت پلن آزمایشی ناموفق بود." : "Unable to load trial status.");
+       } finally {
+         if (isCurrent()) setLoading(false);
+       }
+     },
+     [fa],
+   ),
+ );
  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);
  const claim=claims[0];
  if(loading)return <p role="status" className="mt-6 text-slate-400">{fa?"در حال دریافت پلن آزمایشی…":"Loading starter trial…"}</p>;

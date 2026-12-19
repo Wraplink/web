@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
 
 import {Link} from "@/i18n/navigation";
@@ -50,7 +51,7 @@ export default function Navbar() {
                     href="/"
                     className="wl-nav-logo"
                 >
-                    <img src="/wraplink-symbol.svg" alt="" width={54} height={40} className="h-10 w-auto" />
+                    <Image unoptimized loading="eager" src="/wraplink-symbol.svg" alt="" width={40} height={40} className="h-10 w-auto" />
 
                     <span className="text-xl font-bold text-white">
                         WrapLink

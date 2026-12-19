@@ -1,4 +1,5 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
 import {useCallback,useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
@@ -12,10 +13,29 @@ export default function SupportContent({admin=false,locale="en"}:{admin?:boolean
  const [selected,setSelected]=useState<SupportTicket|null>(null);
  const [messages,setMessages]=useState<SupportMessage[]>([]);
  const [search,setSearch]=useState("");const [status,setStatus]=useState(useSearchParams().get("status")==="open"?"open":"");
- const [page,setPage]=useState(0);const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+ const [page,setPage]=useState(0);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  const [subject,setSubject]=useState("");const [category,setCategory]=useState("technical");const [priority,setPriority]=useState("medium");const [orderNumber,setOrderNumber]=useState("");const [initialMessage,setInitialMessage]=useState("");const [reply,setReply]=useState("");
- const load=useCallback(async()=>{setLoading(true);setError("");try{const data=await listTickets(admin,{search,status,limit:25,offset:page*25});setTickets(data.tickets);}catch{setError(fa?"دریافت تیکت‌ها ناموفق بود":"Unable to load tickets")}finally{setLoading(false)}},[admin,search,status,page,fa]);
- useEffect(()=>{void load()},[load]);
+ const fetchLatest = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const data = await listTickets(admin, {search, status, limit: 25, offset: page * 25});
+         if (!isCurrent()) return;
+         setTickets(data.tickets);
+       } catch {
+         if (!isCurrent()) return;
+         setError(fa ? "دریافت تیکت‌ها ناموفق بود" : "Unable to load tickets");
+       } finally {
+         if (isCurrent()) setLoading(false);
+       }
+     },
+     [admin, search, status, page, fa],
+   ),
+ );
+ const load = () => {
+     setLoading(true);setError("");
+     return fetchLatest();
+ };
  useEffect(()=>{if(!ticketFromNotification)return;let active=true;void getTicket(ticketFromNotification,admin).then(detail=>{if(active){setSelected(detail.ticket);setMessages(detail.messages)}}).catch(()=>setError("Unable to open linked ticket"));return()=>{active=false}},[ticketFromNotification,admin]);
  const open=async(t:SupportTicket)=>{setError("");try{const detail=await getTicket(t.id,admin);setSelected({...detail.ticket,customerUnread:false,staffUnread:false});setMessages(detail.messages);setTickets(current=>current.map(item=>item.id===t.id?{...item,customerUnread:false,staffUnread:false}:item))}catch{setError("Unable to load conversation")}};
  const send=async()=>{if(!selected||!reply.trim())return;setBusy(true);try{await replyTicket(selected.id,reply.trim(),admin);setReply("");await open(selected);await load()}catch{setError("Unable to send message")}finally{setBusy(false)}};
@@ -27,9 +47,9 @@ export default function SupportContent({admin=false,locale="en"}:{admin?:boolean
   {error&&<p role="alert" className="my-4 rounded-lg border border-red-400/40 p-3 text-red-300">{error}</p>}
   <div className="mt-6 grid gap-6 lg:grid-cols-3">
    <div className="space-y-3">
-    <form onSubmit={e=>{e.preventDefault();setPage(0);void load()}} className="space-y-2">
-     <input aria-label="Search tickets" placeholder="Ticket #, order #, email, subject" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} className="w-full rounded-lg border border-white/20 bg-transparent p-3"/>
-     <select aria-label="Ticket status filter" value={status} onChange={e=>{setStatus(e.target.value);setPage(0)}} className="w-full rounded-lg border border-white/20 bg-gray-900 p-3"><option value="">All statuses</option>{["open","pending","resolved","closed"].map(x=><option key={x} value={x}>{x}</option>)}</select>
+    <form onSubmit={e=>{e.preventDefault();if(page===0)void load();else {setLoading(true);setPage(0)}}} className="space-y-2">
+     <input aria-label="Search tickets" placeholder="Ticket #, order #, email, subject" value={search} onChange={e=>{setLoading(true);setError("");setSearch(e.target.value);setPage(0)}} className="w-full rounded-lg border border-white/20 bg-transparent p-3"/>
+     <select aria-label="Ticket status filter" value={status} onChange={e=>{setLoading(true);setError("");setStatus(e.target.value);setPage(0)}} className="w-full rounded-lg border border-white/20 bg-gray-900 p-3"><option value="">All statuses</option>{["open","pending","resolved","closed"].map(x=><option key={x} value={x}>{x}</option>)}</select>
     </form>
     <button type="button" onClick={()=>void load()} className="rounded-lg border px-3 py-2">Refresh</button>
     {loading&&<p>Loading…</p>}
@@ -39,7 +59,7 @@ export default function SupportContent({admin=false,locale="en"}:{admin?:boolean
       {t.orderNumber&&<div className="text-xs text-gray-400">WL-{t.orderNumber}</div>}
      </button>)}
     {!loading&&tickets.length===0&&<p className="text-gray-400">No tickets found.</p>}
-    <div className="flex gap-3"><button disabled={page===0} onClick={()=>setPage(v=>v-1)} className="rounded border px-3 py-2 disabled:opacity-30">Previous</button><span className="p-2">{page+1}</span><button disabled={tickets.length<25} onClick={()=>setPage(v=>v+1)} className="rounded border px-3 py-2 disabled:opacity-30">Next</button></div>
+    <div className="flex gap-3"><button disabled={page===0} onClick={()=>{setLoading(true);setPage(v=>v-1)}} className="rounded border px-3 py-2 disabled:opacity-30">Previous</button><span className="p-2">{page+1}</span><button disabled={tickets.length<25} onClick={()=>{setLoading(true);setPage(v=>v+1)}} className="rounded border px-3 py-2 disabled:opacity-30">Next</button></div>
    </div>
    <div className="lg:col-span-2">
     {selected?<section className="rounded-xl border border-white/15 p-5">

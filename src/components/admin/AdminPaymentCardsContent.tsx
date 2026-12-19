@@ -1,6 +1,7 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "@/components/admin/adminCapabilities";
-import {useEffect,useState} from "react";
+import {useCallback,useState} from "react";
 import {adminCreatePaymentCard,adminListPaymentCards,adminSetPaymentCardActive,listPaymentMethods,adminSetPaymentMethod,type PaymentMethod,type PaymentCard} from "@/lib/api/paymentCards";
 
 export default function AdminPaymentCardsContent({locale}:{locale:string}){
@@ -14,8 +15,19 @@ export default function AdminPaymentCardsContent({locale}:{locale:string}){
  const [bank,setBank]=useState("");
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState("");
- const load=async()=>{try{const [available,settings]=await Promise.all([adminListPaymentCards(),listPaymentMethods()]);setCards(available);setMethods(settings);}catch(e){setError(e instanceof Error?e.message:"Unable to load cards");}};
- useEffect(()=>{void load();},[]);
+ const load = useLatestLoad(
+   useCallback(async (isCurrent) => {
+     try {
+       const [available, settings] = await Promise.all([adminListPaymentCards(), listPaymentMethods()]);
+       if (!isCurrent()) return;
+       setCards(available);
+       setMethods(settings);
+     } catch (e) {
+       if (!isCurrent()) return;
+       setError(e instanceof Error ? e.message : "Unable to load cards");
+     }
+   }, []),
+ );
  const add=async(e:React.FormEvent)=>{e.preventDefault();setLoading(true);setError("");try{await adminCreatePaymentCard({cardNumber:number.replace(/\D/g,""),cardholderName:owner,bankName:bank});setNumber("");setOwner("");setBank("");await load();}catch(e){setError(e instanceof Error?e.message:"Unable to save card");}finally{setLoading(false);}};
  const toggle=async(card:PaymentCard)=>{setLoading(true);setError("");try{await adminSetPaymentCardActive(card.id,!card.active);await load();}catch(e){setError(e instanceof Error?e.message:"Unable to update card");}finally{setLoading(false);}};
  return <main className="mx-auto max-w-5xl px-6 py-12">

@@ -1,5 +1,6 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
+import {useCallback,useState} from "react";
 import {useLocale} from "next-intl";
 import {Mail} from "lucide-react";
 import {apiClient} from "@/lib/api/client";
@@ -12,11 +13,22 @@ export default function EmailPreferences(){
  const [events,setEvents]=useState<Event[]|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
- const refresh=useCallback(async()=>{
- try{const {data}=await apiClient.get<{events:Event[]}>(base);setEvents(data.events);setError("");}
- catch{setError(fa?"تنظیمات ایمیل در دسترس نیست.":"Email preferences are unavailable.");}
- },[fa]);
- useEffect(()=>{void refresh()},[refresh]);
+ const refresh = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const {data} = await apiClient.get<{events: Event[]}>(base);
+         if (!isCurrent()) return;
+         setEvents(data.events);
+         setError("");
+       } catch {
+         if (!isCurrent()) return;
+         setError(fa ? "تنظیمات ایمیل در دسترس نیست." : "Email preferences are unavailable.");
+       }
+     },
+     [fa],
+   ),
+ );
  async function change(event:Event,enabled:boolean){
  if(busy||event.required||!event.supported)return;
  setBusy(true);setError("");
