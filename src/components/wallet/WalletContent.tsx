@@ -1,6 +1,7 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 
-import {useCallback, useEffect, useRef, useState} from "react";
+import {useCallback, useRef, useState} from "react";
 import {ArrowDownCircle, ArrowUpCircle, RefreshCw, Wallet, UploadCloud, FileCheck2, AlertCircle, X, CreditCard, CheckCircle2, Copy} from "lucide-react";
 import {useTranslations} from "next-intl";
 import {listPaymentCards,listPaymentMethods,type PaymentCard} from "@/lib/api/paymentCards";
@@ -55,33 +56,41 @@ export default function WalletContent({locale}: Props) {
     const [message, setMessage] = useState("");
     const pendingKey = useRef<string | null>(null);
 
-    const refresh = useCallback(async () => {
-        try {
-            const [nextBalance, nextTransactions, nextDeposits,availableCards,availableMethods] = await Promise.all([
-                getWalletBalance(),
-                getWalletTransactions(),
-                getWalletDeposits(),
-                listPaymentCards(),
-                listPaymentMethods(),
-            ]);
-            setBalance(nextBalance);
-            setTransactions(nextTransactions);
-            setDeposits(nextDeposits);
-            setEnabledMethods(availableMethods);
-            setCards(availableCards);
-            setSelectedCardId(current=>availableCards.some(card=>card.id===current)?current:availableCards[0]?.id??"");
-            setError("");
-        } catch (err) {
-            console.error("Could not load wallet:", err);
-            setError(t("loadError"));
-        } finally {
-            setLoading(false);
-        }
-    }, [t]);
-
-    useEffect(() => {
-        void refresh();
-    }, [refresh]);
+    const refresh = useLatestLoad(
+        useCallback(
+            async (isCurrent) => {
+                try {
+                    const [nextBalance, nextTransactions, nextDeposits, availableCards, availableMethods] =
+                        await Promise.all([
+                            getWalletBalance(),
+                            getWalletTransactions(),
+                            getWalletDeposits(),
+                            listPaymentCards(),
+                            listPaymentMethods(),
+                        ]);
+                    if (!isCurrent()) return;
+                    setBalance(nextBalance);
+                    setTransactions(nextTransactions);
+                    setDeposits(nextDeposits);
+                    setEnabledMethods(availableMethods);
+                    setCards(availableCards);
+                    setSelectedCardId((current) =>
+                        availableCards.some((card) => card.id === current)
+                            ? current
+                            : (availableCards[0]?.id ?? ""),
+                    );
+                    setError("");
+                } catch (err) {
+                    if (!isCurrent()) return;
+                    console.error("Could not load wallet:", err);
+                    setError(t("loadError"));
+                } finally {
+                    if (isCurrent()) setLoading(false);
+                }
+            },
+            [t],
+        ),
+    );
 
     const submitDeposit = async () => {
         if (submitting) return;

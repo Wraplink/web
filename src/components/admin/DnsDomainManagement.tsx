@@ -1,8 +1,9 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "./adminCapabilities";
 
 import {useLocale} from "next-intl";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useState} from "react";
 import {dnsDomainsApi,type DnsDomain,type DnsDomainInput,type DnsMode,type PolicyScope} from "@/lib/api/dns-domains";
 
 const blank: DnsDomainInput = {domain:"",enabled:true,mode:"DIRECT",agentId:null,overrideIp:null,fallbackMode:"DIRECT",priority:100,connection_modes:[]};
@@ -16,8 +17,17 @@ export default function DnsDomainManagement(){
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
- const load=useCallback(async()=>{try{setItems(await dnsDomainsApi.list())}catch(e){setError(e instanceof Error?e.message:"Unable to load domains")}},[]);
- useEffect(()=>{void load()},[load]);
+ const load = useLatestLoad(
+   useCallback(async (isCurrent) => {
+     try {
+       const domains = await dnsDomainsApi.list();
+       if (isCurrent()) setItems(domains);
+     } catch (e) {
+       if (!isCurrent()) return;
+       setError(e instanceof Error ? e.message : "Unable to load domains");
+     }
+   }, []),
+ );
  async function save(e:React.FormEvent){e.preventDefault();setLoading(true);setError("");setNotice("");
   try{if(editing){await dnsDomainsApi.update(editing,draft)}else{await dnsDomainsApi.create(draft)}
    setNotice("Domain rule saved");setDraft(blank);setEditing(null);await load();

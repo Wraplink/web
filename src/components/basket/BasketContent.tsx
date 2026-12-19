@@ -1,4 +1,5 @@
 "use client";
+import {useBasket} from "@/hooks/useBasket";
 
 import {useEffect, useMemo, useState} from "react";
 
@@ -18,11 +19,9 @@ import {Link, usePathname} from "@/i18n/navigation";
 import {getMarketPlans, type MarketPlan} from "@/lib/api/plans";
 
 import {
-    getBasket,
     updateBasketQuantity,
     removeBasketItem,
     clearBasket,
-    type BasketItem,
 } from "@/lib/basket";
 
 type Props = {
@@ -35,27 +34,23 @@ export default function BasketContent({
     const t = useTranslations("BasketPage");
     const inUserZone = usePathname().startsWith("/user/");
 
-    const [items, setItems] =
-        useState<BasketItem[]>([]);
+    const {items, loaded} = useBasket();
 
     const [discountCode,setDiscountCode]=useState("");
     const [discount,setDiscount]=useState<DiscountQuote|null>(null);
     const [discountError,setDiscountError]=useState("");
     const [applying,setApplying]=useState(false);
     const tr=(en:string,fa:string)=>locale==="fa"?fa:en;
-    const [loaded, setLoaded] = useState(false);
     const [plans, setPlans] = useState<MarketPlan[]>([]);
     const [error, setError] = useState("");
     const [validating, setValidating] = useState(true);
 
     useEffect(() => {
-        setItems(getBasket());
-        setLoaded(true);
         getMarketPlans().then(setPlans).catch(() => setError("Unable to verify current plan prices. Please retry before checkout.")).finally(() => setValidating(false));
     }, []);
 
     const refreshBasket = () => {
-        setItems(getBasket());setDiscount(null);setDiscountError("");sessionStorage.removeItem("wraplink_basket_discount");
+        setDiscount(null);setDiscountError("");sessionStorage.removeItem("wraplink_basket_discount");
     };
 
     const verifiedItems = useMemo(() => items.map(item => {

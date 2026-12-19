@@ -1,4 +1,6 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
+import Image from "next/image";
 import {useAdminCapabilities} from "./adminCapabilities";
 
 import {useCallback, useEffect, useState} from "react";
@@ -19,22 +21,31 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
     const [forbidden, setForbidden] = useState(false);
     const [preview, setPreview] = useState<{url: string; id: string; type: string} | null>(null);
 
-    const refresh = useCallback(async () => {
+    const fetchLatest = useLatestLoad(
+        useCallback(
+            async (isCurrent) => {
+                try {
+                    const receipts = await listPendingReceipts(filters);
+                    if (!isCurrent()) return;
+                    setReceipts(receipts);
+                    setForbidden(false);
+                } catch (e) {
+                    if (!isCurrent()) return;
+                    const status = (e as {response?: {status?: number}})?.response?.status;
+                    if (status === 403) setForbidden(true);
+                    else setError("Unable to load payment receipts. Try again.");
+                } finally {
+                    if (isCurrent()) setLoading(false);
+                }
+            },
+            [filters],
+        ),
+    );
+    const refresh = () => {
         setLoading(true);
         setError("");
-        try {
-            setReceipts(await listPendingReceipts(filters));
-            setForbidden(false);
-        } catch (e) {
-            const status = (e as {response?: {status?: number}})?.response?.status;
-            if (status === 403) setForbidden(true);
-            else setError("Unable to load payment receipts. Try again.");
-        } finally {
-            setLoading(false);
-        }
-    }, [filters]);
-
-    useEffect(() => { void refresh(); }, [refresh]);
+        return fetchLatest();
+    };
     useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
     async function showAttachment(item: PendingReceipt) {
@@ -76,7 +87,7 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
             <button type="button" onClick={() => void refresh()} disabled={loading}
                 className="rounded-lg border border-white/20 px-4 py-2 disabled:opacity-50">Refresh</button>
         </div>
-        <form onSubmit={event=>{event.preventDefault();setFilters({orderNumber,account,dateFrom,dateTo});}} className="mb-6 grid gap-3 rounded-xl border border-white/10 p-4 md:grid-cols-5">
+        <form onSubmit={event=>{event.preventDefault();setLoading(true);setError("");setFilters({orderNumber,account,dateFrom,dateTo});}} className="mb-6 grid gap-3 rounded-xl border border-white/10 p-4 md:grid-cols-5">
             <input aria-label="Order number" placeholder="WL-100001" value={orderNumber} onChange={e=>setOrderNumber(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2"/>
             <input aria-label="Customer account" placeholder="Email, name or user ID" value={account} onChange={e=>setAccount(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2"/>
             <input aria-label="From date" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="rounded-lg border border-white/20 bg-transparent p-2"/>
@@ -121,7 +132,7 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
                 </div>
                 {preview.type === "application/pdf" ?
                     <iframe title="Receipt PDF" src={preview.url} className="min-h-0 flex-1 bg-white"/> :
-                    <img alt="Submitted payment receipt" src={preview.url} className="min-h-0 flex-1 object-contain"/>}
+                    <div className="relative min-h-0 flex-1"><Image fill unoptimized alt="Submitted payment receipt" src={preview.url} className="object-contain"/></div>}
             </div>
         </div>}
     <div id="wallet"><WalletReceiptReview locale={locale}/></div>

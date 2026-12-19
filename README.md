@@ -131,3 +131,19 @@ In Users → Permissions, choose a listed administrator or load an exact user UU
 Search in English, Persian or by key. Group and global selection include filtered rows. Reset restores the loaded assignment, Cancel closes the editor, and Save opens a confirmation of all direct changes. A concurrent edit rejects the entire save. Reload the account before retrying. Server authorization is checked on every request. The shell refreshes capabilities on navigation and window focus.
 
 Keep [the ordered resource matrix](src/components/admin/permissionMatrix.ts), [navigation and inheritance](src/components/admin/adminNavigation.ts) and the backend catalog in sync. Update both authenticated route trees. The legacy DNS editor shares the domain policy gate. Proxy and blocked networks have dedicated routes for staff without broader network grants. Run the navigation test above and `npx playwright test admin-rbac.spec.ts network.spec.ts`.
+
+## Lint and regression checks
+
+Run these commands with the Node version and browser dependencies used in CI.
+
+```sh
+npm run lint -- --max-warnings=0
+npx tsc --noEmit
+node --experimental-strip-types --test --test-timeout=10000 tests/*.test.mjs
+npm run build
+npx playwright test --retries=0
+```
+
+The maintenance audit found 22 errors and 24 warnings. Most came from synchronous state changes in effects, missing dependencies and unused bindings. Initialize state during render or update it in event handlers. For asynchronous reads, pass a callback with complete dependencies to `useLatestLoad` and check `isCurrent()` before committing results. Manual refreshes use the current inputs even when an earlier mutation finishes late.
+
+Basket consumers subscribe to storage through `useBasket` so hydration starts with a consistent snapshot. Time-based plan changes use a timer to keep rendering pure. Logos and receipt previews use Next Image with optimization disabled for local SVGs and browser object URLs. CI requires zero ESLint warnings.

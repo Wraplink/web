@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import NavigationDrawer from "./NavigationDrawer";
 import {useTranslations} from "next-intl";
 
@@ -22,7 +23,7 @@ export default function MobileMenu() {
         <NavigationDrawer>
             <div className="sticky top-0 flex h-16 items-center bg-[#111827]">
                 <h2 className="flex items-center gap-2 text-xl font-bold text-white">
-                    <img src="/wraplink-symbol.svg" alt="" width={45} height={30} className="h-8 w-auto" />
+                    <Image unoptimized loading="eager" src="/wraplink-symbol.svg" alt="" width={32} height={32} className="h-8 w-auto" />
                     WrapLink
                 </h2>
             </div>

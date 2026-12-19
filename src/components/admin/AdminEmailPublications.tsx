@@ -1,4 +1,5 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "./adminCapabilities";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {apiClient} from "@/lib/api/client";
@@ -32,11 +33,21 @@ export default function AdminEmailPublications({fa}:{fa:boolean}){
  const [notice,setNotice]=useState("");
  const dialog=useRef<HTMLDialogElement>(null);
  const t=(en:string,ps:string)=>fa?ps:en;
- const refresh=useCallback(async(quiet=false)=>{
- try{const r=await apiClient.get<{publications:Publication[]}>(base);setItems(r.data.publications)}
- catch{if(!quiet)setError(fa?"دریافت اطلاعیه‌ها ناموفق بود.":"Unable to load announcements.")}
- },[fa]);
- useEffect(()=>{void refresh()},[refresh]);
+ const refresh = useLatestLoad(
+   useCallback(
+     async (isCurrent, quiet) => {
+       try {
+         const r = await apiClient.get<{publications: Publication[]}>(base);
+         if (!isCurrent()) return;
+         setItems(r.data.publications);
+       } catch {
+         if (!isCurrent()) return;
+         if (!quiet) setError(fa ? "دریافت اطلاعیه‌ها ناموفق بود." : "Unable to load announcements.");
+       }
+     },
+     [fa, setItems],
+   ),
+ );
  const hasQueued=items.some(p=>p.status==="queued");
  useEffect(()=>{
  if(!hasQueued||busy)return;

@@ -21,12 +21,6 @@ export async function generateMetadata({
     };
 }
 
-export default async function NotificationsPage({
-                                                    params,
-                                                }: Props) {
-    const {locale} = await params;
-
-    return (
-        <NotificationCenter locale={locale}/>
-    );
+export default function NotificationsPage() {
+    return <NotificationCenter/>;
 }

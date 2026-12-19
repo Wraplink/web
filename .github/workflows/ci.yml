@@ -24,8 +24,7 @@ jobs:
         run: npm ci
 
       - name: Repository lint audit
-        continue-on-error: true
-        run: npm run lint
+        run: npm run lint -- --max-warnings=0
 
       - name: Verify backend integration files
         run: >-

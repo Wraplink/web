@@ -1,4 +1,5 @@
 "use client";
+import {useBasket} from "@/hooks/useBasket";
 
 import {useEffect, useMemo, useState} from "react";
 import {Search, ShoppingBag, RefreshCw, Heart, Database, CalendarDays, Star, CheckCircle2, X} from "lucide-react";
@@ -19,8 +20,9 @@ export default function MarketContent({locale}: Props) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [retry, setRetry] = useState(0);
-    const [basketCount, setBasketCount] = useState(0);
-    const [basketIds, setBasketIds] = useState<string[]>([]);
+    const {items: basket} = useBasket();
+    const basketCount = basket.reduce((sum, item) => sum + item.quantity, 0);
+    const basketIds = basket.map(item => item.id);
     const [basketNotice, setBasketNotice] = useState<{name: string; alreadyAdded: boolean} | null>(null);
     const [favorites, setFavorites] = useState<string[]>(() => {
         if (typeof window === "undefined") return [];
@@ -50,12 +52,6 @@ export default function MarketContent({locale}: Props) {
     };
 
     useEffect(() => {
-        const basket = getBasket();
-        setBasketCount(basket.reduce((sum, item) => sum + item.quantity, 0));
-        setBasketIds(basket.map(item => item.id));
-    }, []);
-
-    useEffect(() => {
         let active = true;
         getMarketPlans()
             .then(items => {
@@ -76,7 +72,6 @@ export default function MarketContent({locale}: Props) {
 
     useEffect(() => {
         let active=true;
-        setClaimsLoading(true);
         apiClient.get<{claims:{planId:string;planCode:string;source:string;state:string}[]}>("/api/v1/me/free-plans/claims")
             .then(({data})=>{if(active){setFreeClaimed((data.claims??[]).map(c=>c.planCode?.toLowerCase()).filter((code):code is string=>Boolean(code)));setClaimsError(false);setClaimsUnauthorized(false)}})
             .catch((e)=>{if(active){const status=(e as {response?:{status?:number}}).response?.status;setFreeClaimed([]);setClaimsUnauthorized(status===401);setClaimsError(status!==401)}})
@@ -109,7 +104,6 @@ export default function MarketContent({locale}: Props) {
     const addToBasket = (plan: MarketPlan) => {
         // A plan is a subscription choice: repeated clicks must not add extra quantities.
         if (getBasket().some(item => item.id === plan.code)) {
-            setBasketIds(getBasket().map(item => item.id));
             setBasketNotice({name: plan.name, alreadyAdded: true});
             return;
         }
@@ -119,9 +113,6 @@ export default function MarketContent({locale}: Props) {
             category: t("categories.plans"),
             price: plan.priceMinor,
         });
-        const basket = getBasket();
-        setBasketCount(basket.reduce((sum, item) => sum + item.quantity, 0));
-        setBasketIds(basket.map(item => item.id));
         setBasketNotice({name: plan.name, alreadyAdded: false});
     };
 

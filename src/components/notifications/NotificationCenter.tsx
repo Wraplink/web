@@ -25,11 +25,7 @@ import {
 import NotificationPreferences from "./NotificationPreferences";
 import {Link} from "@/i18n/navigation";
 
-type Props = {
-    locale: string;
-};
-
-export default function NotificationCenter({locale}: Props) {
+export default function NotificationCenter() {
     const t = useTranslations("NotificationPage");
 
     const [notifications, setNotifications] =
@@ -157,7 +153,6 @@ export default function NotificationCenter({locale}: Props) {
                                 <NotificationCard
                                     key={notification.id}
                                     notification={notification}
-                                    t={t}
                                     onRead={() => handleRead(notification.id)}
                                 />
                             ))
@@ -191,11 +186,9 @@ function Stat({
 
 function NotificationCard({
                               notification,
-                              t,
                               onRead,
                           }: {
     notification: Notification;
-    t: ReturnType<typeof useTranslations>;
     onRead: () => void;
 }) {
     const icon = {

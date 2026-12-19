@@ -5,14 +5,8 @@ import Link from "next/link";
 import {
     AlertTriangle,
     ArrowRight,
-    Ban,
-    CreditCard,
-    FileText,
-    Lock,
-    RefreshCcw,
     Scale,
     Shield,
-    Wallet,
 } from "lucide-react";
 
 type Section = {

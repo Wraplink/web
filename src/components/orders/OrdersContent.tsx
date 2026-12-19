@@ -1,14 +1,13 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 
-import {useEffect, useMemo, useState} from "react";
+import {useCallback,useMemo, useState} from "react";
 import {getCardReceipt} from "@/lib/api/checkout";
 import {cancelPendingSubscription, listSubscriptions, type UserSubscription} from "@/lib/api/subscriptions";
 
 import {
     Activity,
-    ArrowDown,
     ArrowRight,
-    ArrowUp,
     Check,
     ChevronDown,
     ChevronUp,
@@ -123,37 +122,60 @@ export default function OrdersContent({
     const [fetching, setFetching] = useState(true);
     const [apiError, setApiError] = useState("");
 
-    const reload = async () => {
+    const fetchLatest = useLatestLoad(
+        useCallback(
+            async (isCurrent) => {
+                try {
+                    const subscriptions = await listSubscriptions();
+                    const enriched = await Promise.all(
+                        subscriptions.map(async (subscription) => {
+                            const order = toOrder(subscription);
+                            if (subscription.priceMinor === 0) return order;
+                            try {
+                                const receipt = await getCardReceipt(subscription.id);
+                                if (receipt) {
+                                    order.receiptStatus = receipt.status;
+                                    if (receipt.status === "rejected") order.status = "rejected";
+                                    else if (subscription.status === "confirmed") order.status = "confirmed";
+                                    order.payment =
+                                        receipt.status === "pending_review"
+                                            ? "Card transfer — awaiting review"
+                                            : receipt.status === "approved"
+                                              ? "Card transfer — approved"
+                                              : "Card transfer — rejected";
+                                    order.total = receipt.payableMinor;
+                                    order.items = order.items.map((item) => ({
+                                        ...item,
+                                        price: receipt.payableMinor,
+                                    }));
+                                }
+                            } catch {
+                                // Keep subscription history available when receipt lookup fails.
+                            }
+                            return order;
+                        }),
+                    );
+                    if (!isCurrent()) return;
+                    setOrders(enriched);
+                } catch {
+                    if (!isCurrent()) return;
+                    setApiError(
+                        locale === "fa"
+                            ? "بارگذاری سفارش‌ها ناموفق بود. دوباره تلاش کنید."
+                            : "Unable to load subscriptions. Please retry.",
+                    );
+                } finally {
+                    if (isCurrent()) setFetching(false);
+                }
+            },
+            [locale],
+        ),
+    );
+    const reload = () => {
         setFetching(true);
         setApiError("");
-        try {
-            const subscriptions = await listSubscriptions();
-            const enriched = await Promise.all(subscriptions.map(async subscription => {
-                const order = toOrder(subscription);
-                if (subscription.priceMinor === 0) return order;
-                try {
-                    const receipt = await getCardReceipt(subscription.id);
-                    if (receipt) {
-                        order.receiptStatus = receipt.status;
-                        if (receipt.status === "rejected") order.status = "rejected";
-                        else if (subscription.status === "confirmed") order.status = "confirmed";
-                        order.payment = receipt.status === "pending_review" ? "Card transfer — awaiting review" :
-                            receipt.status === "approved" ? "Card transfer — approved" : "Card transfer — rejected";
-                        order.total = receipt.payableMinor;
-                        order.items = order.items.map(item => ({...item, price: receipt.payableMinor}));
-                    }
-                } catch {
-                    // Keep subscription history available when receipt lookup fails.
-                }
-                return order;
-            }));
-            setOrders(enriched);
-        }
-        catch { setApiError(locale === "fa" ? "بارگذاری سفارش‌ها ناموفق بود. دوباره تلاش کنید." : "Unable to load subscriptions. Please retry."); }
-        finally { setFetching(false); }
+        return fetchLatest();
     };
-
-    useEffect(() => { void reload(); }, []);
 
     const [expandedOrder, setExpandedOrder] =
         useState<string | null>(null);

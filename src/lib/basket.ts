@@ -8,14 +8,29 @@ export type BasketItem = {
 
 const STORAGE_KEY = "wraplink_basket";
 
+const basketChange = "wraplink:basket-change";
+
+export function basketSnapshot() {
+    return localStorage.getItem(STORAGE_KEY);
+}
+
+export function subscribeBasket(notify: () => void) {
+    const onStorage = (event: StorageEvent) => {
+        if (event.key === STORAGE_KEY || event.key === null) notify();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(basketChange, notify);
+    return () => {
+        window.removeEventListener("storage", onStorage);
+        window.removeEventListener(basketChange, notify);
+    };
+}
+
 export function getBasket(): BasketItem[] {
-    if (typeof window === "undefined") {
-        return [];
-    }
+    return typeof window === "undefined" ? [] : parseBasket(basketSnapshot());
+}
 
-    const value =
-        localStorage.getItem(STORAGE_KEY);
-
+export function parseBasket(value: string | null | undefined): BasketItem[] {
     if (!value) {
         return [];
     }
@@ -34,6 +49,7 @@ export function saveBasket(
         STORAGE_KEY,
         JSON.stringify(items)
     );
+    window.dispatchEvent(new Event(basketChange));
 }
 
 export function addBasketItem(

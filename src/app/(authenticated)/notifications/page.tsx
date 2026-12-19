@@ -7,7 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function NotificationsPage() {
-    return (
-        <NotificationCenter locale="fa"/>
-    );
+    return <NotificationCenter/>;
 }

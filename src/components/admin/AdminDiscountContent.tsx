@@ -1,6 +1,7 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 import {useAdminCapabilities} from "./adminCapabilities";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {useLocale} from "next-intl";
 import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogTitle,DialogDescription,DialogFooter} from "@/components/ui/dialog";
@@ -26,7 +27,6 @@ export default function AdminDiscountContent(){
  const [selectedCustomer,setSelectedCustomer]=useState<DiscountCustomer|null>(null);
  useEffect(()=>{
   let cancelled=false;
-  setCustomers([]);setSearchError(false);
   if(scope!=="private"||selectedCustomer||customerQuery.trim().length<2)return;
   const timer=setTimeout(()=>{void searchDiscountCustomers(customerQuery.trim()).then(items=>{if(!cancelled)setCustomers(items)}).catch(()=>{if(!cancelled)setSearchError(true)})},300);
   return ()=>{cancelled=true;clearTimeout(timer)};
@@ -36,11 +36,23 @@ export default function AdminDiscountContent(){
  const [busy,setBusy]=useState(false);
  const [confirmation,setConfirmation]=useState<{action:"email"|"disable";item:AdminDiscount}|null>(null);
  const [denied,setDenied]=useState(false);
- async function refresh(){
-  try{setItems(await listAdminDiscounts());setDenied(false)}
-  catch(e){if((e as {response?:{status?:number}}).response?.status===403)setDenied(true);else setError(t("Unable to load discounts","بارگذاری تخفیف‌ها ناموفق بود"))}
- }
- useEffect(()=>{void refresh()},[]);
+ const refresh = useLatestLoad(
+   useCallback(
+     async (isCurrent) => {
+       try {
+         const discounts = await listAdminDiscounts();
+         if (!isCurrent()) return;
+         setItems(discounts);
+         setDenied(false);
+       } catch (e) {
+         if (!isCurrent()) return;
+         if ((e as {response?: {status?: number}}).response?.status === 403) setDenied(true);
+         else setError(fa ? "بارگذاری تخفیف‌ها ناموفق بود" : "Unable to load discounts");
+       }
+     },
+     [fa],
+   ),
+ );
  async function submit(e:React.FormEvent){
   e.preventDefault();setBusy(true);setError("");
   try{
@@ -48,7 +60,7 @@ export default function AdminDiscountContent(){
    const amount=Number(value);
    if(!Number.isSafeInteger(amount)||amount<=0||(kind==="percent"&&amount>10000))throw new Error(t("Invalid discount value","مقدار تخفیف نامعتبر است"));
    await createAdminDiscount({code:code.trim().toUpperCase(),discountType:kind,discountValue:amount,currency:kind==="fixed"?currency.toUpperCase():null,active:true,startsAt:null,expiresAt:expiry?new Date(expiry).toISOString():null,maxRedemptions:limit?Number(limit):scope==="private"?1:null,assignedUserId:scope==="private"?assignedUserId.trim():null});
-   setCode("");setValue("");setAssignedUserId("");setSelectedCustomer(null);setCustomerQuery("");await refresh();
+   setCode("");setValue("");setAssignedUserId("");setSelectedCustomer(null);setCustomerQuery("");setCustomers([]);setSearchError(false);await refresh();
   }catch(e){setError(e instanceof Error?e.message:t("Failed to create discount","ایجاد تخفیف ناموفق بود"))}
   finally{setBusy(false)}
  }
@@ -72,8 +84,8 @@ export default function AdminDiscountContent(){
    {notice&&<p role="status" className="mb-4 text-green-500">{notice}</p>}
    {error&&<p role="alert" className="mb-4 text-red-400">{error}</p>}
    {caps.includes("discounts_create")&&<form onSubmit={submit} className="mb-8 grid gap-4 rounded-xl border border-white/20 p-5 sm:grid-cols-2">
-    <label>{t("Audience","مخاطبان")}<select value={scope} onChange={e=>setScope(e.target.value as "public"|"private")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">{t("All customers","همه مشتریان")}</option><option value="private">{t("Specific customer","مشتری خاص")}</option></select></label>
-    {scope==="private"&&<div className="space-y-2"><label>{t("Customer email or name","ایمیل یا نام مشتری")}<input value={customerQuery} onChange={e=>{setCustomerQuery(e.target.value);setAssignedUserId("");setSelectedCustomer(null)}} placeholder={t("Search customers","جستجوی مشتریان")} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
+    <label>{t("Audience","مخاطبان")}<select value={scope} onChange={e=>{setScope(e.target.value as "public"|"private");setCustomers([]);setSearchError(false)}} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="public">{t("All customers","همه مشتریان")}</option><option value="private">{t("Specific customer","مشتری خاص")}</option></select></label>
+    {scope==="private"&&<div className="space-y-2"><label>{t("Customer email or name","ایمیل یا نام مشتری")}<input value={customerQuery} onChange={e=>{setCustomerQuery(e.target.value);setCustomers([]);setSearchError(false);setAssignedUserId("");setSelectedCustomer(null)}} placeholder={t("Search customers","جستجوی مشتریان")} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     {selectedCustomer?<p role="status">{selectedCustomer.name} · {selectedCustomer.email} {selectedCustomer.emailVerified?"":t("(Unverified email)","(ایمیل تأیید نشده)")}</p>:<div className="space-y-1">{searchError&&<p role="alert">{t("Customer search failed","جستجوی مشتری ناموفق بود")}</p>}{customers.map(customer=><button type="button" key={customer.id} onClick={()=>{setSelectedCustomer(customer);setAssignedUserId(customer.id);setCustomerQuery(customer.email);setCustomers([])}} className="block w-full rounded border p-2 text-start">{customer.name} · {customer.email}</button>)}</div>}</div>}
     <label>{t("Code (optional — generated automatically if blank)","کد تخفیف (اختیاری؛ در صورت خالی بودن خودکار تولید می‌شود)")}<input placeholder={t("Automatic code","کد خودکار")} minLength={3} maxLength={64} value={code} onChange={e=>setCode(e.target.value)} className="mt-2 w-full rounded border bg-transparent p-2"/></label>
     <label>{t("Type","نوع")}<select value={kind} onChange={e=>setKind(e.target.value as "percent"|"fixed")} className="mt-2 w-full rounded border bg-gray-900 p-2"><option value="percent">{t("Percentage (basis points)","درصدی (صدم درصد)")}</option><option value="fixed">{t("Fixed amount (minor units)","مبلغ ثابت (کوچک‌ترین واحد پول)")}</option></select></label>

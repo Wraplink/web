@@ -1,6 +1,7 @@
 "use client";
+import {useLatestLoad} from "@/hooks/useLatestLoad";
 
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useCallback,useMemo, useRef, useState} from "react";
 import {useTranslations} from "next-intl";
 import {Link, useRouter} from "@/i18n/navigation";
 import {clearBasket, getBasket, type BasketItem} from "@/lib/basket";
@@ -41,28 +42,64 @@ export default function CheckoutContent({locale}: Props) {
     const walletKeys = useRef<Record<string, string>>({});
     const walletPaid = useRef<Set<string>>(new Set());
 
-    const load = async () => {
+    const fetchLatest = useLatestLoad(
+        useCallback(
+            async (isCurrent) => {
+                try {
+                    const [catalog, availableCards, availableMethods, balance] = await Promise.all([
+                        getMarketPlans(),
+                        listPaymentCards(),
+                        listPaymentMethods(),
+                        getWalletBalance(),
+                    ]);
+                    if (!isCurrent()) return;
+                    setWallet(balance);
+                    setEnabledMethods(availableMethods);
+                    setCards(availableCards);
+                    setSelectedCardId((current) =>
+                        availableCards.some((card) => card.id === current)
+                            ? current
+                            : (availableCards[0]?.id ?? ""),
+                    );
+                    const basket = getBasket();
+                    setItems(basket);
+                    setQuote(null);
+                    const stored = sessionStorage.getItem("wraplink_basket_discount");
+                    if (stored && basket.length === 1 && basket[0].quantity === 1) {
+                        const saved = JSON.parse(stored) as {planCode: string; code: string};
+                        if (saved.planCode === basket[0].id) {
+                            setDiscountCode(saved.code);
+                            setMethod("card");
+                            try {
+                                const quote = await quoteBasketDiscount(saved.planCode, saved.code);
+                                if (!isCurrent()) return;
+                                setQuote(quote);
+                            } catch {
+                                if (!isCurrent()) return;
+                                setError(
+                                    locale === "fa"
+                                        ? "کد تخفیف دیگر معتبر نیست."
+                                        : "Discount is no longer available.",
+                                );
+                            }
+                        }
+                    }
+                    setPlans(catalog);
+                } catch {
+                    if (!isCurrent()) return;
+                    setError("Could not verify plan prices or wallet balance. Please retry.");
+                } finally {
+                    if (isCurrent()) setChecking(false);
+                }
+            },
+            [locale],
+        ),
+    );
+    const load = () => {
         setChecking(true);
         setError("");
-        try {
-            const [catalog, availableCards, availableMethods, balance] = await Promise.all([getMarketPlans(),listPaymentCards(),listPaymentMethods(),getWalletBalance()]);
-            setWallet(balance);
-            setEnabledMethods(availableMethods);
-            setCards(availableCards);
-            setSelectedCardId(current => availableCards.some(card => card.id === current) ? current : (availableCards[0]?.id ?? ""));
-            const basket=getBasket();setItems(basket);
-            setQuote(null);
-            const stored=sessionStorage.getItem("wraplink_basket_discount");
-            if(stored&&basket.length===1&&basket[0].quantity===1){const saved=JSON.parse(stored) as {planCode:string;code:string};if(saved.planCode===basket[0].id){setDiscountCode(saved.code);setMethod("card");try{setQuote(await quoteBasketDiscount(saved.planCode,saved.code))}catch{setError(locale==="fa"?"کد تخفیف دیگر معتبر نیست.":"Discount is no longer available.");}}}
-            setPlans(catalog);
-        } catch {
-            setError("Could not verify plan prices or wallet balance. Please retry.");
-        } finally {
-            setChecking(false);
-        }
+        return fetchLatest();
     };
-
-    useEffect(() => { void load(); }, []);
 
     const lines = useMemo(() => items.map(item => ({
         item, plan: plans.find(plan => plan.code === item.id),
