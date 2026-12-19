@@ -29,14 +29,14 @@ export default function AdminQuickAccess({
     <nav
       ref={nav}
       aria-label={label}
-      className="wraplink-connection flex gap-1 overflow-x-auto border-b border-border"
+      className="opsQuick wraplink-connection flex gap-1 overflow-x-auto border-b border-border"
     >
       {items.map(({ path, href, icon: Icon, en, fa: ir }) => (
         <Link
           key={path}
           href={href}
           aria-current={path === current.path ? "page" : undefined}
-          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-muted aria-[current=page]:border-[var(--connection-cyan)] aria-[current=page]:text-[var(--connection-cyan)]"
+          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted-foreground"
         >
           <Icon size={16} aria-hidden />
           {fa ? ir : en}

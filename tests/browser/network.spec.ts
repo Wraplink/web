@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { themes } from "../../src/lib/themes";
 
 async function setup(page: Page) {
   let fail = false;
@@ -307,4 +308,35 @@ test("wildcard policy keeps its scope through create, edit and confirmed delete"
     .getByRole("button", { name: "Delete policy" })
     .click();
   await expect(row).toHaveCount(0);
+});
+
+test("@mobile admin menus follow the selected palette", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() =>
+    localStorage.setItem("wraplink-theme", "toxic-green"),
+  );
+  await page.goto("/fa/admin/network");
+  const quick = page.locator(".opsQuick");
+  const current = quick.locator("[aria-current]");
+  const rail = page.locator(".opsRail");
+  const selected = rail.locator("[aria-current]");
+  const rgb = (hex: string) =>
+    "rgb(" + hex.slice(1).match(/../g)!.map((pair) => parseInt(pair, 16)).join(", ") + ")";
+
+  await expect(current).toBeVisible({ timeout: 30000 });
+  await expect(current).toHaveCSS("border-bottom-color", rgb("#39FF14"));
+  for (const theme of themes) {
+    await page.evaluate((id) => {
+      document.documentElement.dataset.wraplinkTheme = id;
+    }, theme.id);
+    await expect(current).toHaveCSS("border-bottom-color", rgb(theme.accent));
+    await expect(quick).toHaveCSS("background-color", rgb(theme.background));
+    await expect(selected).toHaveCSS("border-right-color", rgb(theme.accent));
+    await expect(selected).toHaveCSS(
+      "color",
+      await current.evaluate((el) => getComputedStyle(el).color),
+    );
+    const surface = await rail.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await expect(page.locator(".opsTop")).toHaveCSS("background-color", surface);
+  }
 });
