@@ -344,7 +344,7 @@ export default function AdminAccessContent() {
               ))}
             </details>
           ))}
-          <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-lg">
+          <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-lg">
             <span className="me-auto text-sm" aria-live="polite">
               {value.length} {t("assigned", "مستقیم")} · {effective.size}{" "}
               {t("effective", "مؤثر")}{" "}
@@ -381,7 +381,7 @@ export default function AdminAccessContent() {
         </fieldset>
       )}
       <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent dir={fa ? "rtl" : "ltr"}>
+        <DialogContent className="wraplink-user-dialog" dir={fa ? "rtl" : "ltr"}>
           <DialogHeader>
             <DialogTitle>
               {t("Confirm access changes", "تأیید تغییرات دسترسی")}

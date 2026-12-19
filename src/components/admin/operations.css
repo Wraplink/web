@@ -2,7 +2,8 @@
   display: flex;
   align-items: flex-start;
   min-height: 100vh;
-  background: #070b18;
+  background: var(--wl-bg);
+  color: var(--foreground);
   font-size: 14px;
   font-family:
     system-ui,

@@ -104,7 +104,7 @@ function Shell({ pathname, fa, children }: Props) {
   return (
     <div
       className={
-        "opsShell " + (compact ? "compact " : "") + (drawer ? "drawer" : "")
+        "opsShell wraplink-connection " + (compact ? "compact " : "") + (drawer ? "drawer" : "")
       }
       onKeyDown={(e) => {
         if (drawer && e.key === "Tab") {
@@ -136,7 +136,7 @@ function Shell({ pathname, fa, children }: Props) {
           onClick={close}
         />
       )}
-      <aside ref={panel} className="opsRail wraplink-connection">
+      <aside ref={panel} className="opsRail">
         <div className="opsLine opsBrand">
           <Image
             unoptimized
@@ -227,7 +227,7 @@ function Shell({ pathname, fa, children }: Props) {
         </Link>
       </aside>
       <div className="opsBody" inert={drawer}>
-        <header className="opsTop opsLine wraplink-connection">
+        <header className="opsTop opsLine">
           <button
             ref={menu}
             aria-label={t("Toggle navigation", "نمایش منو")}
