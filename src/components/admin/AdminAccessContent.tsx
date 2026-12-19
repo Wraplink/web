@@ -1,4 +1,5 @@
 "use client";
+import AdministratorDirectory from "./AdministratorDirectory";
 import { useState, useEffect } from "react";
 import { useAdminCapabilities } from "./adminCapabilities";
 import { useLocale } from "next-intl";
@@ -68,9 +69,8 @@ export default function AdminAccessContent() {
     );
   const fa = useLocale() === "fa",
     t = (en: string, ir: string) => (fa ? ir : en);
-  const [users, setUsers] = useState<AdminPermission[]>([]),
+  const [revoking, setRevoking] = useState(false),
     [user, setUser] = useState<AdminPermission>(),
-    [id, setId] = useState(""),
     [value, setValue] = useState<Grant[]>([]),
     [query, setQuery] = useState(""),
     [filter, setFilter] = useState("all"),
@@ -87,21 +87,6 @@ export default function AdminAccessContent() {
     "Discard unsaved changes?",
     "تغییرات ذخیره‌نشده کنار گذاشته شود؟",
   );
-  useEffect(() => {
-    let live = true;
-    adminPermissions().then(
-      (rows) => {
-        if (live) setUsers(rows);
-      },
-      () => {
-        if (live)
-          setMessage(fa ? "خطا در دریافت فهرست" : "Unable to load accounts");
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [fa]);
   useEffect(() => {
     if (!dirty) return;
     const unload = (event: BeforeUnloadEvent) => {
@@ -125,16 +110,22 @@ export default function AdminAccessContent() {
       document.removeEventListener("click", navigate, true);
     };
   }, [dirty, warning]);
-  async function open(target: string) {
-    if (!target || busy || (dirty && !window.confirm(warning))) return;
+  async function open(target: AdminPermission, eligible: boolean) {
+    if (busy) return;
     setBusy(true);
     setMessage("");
     try {
-      const [row] = await adminPermissions(target.trim());
-      if (!row || row.userId !== target.trim().toLowerCase()) throw Error();
+      const [row] = await adminPermissions(target.userId);
+      if (
+        !row ||
+        row.userId !== target.userId ||
+        (assigned(row).length === 0) !== eligible
+      )
+        throw Error();
+      setQuery("");
+      setFilter("all");
       setUser(row);
       setValue(assigned(row));
-      setId(row.userId);
     } catch {
       setMessage(
         t(
@@ -151,21 +142,14 @@ export default function AdminAccessContent() {
     setBusy(true);
     setConfirm(false);
     try {
-      await saveAdminPermissions(user.userId, initial, value);
-      const row = {
-        ...user,
-        paymentReview: value.includes("payment_review"),
-        discountAdmin: value.includes("discount_admin"),
-        sections: value.filter(
-          (key) => key !== "payment_review" && key !== "discount_admin",
-        ),
-      };
-      setUser(row);
-      setUsers((old) => [
-        ...(value.length ? [row] : []),
-        ...old.filter((item) => item.userId !== row.userId),
-      ]);
-      setMessage(t("Permissions saved.", "مجوزها ذخیره شدند."));
+      await saveAdminPermissions(user.userId, initial, revoking ? [] : value);
+      setUser(undefined);
+      setValue([]);
+      setMessage(
+        revoking || !value.length
+          ? t("Administrative access revoked.", "دسترسی مدیریت لغو شد.")
+          : t("Permissions saved.", "مجوزها ذخیره شدند."),
+      );
     } catch {
       setMessage(
         t(
@@ -222,46 +206,40 @@ export default function AdminAccessContent() {
           "فقط مدیران دسترسی می‌توانند مجوزها را ویرایش کنند. حساب‌های محافظت‌شده مستثنا هستند.",
         )}
       </p>
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void open(id);
-        }}
-      >
-        <select
-          disabled={busy}
-          aria-label={t("Existing administrators", "مدیران فعلی")}
-          className={control + " max-w-full"}
-          value=""
-          onChange={(e) => void open(e.target.value)}
-        >
-          <option value="">{t("Choose administrator", "انتخاب مدیر")}</option>
-          {users.map((u) => (
-            <option key={u.userId} value={u.userId}>
-              {u.email}
-            </option>
-          ))}
-        </select>
-        <input
-          required
-          dir="ltr"
-          className={control + " min-w-0 flex-1"}
-          aria-label={t("User ID", "شناسه کاربر")}
-          placeholder={t("User ID (UUID)", "شناسه کاربر")}
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-        />
-        <button disabled={busy} className={control}>
-          {t("Load account", "بارگذاری حساب")}
-        </button>
-      </form>
+      {!user && <AdministratorDirectory busy={busy} select={open} />}
       <div role="status">{message}</div>
       {user && (
         <fieldset className="min-w-0 space-y-3" disabled={busy}>
           <legend className="mb-3 break-all font-semibold">
+            <bdi className="block">{user.name}</bdi>
             <bdi>{user.email}</bdi>
           </legend>
+          {initial.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">
+                {t("Assigned permissions", "مجوزهای اختصاص‌یافته")} ·{" "}
+                {initial.length}
+              </span>
+              <button
+                className={control + " text-destructive"}
+                disabled={!initial.every(allowed)}
+                onClick={() => {
+                  setRevoking(true);
+                  setConfirm(true);
+                }}
+              >
+                {t("Revoke access", "لغو دسترسی")}
+              </button>
+              {!initial.every(allowed) && (
+                <p className="text-sm">
+                  {t(
+                    "You cannot revoke grants outside your delegation scope.",
+                    "لغو مجوزهای خارج از محدوده اختیار شما ممکن نیست.",
+                  )}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <input
               className={control + " min-w-0 flex-1"}
@@ -363,7 +341,6 @@ export default function AdminAccessContent() {
                 if (!dirty || window.confirm(warning)) {
                   setUser(undefined);
                   setValue([]);
-                  setId("");
                   setMessage("");
                 }
               }}
@@ -373,7 +350,10 @@ export default function AdminAccessContent() {
             <button
               className="rounded-lg bg-primary px-5 py-2 text-primary-foreground disabled:opacity-50"
               disabled={!dirty}
-              onClick={() => setConfirm(true)}
+              onClick={() => {
+                setRevoking(false);
+                setConfirm(true);
+              }}
             >
               {t("Save", "ذخیره")} ({changes.length})
             </button>
@@ -381,10 +361,15 @@ export default function AdminAccessContent() {
         </fieldset>
       )}
       <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent className="wraplink-user-dialog" dir={fa ? "rtl" : "ltr"}>
+        <DialogContent
+          className="wraplink-user-dialog max-h-[90vh] overflow-y-auto break-words"
+          dir={fa ? "rtl" : "ltr"}
+        >
           <DialogHeader>
             <DialogTitle>
-              {t("Confirm access changes", "تأیید تغییرات دسترسی")}
+              {revoking || !value.length
+                ? t("Revoke administrative access?", "دسترسی مدیریت لغو شود؟")
+                : t("Confirm access changes", "تأیید تغییرات دسترسی")}
             </DialogTitle>
             <DialogDescription>
               <bdi>{user?.email}</bdi> ·{" "}
@@ -395,9 +380,11 @@ export default function AdminAccessContent() {
             </DialogDescription>
           </DialogHeader>
           <ul className="max-h-60 overflow-auto">
-            {changes.map((key) => (
+            {(revoking ? initial : changes).map((key) => (
               <li key={key}>
-                {value.includes(key) ? t("Grant", "اعطا") : t("Revoke", "لغو")}{" "}
+                {!revoking && value.includes(key)
+                  ? t("Grant", "اعطا")
+                  : t("Revoke", "لغو")}{" "}
                 <bdi>{key}</bdi>
               </li>
             ))}
@@ -407,7 +394,9 @@ export default function AdminAccessContent() {
               {t("Cancel", "انصراف")}
             </DialogClose>
             <button className={control} onClick={() => void save()}>
-              {t("Confirm changes", "تأیید تغییرات")}
+              {revoking || !value.length
+                ? t("Confirm revocation", "تأیید لغو دسترسی")
+                : t("Confirm changes", "تأیید تغییرات")}
             </button>
           </DialogFooter>
         </DialogContent>

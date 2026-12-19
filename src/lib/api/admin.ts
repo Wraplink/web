@@ -86,6 +86,7 @@ export type GrantableAdminPermission =
   AdminSectionPermission | "payment_review" | "discount_admin";
 export type AdminCapability = GrantableAdminPermission | "access";
 export type AdminPermission = {
+  name: string;
   userId: string;
   email: string;
   paymentReview: boolean;
@@ -114,6 +115,20 @@ export async function adminOrders(queue = ""): Promise<AdminOrder[]> {
   );
   return data.orders;
 }
+export async function administratorDirectory(
+  scope: "admins" | "eligible",
+  search: string,
+  page: number,
+  signal: AbortSignal,
+) {
+  const { data } = await apiClient.get<{ users: AdminPermission[]; hasMore: boolean }>(
+    "/api/v1/admin/access/permissions",
+    { params: { scope, search, page, limit: 10 }, signal },
+  );
+  if (typeof data.hasMore !== "boolean") throw Error("Directory unavailable");
+  return data;
+}
+
 export async function adminPermissions(
   userId?: string,
 ): Promise<AdminPermission[]> {
