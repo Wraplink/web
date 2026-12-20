@@ -340,3 +340,23 @@ test("@mobile admin menus follow the selected palette", async ({ page }) => {
     await expect(page.locator(".opsTop")).toHaveCSS("background-color", surface);
   }
 });
+
+test("Gaming DNS strategy persists through policy refresh", async ({ page }) => {
+  await setup(page);
+  let strategy = "selective";
+  await page.route("**/network/domains**", route => route.fulfill({
+    json: { domains: [], total: 0, revision: 3, gaming_dns_strategy: strategy },
+  }));
+  await page.route("**/network/gaming-dns-strategy", route => {
+    expect(route.request().method()).toBe("PUT");
+    strategy = route.request().postDataJSON().strategy;
+    return route.fulfill({ json: { gaming_dns_strategy: strategy } });
+  });
+  await page.goto("/en/admin/domain-policies");
+  await expect(page.getByLabel("Selective Hijacking", { exact: false })).toBeChecked();
+  await page.getByLabel("Hijack All", { exact: false }).check();
+  await page.getByRole("button", { name: "Save strategy" }).click();
+  await expect.poll(() => strategy).toBe("hijack_all");
+  await page.reload();
+  await expect(page.getByLabel("Hijack All", { exact: false })).toBeChecked();
+});

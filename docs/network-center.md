@@ -24,3 +24,9 @@ Deploy Wraplink/backend#149 before the web client. Older servers silently ignore
 Proxy usage is the reported count of recent online sessions. Free slots are the sum of nonnegative capacity less sessions on enabled, online proxy nodes. This is separate from route and SNI limits. The traffic bars compare uploaded and downloaded bytes from current sessions at refresh time. DNS totals cover retained reports. Protection readiness is the reported ready flag on each node.
 
 Run the Playwright network, node-removal, proxy-blocked-networks and content-protection specs for the administration flow. Browser fixtures only run under tests. Production uses the existing authenticated API client.
+
+## Gaming DNS strategy
+
+Admin → Network → Domain policies displays the backend strategy to domains_view users. Only domains_save users can submit a change. Selective is recommended. Hijack All sends unmatched names to dynamic TLS SNI and can disrupt UDP or non-TLS traffic. Explicit policies always win. The setting is independent of user connection modes, theme and locale.
+
+Upgrade Web after migration 138, backend, edge agents and DNS Control. If the control is absent check permissions, the domains GET response and policy loading errors. A legacy backend omits gaming_dns_strategy and hides the form. Recheck the revision after saving and wait for agent heartbeats and DNS TTLs. Restore Selective before rolling back Web. See DNS Control docs/gaming-strategy.md for the PS5 checklist.
