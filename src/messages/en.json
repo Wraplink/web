@@ -10,6 +10,11 @@
     "close": "Close"
   },
   "Network": {
+    "gamingStrategy": "Gaming DNS strategy",
+    "saveStrategy": "Save strategy",
+    "selective": "Selective Hijacking (recommended)",
+    "hijackAll": "Hijack All (advanced)",
+    "gamingHelp": "Both settings honor explicit policies. Selective resolves unmatched names normally. Hijack All sends them to dynamic TLS SNI edges, which cannot forward arbitrary UDP or non-TLS traffic.",
     "holds": "Expired bandwidth reservations awaiting settlement",
     "subscription": "Subscription",
     "reserved": "Reserved bytes",

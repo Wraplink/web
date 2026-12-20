@@ -147,3 +147,7 @@ npx playwright test --retries=0
 The maintenance audit found 22 errors and 24 warnings. Most came from synchronous state changes in effects, missing dependencies and unused bindings. Initialize state during render or update it in event handlers. For asynchronous reads, pass a callback with complete dependencies to `useLatestLoad` and check `isCurrent()` before committing results. Manual refreshes use the current inputs even when an earlier mutation finishes late.
 
 Basket consumers subscribe to storage through `useBasket` so hydration starts with a consistent snapshot. Time-based plan changes use a timer to keep rendering pure. Logos and receipt previews use Next Image with optimization disabled for local SVGs and browser object URLs. CI requires zero ESLint warnings.
+
+## Gaming DNS strategy
+
+See [Network administration](docs/network-center.md#gaming-dns-strategy) for controls, compatibility and rollout.
