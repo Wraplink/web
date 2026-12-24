@@ -116,6 +116,8 @@ export const inherited: Partial<Record<AdminCapability, AdminCapability[]>> = {
   proxy_revoke: ["proxy_view"],
   protection_manage: ["protection_view"],
   blocked_manage: [],
+  currencies_manage: ["currencies_view"],
+  rates_manage: ["currencies_view"],
   methods_update: ["methods_view"],
   cards_create: ["methods_view"],
   cards_update: ["methods_view"],

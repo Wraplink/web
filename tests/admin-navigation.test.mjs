@@ -109,7 +109,7 @@ import {
 } from "../src/components/admin/permissionMatrix.ts";
 import { effectiveGrants } from "../src/components/admin/adminNavigation.ts";
 test("matrix covers unique assignable resources without access or accidental escalation", () => {
-  assert.equal(all.length, 64);
+  assert.equal(all.length, 70);
   assert.equal(new Set(all).size, all.length);
   assert.deepEqual(new Set(all), new Set(Object.keys(descriptions)));
   assert(!all.includes("access"));
@@ -146,6 +146,9 @@ test("matrix covers unique assignable resources without access or accidental esc
   assert(!resolve("/admin", []).active);
 });
 test("independent finance roles do not flow from general administration", () => {
+  assert(effectiveGrants(["rates_manage"]).has("currencies_view"));
+  assert(!effectiveGrants(["rates_manage"]).has("currencies_manage"));
+  assert(!effectiveGrants(["payment_methods"]).has("fees_manage"));
   assert(!effectiveGrants(["access"]).has("wallet_decide"));
   assert(!effectiveGrants(["receipts_view"]).has("receipts_decide"));
   assert(effectiveGrants(["discount_admin"]).has("discounts_create"));

@@ -41,7 +41,7 @@ jobs:
           src/hooks/useConnectionRealtime.ts
 
       - name: Session and admin navigation regression tests
-        run: node --experimental-strip-types --test --test-timeout=10000 tests/session-stream.test.mjs tests/session-lifecycle.test.mjs tests/admin-navigation.test.mjs
+        run: node --experimental-strip-types --test --test-timeout=10000 tests/session-stream.test.mjs tests/session-lifecycle.test.mjs tests/admin-navigation.test.mjs tests/money.test.mjs
 
       - name: Build
         env:
