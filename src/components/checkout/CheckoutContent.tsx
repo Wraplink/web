@@ -1,4 +1,5 @@
 "use client";
+import {formatMinor} from "@/lib/money";
 import {useLatestLoad} from "@/hooks/useLatestLoad";
 
 import {useCallback,useMemo, useRef, useState} from "react";
@@ -13,9 +14,7 @@ import {listPaymentCards,listPaymentMethods, type PaymentCard} from "@/lib/api/p
 type Props = {locale: string};
 
 function formatMoney(amount: number, currency: string, locale: string) {
-    return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-        style: "currency", currency,
-    }).format(amount / (currency === "IRR" ? 1 : 100));
+    return formatMinor(amount, currency, locale);
 }
 
 export default function CheckoutContent({locale}: Props) {

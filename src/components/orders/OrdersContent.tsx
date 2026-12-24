@@ -1,4 +1,5 @@
 "use client";
+import {formatMinor} from "@/lib/money";
 import {useLatestLoad} from "@/hooks/useLatestLoad";
 
 import {useCallback,useMemo, useState} from "react";
@@ -108,9 +109,7 @@ function formatBytes(bytes: number, locale: string): string {
 
 function formatMoney(amount: number, currency: string, locale: string): string {
     if (amount === 0) return locale === "fa" ? "رایگان" : "Free";
-    return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-        style: "currency", currency,
-    }).format(amount / (currency === "IRR" ? 1 : 100));
+    return formatMinor(amount, currency, locale);
 }
 
 export default function OrdersContent({

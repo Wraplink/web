@@ -1,13 +1,8 @@
+import {formatMinor} from "@/lib/money";
 import type {MarketPlan} from "@/lib/api/plans";
 
 export function formatPlanPrice(plan: MarketPlan, locale: string) {
-    const currency = plan.currency.toUpperCase();
-    const amount = plan.priceMinor / (currency === "IRR" ? 1 : 100);
-    return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-        style: "currency",
-        currency,
-        maximumFractionDigits: currency === "IRR" ? 0 : 2,
-    }).format(amount);
+    return formatMinor(plan.priceMinor, plan.currency, locale);
 }
 
 export function formatPlanData(bytes: number, locale: string) {

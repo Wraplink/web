@@ -1,4 +1,5 @@
 "use client";
+import {formatMinor} from "@/lib/money";
 import {useLatestLoad} from "@/hooks/useLatestLoad";
 import Image from "next/image";
 import {useAdminCapabilities} from "./adminCapabilities";
@@ -77,8 +78,7 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
     }
 
     const money = (value: number, currency: string) =>
-        new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {style: "currency", currency})
-            .format(value / (currency === "IRR" ? 1 : 100));
+        formatMinor(value, currency, locale);
 
     return <main className="mx-auto max-w-6xl px-6 py-12">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">

@@ -1,4 +1,5 @@
 "use client";
+import {formatMinor} from "@/lib/money";
 import {useBasket} from "@/hooks/useBasket";
 
 import {useEffect, useMemo, useState} from "react";
@@ -60,7 +61,7 @@ export default function BasketContent({
     const valid = !validating && !error && verifiedItems.every(item => Boolean(item.currency));
     const currency = verifiedItems[0]?.currency ?? "";
     const sameCurrency = verifiedItems.every(item => item.currency === currency);
-    const money = (amount: number) => currency ? new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {style: "currency", currency, maximumFractionDigits: currency === "IRR" ? 0 : 2}).format(amount / (currency === "IRR" ? 1 : 100)) : "—";
+    const money = (amount: number) => currency ? formatMinor(amount, currency, locale) : "—";
 
     const subtotal = useMemo(
         () =>
