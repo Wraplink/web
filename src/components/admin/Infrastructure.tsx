@@ -1,6 +1,5 @@
 "use client";
 import {useSearchParams} from "next/navigation";
-import AdminIPReservations from "./AdminIPReservations";
 import { useAdminCapabilities } from "./adminCapabilities";
 import { Link } from "@/i18n/navigation";
 import { useState } from "react";
@@ -632,7 +631,6 @@ export default function Infrastructure() {
           </div>
         </dialog>
       )}
-      <AdminIPReservations canRelease={permissions.includes("ip_release")} />
       <Link
         href="/admin"
         locale={locale}

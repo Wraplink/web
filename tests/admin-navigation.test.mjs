@@ -60,6 +60,7 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "network/dns-queries",
     "network/infrastructure",
     "network/public-ip-inventory",
+    "network/ip-reservations",
     "network/proxy",
   ]);
   assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage"]), [
@@ -133,6 +134,11 @@ test("matrix covers unique assignable resources without access or accidental esc
   assert(!effectiveGrants(["tickets_view"]).has("tickets_reply"));
   assert(!resolve("/admin/network/online-users", ["proxy_view"]).active);
   assert(!resolve("/admin/network/public-ip-inventory", ["proxy_view"]).active);
+  assert(!resolve("/admin/network/ip-reservations", ["proxy_view"]).active);
+  assert(resolve("/fa/admin/network/ip-reservations", ["network_monitor"]).active);
+  assert(resolve("/admin/network/ip-reservations", ["ip_release"]).active);
+  assert(!effectiveGrants(["network_monitor"]).has("ip_release"));
+  assert.deepEqual(resources["network/ip-reservations"], ["ip_release"]);
   assert(resolve("/fa/admin/network/public-ip-inventory", ["network_monitor"]).active);
   assert(resolve("/fa/admin/network/proxy", ["proxy_update"]).active);
   assert(!resolve("/admin/access", ["users"]).active);
