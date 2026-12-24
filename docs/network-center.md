@@ -9,7 +9,8 @@ Keep AdminLayoutGate and locale routes. Add permission-filtered links, then comp
 | Section | Reads and operations | Access |
 | --- | --- | --- |
 | Overview | dns-controls, agents, sessions, dns-queries, proxy/nodes, optional content-protection | network_monitor, domain_policies for protection |
-| Connection lifecycle | GET/PUT connection-lifecycle | lifecycle_manage (inherited from network_manage) |
+| Config → Connection lifecycle | GET/PUT connection-lifecycle | lifecycle_manage (inherited from network_manage) |
+| Config → Gaming DNS strategy | GET domains strategy/revision, PUT gaming-dns-strategy | domains_view; domains_save for changes |
 | Infrastructure (Agents) | dns-controls, agents, route-agent-ips for agent route status, ip-reservations, DELETE nodes/{type}/{id} | network_monitor, nodes_delete and ip_release for changes |
 | Public IP inventory | route-agent-ips, agents and TCP/UDP probes | network_monitor |
 | Proxy | proxy/nodes, proxy/authorizations and proxy management actions | proxy_view; proxy_update and proxy_revoke for changes |
@@ -22,7 +23,7 @@ Registration and heartbeats remain service-driven. Sessions are bounded to 500 m
 
 ## Rollout and verification
 
-Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. Public IP inventory is available at /admin/network/public-ip-inventory. Infrastructure remains at /admin/network/infrastructure for node health, offline removal and reservations. Connection lifecycle has its own authorized page at /admin/network/connection-lifecycle, immediately before Infrastructure. Manage proxy nodes and authorizations only at /admin/network/proxy. The unified node-health table still includes proxy agents for monitoring and offline node removal.
+Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. Public IP inventory is available at /admin/network/public-ip-inventory. Infrastructure remains at /admin/network/infrastructure for node health, offline removal and reservations. Connection lifecycle is in Config and retains its authorized URL /admin/network/connection-lifecycle. Gaming DNS strategy is also in Config at /admin/gaming-dns-strategy. Manage proxy nodes and authorizations only at /admin/network/proxy. The unified node-health table still includes proxy agents for monitoring and offline node removal.
 
 Proxy usage is the reported count of recent online sessions. Free slots are the sum of nonnegative capacity less sessions on enabled, online proxy nodes. This is separate from route and SNI limits. The traffic bars compare uploaded and downloaded bytes from current sessions at refresh time. DNS totals cover retained reports. Protection readiness is the reported ready flag on each node.
 
@@ -30,6 +31,6 @@ Run the Playwright network, node-removal, proxy-blocked-networks and content-pro
 
 ## Gaming DNS strategy
 
-Admin → Network → Domain policies displays the backend strategy to domains_view users. Only domains_save users can submit a change. Selective is recommended. Hijack All sends unmatched names to dynamic TLS SNI and can disrupt UDP or non-TLS traffic. Explicit policies always win. The setting is independent of user connection modes, theme and locale.
+Admin → Config → Gaming DNS strategy displays the backend strategy to domains_view users. Domain policies remains a separate Network page. Only domains_save users can submit a change. Selective is recommended. Hijack All sends unmatched names to dynamic TLS SNI and can disrupt UDP or non-TLS traffic. Explicit policies always win. The setting is independent of user connection modes, theme and locale.
 
 Upgrade Web after migration 138, backend, edge agents and DNS Control. If the control is absent check permissions, the domains GET response and policy loading errors. A legacy backend omits gaming_dns_strategy and hides the form. Recheck the revision after saving and wait for agent heartbeats and DNS TTLs. Restore Selective before rolling back Web. See DNS Control docs/gaming-strategy.md for the PS5 checklist.

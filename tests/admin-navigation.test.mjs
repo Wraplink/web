@@ -63,14 +63,20 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "network/proxy",
   ]);
   assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage"]), [
-    "network",
-    "network/online-users",
-    "network/dns-queries",
     "network/connection-lifecycle",
-    "network/infrastructure",
-    "network/public-ip-inventory",
-    "network/proxy",
   ]);
+  assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage", "domains_view", "email_view", "methods_view", "discounts_view"]), [
+    "network/connection-lifecycle",
+    "gaming-dns-strategy",
+    "email-notifications",
+    "payment-methods",
+    "discounts",
+  ]);
+  assert.equal(resolve("/admin/gaming-dns-strategy", ["domains_view"]).active.en, "Config");
+  assert.equal(resolve("/fa/admin/gaming-dns-strategy", ["domains_save"]).active.en, "Config");
+  assert.equal(resolve("/admin/gaming-dns-strategy", ["network_manage"]).active, undefined);
+  assert(!paths("/admin/network", ["network_manage", "domain_policies"]).includes("network/connection-lifecycle"));
+  assert(!paths("/admin/network", ["network_manage", "domain_policies"]).includes("gaming-dns-strategy"));
   assert.equal(
     paths("/admin/network/connection-lifecycle", ["network_monitor"]),
     undefined,

@@ -214,13 +214,6 @@ export const adminGroups = [
         "dns_view",
       ),
       item(
-        "network/connection-lifecycle",
-        Timer,
-        "Connection lifecycle",
-        "چرخه عمر اتصال",
-        "lifecycle_manage",
-      ),
-      item(
         "network/infrastructure",
         Server,
         "Agents",
@@ -300,6 +293,20 @@ export const adminGroups = [
     en: "Config",
     fa: "تنظیمات",
     items: [
+      item(
+        "network/connection-lifecycle",
+        Timer,
+        "Connection lifecycle",
+        "چرخه عمر اتصال",
+        "lifecycle_manage",
+      ),
+      item(
+        "gaming-dns-strategy",
+        Network,
+        "Gaming DNS strategy",
+        "راهبرد DNS گیمینگ",
+        "domains_view",
+      ),
       item(
         "email-notifications",
         MailCheck,

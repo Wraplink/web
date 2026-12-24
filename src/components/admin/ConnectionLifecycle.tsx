@@ -28,8 +28,8 @@ export default function ConnectionLifecycle() {
         setStatus("ready");
     }
 
-    return <main dir={fa ? "rtl" : "ltr"}>
-        <section className="network-panel rounded-xl border border-border p-5">
+    return <main dir={fa ? "rtl" : "ltr"} className="mx-auto max-w-6xl space-y-6 p-4 text-foreground sm:p-8">
+        <section className="rounded-xl border border-border bg-background p-5">
         <h1 className="text-xl font-bold">{fa ? "چرخه عمر اتصال" : "Connection lifecycle"}</h1>
         <p className="my-3 text-sm leading-6">
             {fa ? "ترافیک هر تونل یا درخواست مجاز DNS زمان اتصال همان شبکه را تمدید می‌کند. باز بودن داشبورد لازم نیست. زمان پیش‌فرض ۱۲۰ دقیقه است. محدودیت حجم و اعتبار اشتراک همیشه اعمال می‌شود."
@@ -58,7 +58,7 @@ export default function ConnectionLifecycle() {
                            min={1} max={525600} required value={value.minutes || ""}
                            onChange={e => change({...value, minutes: Number(e.target.value)})}/>
                 </label>
-                <button className="rounded-lg bg-cyan-800 px-4 py-2 text-white disabled:opacity-50">
+                <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50">
                     {fa ? "ذخیره" : "Save"}
                 </button>
             </fieldset>

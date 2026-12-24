@@ -24,7 +24,6 @@ export const resources = {
   network: ["network_monitor", "network_manage", "usage_reconcile"],
   "network/online-users": ["sessions_view", "sessions_disconnect"],
   "network/dns-queries": ["dns_view", "dns_clear"],
-  "network/connection-lifecycle": ["lifecycle_manage"],
   "network/infrastructure": ["nodes_delete", "ip_release"],
   // Public IP inventory shares network_monitor, assigned in the Network overview.
   "network/public-ip-inventory": [],
@@ -41,6 +40,9 @@ export const resources = {
   "contact-messages": ["contacts_view", "contacts_update", "contact_messages"],
   mail: ["mail_center", "mail_delete"],
   "mail?manage=1": ["mail_manage"],
+  "network/connection-lifecycle": ["lifecycle_manage"],
+  // Gaming DNS strategy uses the existing domains_view and domains_save grants.
+  "gaming-dns-strategy": [],
   "email-notifications": [
     "email_view",
     "email_settings",
@@ -158,12 +160,12 @@ export const descriptions: Record<Grant, readonly [string, string]> = {
     "مشاهده و ویرایش شبکه‌های مسدود",
   ],
   domains_view: [
-    "View DNS policies and route inventory",
-    "مشاهده سیاست‌های دامنه و مسیرها",
+    "View DNS policies, Gaming DNS strategy and route inventory",
+    "مشاهده سیاست‌های دامنه، راهبرد DNS گیمینگ و مسیرها",
   ],
   domains_save: [
-    "Create or update domain policies",
-    "ایجاد یا ویرایش سیاست‌های دامنه",
+    "Create or update domain policies and Gaming DNS strategy",
+    "ایجاد یا ویرایش سیاست‌های دامنه و راهبرد DNS گیمینگ",
   ],
   domains_delete: ["Delete domain policies", "حذف سیاست‌های دامنه"],
   domain_policies: [

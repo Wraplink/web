@@ -62,8 +62,6 @@ export default function AdminDomainPoliciesContent() {
     searchParams.get("domain")?.trim().toLowerCase() ?? "";
   const [routeIPs, setRouteIPs] = useState<RouteIP[]>([]);
   const [domains, setDomains] = useState<DomainPolicy[]>([]);
-  const [strategy, setStrategy] = useState<"selective" | "hijack_all">();
-  const [savingStrategy, setSavingStrategy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState<DomainPolicy["mode"] | "">("");
@@ -113,7 +111,6 @@ export default function AdminDomainPoliciesContent() {
       setPoliciesLoading(true);
       try {
         const { data } = await apiClient.get<{
-          gaming_dns_strategy?: "selective" | "hijack_all";
           revision: number;
           domains: DomainPolicy[];
           total?: number;
@@ -138,7 +135,6 @@ export default function AdminDomainPoliciesContent() {
         setListFailed(false);
         setDomains(data.domains);
         setRevision(data.revision);
-        setStrategy(data.gaming_dns_strategy);
         setTotal(total);
       } catch {
         if (!request.signal.aborted) setListFailed(true);
@@ -276,47 +272,6 @@ export default function AdminDomainPoliciesContent() {
         <p role="alert" className="mt-4 text-red-400">
           {error}
         </p>
-      )}
-      {strategy && !listFailed && (
-        <form
-          key={strategy}
-          className="mt-8 rounded-xl border border-white/15 p-5"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (!caps.includes("domains_save") || savingStrategy) return;
-            const value = new FormData(event.currentTarget).get("strategy");
-            setSavingStrategy(true);
-            setMessage("");
-            setError("");
-            try {
-              await apiClient.put("/api/v1/admin/network/gaming-dns-strategy", { strategy: value });
-              setPolicyRefresh((current) => current + 1);
-              setMessage(t("saved"));
-            } catch {
-              setError(t("saveError"));
-            } finally {
-              setSavingStrategy(false);
-            }
-          }}
-        >
-          <fieldset disabled={!caps.includes("domains_save") || savingStrategy || policiesLoading}>
-            <legend className="font-semibold">{t("gamingStrategy")}</legend>
-            <p className="my-3 text-sm opacity-80">{t("gamingHelp")}</p>
-            <div className="flex flex-wrap items-center gap-4">
-              {(["selective", "hijack_all"] as const).map((value) => (
-                <label key={value} className="flex items-center gap-2">
-                  <input type="radio" name="strategy" value={value} defaultChecked={strategy === value} />
-                  {t(value === "selective" ? "selective" : "hijackAll")}
-                </label>
-              ))}
-              {caps.includes("domains_save") && (
-                <button className="rounded-lg bg-cyan-600 px-5 py-2 text-white disabled:opacity-50">
-                  {savingStrategy ? t("saving") : t("saveStrategy")}
-                </button>
-              )}
-            </div>
-          </fieldset>
-        </form>
       )}
       <section className="mt-8 rounded-xl border border-white/15 p-5">
         <p className="mt-2 text-sm text-gray-400">
