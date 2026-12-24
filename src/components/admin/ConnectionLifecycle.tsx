@@ -28,8 +28,9 @@ export default function ConnectionLifecycle() {
         setStatus("ready");
     }
 
-    return <section dir={fa ? "rtl" : "ltr"} className="mt-8 rounded-xl border border-gray-300 p-5 dark:border-white/15">
-        <h2 className="font-semibold">{fa ? "چرخه عمر اتصال" : "Connection lifecycle"}</h2>
+    return <main dir={fa ? "rtl" : "ltr"}>
+        <section className="network-panel rounded-xl border border-border p-5">
+        <h1 className="text-xl font-bold">{fa ? "چرخه عمر اتصال" : "Connection lifecycle"}</h1>
         <p className="my-3 text-sm leading-6">
             {fa ? "ترافیک هر تونل یا درخواست مجاز DNS زمان اتصال همان شبکه را تمدید می‌کند. باز بودن داشبورد لازم نیست. زمان پیش‌فرض ۱۲۰ دقیقه است. محدودیت حجم و اعتبار اشتراک همیشه اعمال می‌شود."
                 : "Traffic on any tunnel or an authorized DNS query resets the timer for that network. You can close the dashboard. The default is 120 minutes. Subscription and data limits always apply."}
@@ -67,5 +68,6 @@ export default function ConnectionLifecycle() {
             {status === "error" && (fa ? "خطا در دریافت یا ذخیره تنظیمات" : "Could not load or save settings")}
             {status === "loading" && (fa ? "در حال دریافت…" : "Loading…")}
         </p>
-    </section>;
+        </section>
+    </main>;
 }

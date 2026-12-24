@@ -385,3 +385,50 @@ test("public IP inventory and proxy administration are separate network pages", 
   await expect(main.getByRole("heading", { name: "Proxy nodes" })).toBeVisible();
   await expect(main.getByRole("heading", { name: "Public IP inventory" })).toHaveCount(0);
 });
+
+test("connection lifecycle has its own authorized menu before Infrastructure and retains settings", async ({ page }) => {
+  await setup(page);
+  await page.route("**/admin/access/me", (route) =>
+    route.fulfill({ json: { permissions: ["lifecycle_manage"] } }),
+  );
+  let requests = 0;
+  let settings = { enabled: true, minutes: 120 };
+  await page.route("**/api/v1/admin/network/connection-lifecycle", (route) => {
+    requests++;
+    if (route.request().method() === "PUT") settings = route.request().postDataJSON();
+    return route.fulfill({ json: settings });
+  });
+  await page.goto("/en/admin/network/infrastructure");
+  const main = page.locator(".network-center main");
+  const quick = page.locator(".network-center nav").first().getByRole("link");
+  await expect(main.getByRole("heading", { name: "DNS controllers and Edge Agents" })).toBeVisible();
+  const destinations = await quick.evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const lifecycleIndex = destinations.findIndex((href) => href?.endsWith("/admin/network/connection-lifecycle"));
+  expect(lifecycleIndex).toBeGreaterThanOrEqual(0);
+  expect(destinations[lifecycleIndex + 1]).toMatch(/\/admin\/network\/infrastructure$/);
+  await expect(page.locator(".opsSub")).toHaveCount(destinations.length);
+  expect(await page.locator(".opsSub").evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(destinations);
+  await expect(main.getByRole("heading", { name: "Connection lifecycle" })).toHaveCount(0);
+  expect(requests).toBe(0);
+  await quick.nth(lifecycleIndex).click();
+  await expect(quick.nth(lifecycleIndex)).toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("heading", { name: "Connection lifecycle" })).toBeVisible();
+  await expect(main.getByRole("spinbutton", { name: "Inactive minutes" })).toHaveValue("120");
+  await main.getByRole("spinbutton", { name: "Inactive minutes" }).fill("180");
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main.getByRole("status")).toHaveText("Settings saved");
+  expect(settings).toEqual({ enabled: true, minutes: 180 });
+});
+
+test("network monitor cannot open connection lifecycle settings without the manage grant", async ({ page }) => {
+  await setup(page);
+  let requests = 0;
+  await page.route("**/api/v1/admin/network/connection-lifecycle", (route) => {
+    requests++;
+    return route.fulfill({ json: { enabled: true, minutes: 120 } });
+  });
+  await page.goto("/en/admin/network/connection-lifecycle");
+  await expect(page.getByText("You do not have permission to access this section.")).toBeVisible();
+  await expect(page.locator('a[href$="/admin/network/connection-lifecycle"]')).toHaveCount(0);
+  expect(requests).toBe(0);
+});

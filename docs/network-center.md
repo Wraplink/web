@@ -9,7 +9,8 @@ Keep AdminLayoutGate and locale routes. Add permission-filtered links, then comp
 | Section | Reads and operations | Access |
 | --- | --- | --- |
 | Overview | dns-controls, agents, sessions, dns-queries, proxy/nodes, optional content-protection | network_monitor, domain_policies for protection |
-| Infrastructure (Agents) | dns-controls, agents, route-agent-ips for agent route status, ip-reservations, connection-lifecycle, DELETE nodes/{type}/{id} | network_monitor, network_manage for lifecycle and changes |
+| Connection lifecycle | GET/PUT connection-lifecycle | lifecycle_manage (inherited from network_manage) |
+| Infrastructure (Agents) | dns-controls, agents, route-agent-ips for agent route status, ip-reservations, DELETE nodes/{type}/{id} | network_monitor, nodes_delete and ip_release for changes |
 | Public IP inventory | route-agent-ips, agents and TCP/UDP probes | network_monitor |
 | Proxy | proxy/nodes, proxy/authorizations and proxy management actions | proxy_view; proxy_update and proxy_revoke for changes |
 | Policies | domains list, PUT, DELETE, wildcard validation, route-agent-ips, proxy-blocked-networks GET/PUT | domain_policies |
@@ -21,7 +22,7 @@ Registration and heartbeats remain service-driven. Sessions are bounded to 500 m
 
 ## Rollout and verification
 
-Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. Public IP inventory is available at /admin/network/public-ip-inventory. Infrastructure remains at /admin/network/infrastructure for node health, offline removal, reservations and lifecycle. Manage proxy nodes and authorizations only at /admin/network/proxy. The unified node-health table still includes proxy agents for monitoring and offline node removal.
+Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. Public IP inventory is available at /admin/network/public-ip-inventory. Infrastructure remains at /admin/network/infrastructure for node health, offline removal and reservations. Connection lifecycle has its own authorized page at /admin/network/connection-lifecycle, immediately before Infrastructure. Manage proxy nodes and authorizations only at /admin/network/proxy. The unified node-health table still includes proxy agents for monitoring and offline node removal.
 
 Proxy usage is the reported count of recent online sessions. Free slots are the sum of nonnegative capacity less sessions on enabled, online proxy nodes. This is separate from route and SNI limits. The traffic bars compare uploaded and downloaded bytes from current sessions at refresh time. DNS totals cover retained reports. Protection readiness is the reported ready flag on each node.
 

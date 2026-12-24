@@ -24,7 +24,8 @@ export const resources = {
   network: ["network_monitor", "network_manage", "usage_reconcile"],
   "network/online-users": ["sessions_view", "sessions_disconnect"],
   "network/dns-queries": ["dns_view", "dns_clear"],
-  "network/infrastructure": ["nodes_delete", "ip_release", "lifecycle_manage"],
+  "network/connection-lifecycle": ["lifecycle_manage"],
+  "network/infrastructure": ["nodes_delete", "ip_release"],
   // Public IP inventory shares network_monitor, assigned in the Network overview.
   "network/public-ip-inventory": [],
   "network/proxy": ["proxy_view", "proxy_update", "proxy_revoke"],

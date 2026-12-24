@@ -1,6 +1,5 @@
 "use client";
 import {useSearchParams} from "next/navigation";
-import ConnectionLifecycle from "./ConnectionLifecycle";
 import AdminIPReservations from "./AdminIPReservations";
 import { useAdminCapabilities } from "./adminCapabilities";
 import { Link } from "@/i18n/navigation";
@@ -634,7 +633,6 @@ export default function Infrastructure() {
         </dialog>
       )}
       <AdminIPReservations canRelease={permissions.includes("ip_release")} />
-      {permissions.includes("lifecycle_manage") && <ConnectionLifecycle />}
       <Link
         href="/admin"
         locale={locale}

@@ -62,6 +62,23 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "network/public-ip-inventory",
     "network/proxy",
   ]);
+  assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage"]), [
+    "network",
+    "network/online-users",
+    "network/dns-queries",
+    "network/connection-lifecycle",
+    "network/infrastructure",
+    "network/public-ip-inventory",
+    "network/proxy",
+  ]);
+  assert.equal(
+    paths("/admin/network/connection-lifecycle", ["network_monitor"]),
+    undefined,
+  );
+  assert.equal(
+    resolve("/fa/admin/network/connection-lifecycle", ["network_manage"]).current.path,
+    "network/connection-lifecycle",
+  );
   assert.deepEqual(paths("/admin/domain-policies", ["domain_policies"]), [
     "network/blocked",
     "domain-policies",

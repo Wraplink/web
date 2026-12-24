@@ -1,6 +1,7 @@
 import type { AdminCapability } from "@/lib/api/admin";
 import {
   Activity,
+  Timer,
   LayoutDashboard,
   Server,
   ShieldCheck,
@@ -211,6 +212,13 @@ export const adminGroups = [
         "DNS queries",
         "درخواست‌های DNS",
         "dns_view",
+      ),
+      item(
+        "network/connection-lifecycle",
+        Timer,
+        "Connection lifecycle",
+        "چرخه عمر اتصال",
+        "lifecycle_manage",
       ),
       item(
         "network/infrastructure",
