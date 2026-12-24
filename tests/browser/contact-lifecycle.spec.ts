@@ -108,7 +108,7 @@ for (const locale of ["en", "fa"]) {
     version++;
     status = "answered";
     await edit("closed");
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("alert").filter({hasText:fa?"مدیر دیگری":"Another administrator"})).toBeVisible();
     await expect(page.locator("article strong")).toHaveText(
       fa ? "پاسخ داده شده" : "Answered",
     );

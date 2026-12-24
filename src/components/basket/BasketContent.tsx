@@ -1,5 +1,5 @@
 "use client";
-import {CurrencyPicker, Breakdown, useCardQuote} from "@/components/Finance";
+import {CurrencyPicker, Breakdown, useCardQuote, useSubtotal} from "@/components/Finance";
 import {formatMinor} from "@/lib/money";
 import {useBasket} from "@/hooks/useBasket";
 
@@ -59,24 +59,16 @@ export default function BasketContent({
         const plan = plans.find(p => p.code === item.id);
         return plan ? {...item, name: plan.name, price: plan.priceMinor, currency: plan.currency} : {...item, currency: ""};
     }), [items, plans]);
-    const valid = !validating && !error && verifiedItems.every(item => Boolean(item.currency));
+    const valid = !validating && !error && verifiedItems.every(item => Boolean(item.currency)&&Number.isInteger(item.quantity)&&item.quantity>0&&item.quantity<=100);
     const currency = verifiedItems[0]?.currency ?? "";
     const sameCurrency = verifiedItems.every(item => item.currency === currency);
-    const money = (amount: number) => currency ? formatMinor(amount, currency, locale) : "—";
+    const money = (amount?: number|string) => currency&&amount!==undefined ? formatMinor(amount, currency, locale,plans.find(p=>p.finance)?.finance?.decimals) : "—";
 
     const configured=plans.some(p=>p.finance);
-    const financial=useCardQuote(verifiedItems.flatMap(item=>Array.from({length:Math.min(item.quantity,100)},()=>item.id)),currency,discount?.code??"",configured&&valid&&sameCurrency);
-    const subtotal = useMemo(
-        () =>
-            verifiedItems.reduce(
-                (sum, item) =>
-                    sum +
-                    item.price *
-                    item.quantity,
-                0
-            ),
-        [verifiedItems]
-    );
+    const codes=verifiedItems.flatMap(item=>Array.from({length:Math.min(item.quantity,100)},()=>item.id));
+    const financial=useCardQuote(codes,currency,discount?.code??"",configured&&valid&&sameCurrency);
+    const preview=useSubtotal(codes,currency,valid&&sameCurrency);
+    const subtotal=preview?.subtotal;
 
     const totalItems = useMemo(
         () =>
@@ -274,7 +266,7 @@ export default function BasketContent({
                                             </div>
 
                                             <div className="min-w-20 text-right font-bold">
-                                                {money(item.price * item.quantity)}
+                                                {money(preview?.lines[item.id])}
                                             </div>
 
                                             <button

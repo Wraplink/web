@@ -7,7 +7,8 @@ export function formatPlanPrice(plan: MarketPlan, locale: string) {
         const toman=formatMinor(price.minor,"IRR",locale,1).replace(/IRR|ریال|﷼/g,"").trim();
         return toman+(locale==="fa"?" تومان":" Toman")+" ("+formatMinor(price.minor,"IRR",locale,0)+")";
     }
-    return formatMinor(plan.priceMinor, plan.currency, locale,price?.decimals);
+    const display=price?.format==="code"?plan.currency:price?.format==="name"?(locale==="fa"?price.nameFa:price.nameEn):price?.symbol;
+    return formatMinor(plan.priceMinor, plan.currency, locale,price?.decimals,display);
 }
 
 export function formatPlanData(bytes: number, locale: string) {

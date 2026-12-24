@@ -1,5 +1,5 @@
 // Split decimal strings before localization so a bigint API value never passes through Number.
-export function formatMinor(value: number | string, code: string, locale: string, precision?: number): string {
+export function formatMinor(value: number | string, code: string, locale: string, precision?: number, display?:string): string {
     if (typeof value === "number" && !Number.isSafeInteger(value)) return "—";
     const raw = String(value);
     const currency = code.toUpperCase();
@@ -22,6 +22,7 @@ export function formatMinor(value: number | string, code: string, locale: string
         return (negative ? "-" : "") + grouped + (digits ? (locale === "fa" ? "٫" : ".") + localize(fraction) : "") + " " + currency;
     }
     return formatter.formatToParts(negative ? -1 : 1).map(part => {
+        if (part.type === "currency" && display) return display;
         if (part.type === "integer") return grouped;
         if (part.type === "fraction") return localize(fraction);
         return part.value;

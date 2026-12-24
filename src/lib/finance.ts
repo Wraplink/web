@@ -1,6 +1,6 @@
 import {apiClient} from "@/lib/api/client";
 import type {MarketPlan} from "@/lib/api/plans";
-export type Price={code:string;currency:string;minor:string;default:boolean;decimals:number;format:string;symbol:string};
+export type Price={code:string;currency:string;minor:string;default:boolean;decimals:number;format:string;symbol:string;nameEn:string;nameFa:string};
 type Catalog={active:boolean;prices:Price[]};
 export type Quote={id:string;amount:string;fee:string;tax:string;discount:string;currency:string;total:string;expires:string;inclusive:boolean};
 export const currencyKey="wraplink_currency";

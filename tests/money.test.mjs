@@ -9,3 +9,8 @@ test("formats minor units without rounding large integer strings", () => {
     assert.match(formatMinor(1, "KWD", "en", 3), /0\.001$/);
     assert.equal(formatMinor(Number.MAX_SAFE_INTEGER + 1, "USD", "en"), "—");
 });
+test("configured precision, code and exact Rial to Toman display",()=>{
+    assert.equal(formatMinor("125","IRR","en",1,"Toman").replace(/\s/g,""),"Toman12.5");
+    assert.equal(formatMinor("125","USD","en",3,"USD"),"USD0.125");
+    assert.equal(formatMinor("1e4","USD","en"),"—");
+});

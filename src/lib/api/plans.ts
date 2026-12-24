@@ -27,7 +27,9 @@ export async function getMarketPlans(): Promise<MarketPlan[]> {
 
 export async function getMarketPlan(code: string): Promise<MarketPlan> {
     const {data} = await apiClient.get<MarketPlan>(`/api/v1/plans/${encodeURIComponent(code)}`);
-    return data;
+    const [plan]=await pricedPlans([data]);
+    if(!plan)throw new Error("Plan unavailable in selected currency");
+    return plan;
 }
 
 export async function createPendingSubscription(planCode: string) {
