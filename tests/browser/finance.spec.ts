@@ -22,3 +22,83 @@ test("@mobile tax configuration keeps amounts and rates as text",async({page})=>
     await expect(panel.getByRole("status")).toHaveText("Saved");
     expect(saved).toMatchObject({name:"Test VAT",bps:"750",enabled:"false"});
 });
+
+test("@mobile selected currency and server totals survive checkout and receipt review",async({page})=>{
+    test.setTimeout(100000);
+    await page.setViewportSize({width:375,height:820});
+    await page.addInitScript(()=>{
+        localStorage.setItem("wraplink-theme","midnight-black");
+        if(!sessionStorage.getItem("test-seed")){
+            localStorage.setItem("wraplink_basket",JSON.stringify([{id:"month",name:"Monthly plan",category:"plan",quantity:1,price:1}]));
+            sessionStorage.setItem("test-seed","yes");
+        }
+    });
+    let selected="",started=false;
+    const plan={id:"p",code:"month",name:"Monthly plan",currency:"IRR",priceMinor:800000,durationDays:30,dataLimitBytes:1000,description:"",active:true};
+    await page.route("**/api/v1/**",route=>{
+        const request=route.request(),path=new URL(request.url()).pathname;
+        const json=(data:unknown)=>route.fulfill({json:data});
+        if(path.endsWith("/refresh"))return json({accessToken:"fixture"});
+        if(path.endsWith("/plans"))return json({plans:[plan]});
+        if(path.endsWith("/finance/catalog"))return json({active:true,prices:[
+            {code:"month",currency:"IRR",minor:"800000",decimals:0,default:true},
+            {code:"month",currency:"USD",minor:"1000",decimals:2,default:false}
+        ]});
+        if(path.endsWith("/finance/preference")){
+            if(request.method()==="PUT"){selected=request.postDataJSON().currency;return route.fulfill({status:204})}
+            return json({currency:selected});
+        }
+        if(path.endsWith("/finance/subtotal")){
+            const {currency}=request.postDataJSON(),subtotal=currency==="USD"?"1000":"800000";
+            return json({currency,subtotal,lines:{month:subtotal}});
+        }
+        if(path.endsWith("/checkout/finance")){
+            const body=request.postDataJSON();
+            expect(Object.keys(body).sort()).toEqual(["codes","currency","discount"]);
+            return json({id:"finance-test",amount:"1000",tax:"100",fee:"25",discount:"0",total:"1125",currency:body.currency,expires:new Date(Date.now()+900000).toISOString()});
+        }
+        if(path.endsWith("/finance/finance-test/start")){
+            started=request.postDataJSON().cardId==="card-one";
+            return route.fulfill({status:204});
+        }
+        if(path.endsWith("/payment-methods"))return json({methods:{card:true,crypto:false,isp:false}});
+        if(path.endsWith("/payment-cards"))return json({cards:[{id:"card-one",cardNumber:"0000000000000001",bankName:"Test bank",cardholderName:"Test account"}],selectedCardId:"card-one"});
+        if(path.endsWith("/wallet"))return json({balanceMinor:1000000,currency:"IRR"});
+        if(path.endsWith("/me/subscriptions"))return json({subscriptions:[{id:"order",orderNumber:101,planName:"Monthly plan",planCode:"month",priceMinor:1000,currency:"USD",durationDays:30,status:"confirmed",createdAt:new Date().toISOString()}]});
+        if(path.endsWith("/order/card-receipt"))return json({status:"approved",payableMinor:1125,currency:"USD",financial:{amount:"1000",tax:"100",fee:"25",refund:"50",total:"1125",decimals:2}});
+        return json({id:"viewer",full_name:"Viewer",permissions:[],claims:[]});
+    });
+    await page.goto("/en/market");
+    const selector=page.getByRole("combobox",{name:"Payment currency"});
+    await selector.selectOption("USD");
+    await expect(selector).toHaveValue("USD");
+    await page.goto("/en/basket");
+    await expect(page.getByText("Transaction fee",{exact:true})).toBeVisible();
+    await page.goto("/en/checkout");
+    await expect(page.getByText("Transaction fee",{exact:true})).toBeVisible();
+    await expect(page.getByText("Test bank",{exact:true})).toHaveCount(0);
+    await page.getByRole("button",{name:"Confirm total and show transfer instructions"}).click();
+    await expect(page.getByText("Test bank",{exact:true})).toBeVisible();
+    await expect(page.getByText(/Amount to transfer:.*11\.25 USD/)).toBeVisible();
+    expect(started).toBe(true);
+    await page.goto("/en/orders");
+    await page.getByRole("button",{name:/WL-101/}).click();
+    await expect(page.getByText("Refund",{exact:true})).toBeVisible();
+});
+
+test("@mobile Persian reconciliation requires explicit decision authority",async({page})=>{
+    await page.setViewportSize({width:390,height:840});
+    await page.route("**/api/v1/**",route=>{
+        const path=new URL(route.request().url()).pathname;
+        return route.fulfill({json:path.endsWith("/refresh")?{accessToken:"fixture"}:
+          path.endsWith("/access/me")?{permissions:["financial_reports_view"]}:
+          path.endsWith("/finance/report")?{amounts:[{currency:"USD",sales:"125"}],consolidated:[]}:
+          path.includes("/finance/")?[]:{id:"viewer",full_name:"Viewer"}});
+    });
+    await page.goto("/fa/admin/financial-reports");
+    const heading=page.getByRole("heading",{level:1,name:"گزارش مالی"});
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS("direction","rtl");
+    await expect(page.getByRole("heading",{name:"ثبت تسویه تأییدشده"})).toBeVisible();
+    await expect(page.getByRole("button",{name:"ذخیره",exact:true})).toHaveCount(0);
+});

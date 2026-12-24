@@ -1,18 +1,27 @@
 "use client";
-import {apiClient} from "@/lib/api/client";
+import {apiClient,getAccessToken} from "@/lib/api/client";
 import {useEffect,useState} from "react";
 import {currencyKey,cardQuote,type Quote} from "@/lib/finance";
 import type {MarketPlan} from "@/lib/api/plans";
 import {formatMinor} from "@/lib/money";
 
 export function CurrencyPicker({plans,locale}:{plans:MarketPlan[];locale:string}){
+ const [failed,setFailed]=useState(false);
+ const [saving,setSaving]=useState(false);
  const selected=plans.find(p=>p.finance);
  if(!selected?.choices?.length)return null;
  return <label className="mx-auto mb-4 flex max-w-6xl items-center justify-end gap-3 text-sm">
  {locale==="fa"?"ارز پرداخت":"Payment currency"}
  <select dir="ltr" className="rounded-lg border bg-background px-3 py-2" value={selected.currency}
- onChange={event=>{localStorage.setItem(currencyKey,event.target.value);sessionStorage.removeItem("wraplink_basket_discount");window.location.reload()}}>
- {selected.choices.map(code=><option key={code}>{code}</option>)}</select></label>
+ disabled={saving} onChange={async event=>{
+  const currency=event.target.value;
+  setSaving(true);
+  try{
+   if(getAccessToken())await apiClient.put("/api/v1/me/finance/preference",{currency});
+   localStorage.setItem(currencyKey,currency);sessionStorage.removeItem("wraplink_basket_discount");window.location.reload();
+  }catch{setFailed(true);setSaving(false)}
+ }}>
+ {selected.choices.map(code=><option key={code}>{code}</option>)}</select>{failed&&<span role="alert">{locale==="fa"?"ارز ذخیره نشد":"Could not save currency"}</span>}</label>
 }
 
 export function useCardQuote(codes:string[],currency:string,discount:string,enabled:boolean){

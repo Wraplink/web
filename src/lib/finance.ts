@@ -1,4 +1,4 @@
-import {apiClient} from "@/lib/api/client";
+import {apiClient,getAccessToken} from "@/lib/api/client";
 import type {MarketPlan} from "@/lib/api/plans";
 export type Price={code:string;currency:string;minor:string;default:boolean;decimals:number;format:string;symbol:string;nameEn:string;nameFa:string};
 type Catalog={active:boolean;prices:Price[]};
@@ -7,7 +7,11 @@ export const currencyKey="wraplink_currency";
 export async function pricedPlans(plans:MarketPlan[]):Promise<MarketPlan[]>{
     const {data}=await apiClient.get<Catalog>("/api/v1/finance/catalog");
     if(!data.active)return plans;
-    const preferred=localStorage.getItem(currencyKey);
+    let preferred=localStorage.getItem(currencyKey);
+    if(getAccessToken()){
+        const {data:account}=await apiClient.get<{currency:string}>("/api/v1/me/finance/preference");
+        preferred=account.currency||preferred;
+    }
     const choices=Array.from(new Set(data.prices.map(p=>p.currency)));
     const selected=preferred&&choices.includes(preferred)?preferred:choices[0];
     return plans.flatMap((plan):MarketPlan[]=>{
