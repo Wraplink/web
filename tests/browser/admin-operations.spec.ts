@@ -96,9 +96,18 @@ for (const [locale, width, theme] of [
     if (width < 900) await page.locator(".opsTop button").first().click();
     const rail = page.locator(".opsRail");
     await expect(rail.locator("[aria-current=page]")).toHaveCount(1);
-    await expect(
-      rail.getByRole("button", { name: /Config|تنظیمات/ }),
-    ).toHaveCount(0);
+    // Domain policy grants also authorize Gaming DNS strategy, now under Config.
+    const config = rail.getByRole("button", { name: /Config|تنظیمات/ });
+    await expect(config).toBeVisible();
+    await config.click();
+    const configLinks = config.locator("..").getByRole("link");
+    await expect(configLinks).toHaveCount(1);
+    await expect(configLinks.first()).toHaveAttribute(
+      "href",
+      /\/admin\/gaming-dns-strategy$/,
+    );
+    await expect(config.locator("..").locator("a[href$='network/connection-lifecycle']")).toHaveCount(0);
+    await config.click();
     await rail.getByRole("button", { name: /Network|شبکه/ }).click();
     await expect(rail.locator("a[href$='domain-policies']")).toBeVisible();
     await expect(rail.locator("a[href$='network/infrastructure']")).toHaveCount(
