@@ -3,7 +3,7 @@ import {formatMinor} from "@/lib/money";
 import {useLatestLoad} from "@/hooks/useLatestLoad";
 
 import {useCallback,useMemo, useState} from "react";
-import {getCardReceipt} from "@/lib/api/checkout";
+import {getCardReceipt,type ReceiptFinance} from "@/lib/api/checkout";
 import {cancelPendingSubscription, listSubscriptions, type UserSubscription} from "@/lib/api/subscriptions";
 
 import {
@@ -49,6 +49,7 @@ type OrderItem = {
 };
 
 type Order = {
+    financial?:ReceiptFinance|null;
     id: string;
     orderNumber: number;
     date: string;
@@ -143,6 +144,7 @@ export default function OrdersContent({
                                               ? "Card transfer — approved"
                                               : "Card transfer — rejected";
                                     order.total = receipt.payableMinor;
+                                    order.financial=receipt.financial;
                                     order.items = order.items.map((item) => ({
                                         ...item,
                                         price: receipt.payableMinor,
@@ -561,7 +563,7 @@ function OrderCard({
                         />
 
                         <div className="font-bold text-cyan-400">
-                            {formatMoney(order.total, order.currency, locale)}
+                            {order.financial?formatMinor(order.financial.total,order.currency,locale,order.financial.decimals):formatMoney(order.total, order.currency, locale)}
                         </div>
 
                         {expanded ? (
@@ -631,6 +633,13 @@ function OrderCard({
                         </div>
                     )}
 
+                    {order.financial&&<div className="mt-4 rounded-lg border p-4 text-sm">
+                        {([["amount",locale==="fa"?"مبلغ سفارش":"Order amount"],["tax",locale==="fa"?"مالیات":"Tax"],["fee",locale==="fa"?"کارمزد":"Transaction fee"],["refund",locale==="fa"?"بازپرداخت":"Refund"],["total",locale==="fa"?"مبلغ کل":"Total"]] as const).map(([key,title])=>{
+                            const snapshot=order.financial;
+                            if(!snapshot||(snapshot[key]==="0"&&key!=="total"&&key!=="amount"))return null;
+                            return <div key={key} className="flex justify-between gap-3"><span>{title}{key==="tax"&&snapshot.inclusive?(locale==="fa"?" (شامل)":" (included)"):""}</span><bdi>{formatMinor(snapshot[key],order.currency,locale,snapshot.decimals)} {order.currency}</bdi></div>
+                        })}
+                    </div>}
                     {/* Payment */}
 
                     <div className="mt-6 flex flex-wrap gap-4">

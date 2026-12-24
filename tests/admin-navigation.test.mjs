@@ -145,6 +145,14 @@ test("matrix covers unique assignable resources without access or accidental esc
   assert(resolve("/admin/dns/domains", ["domain_policies"]).active);
   assert(!resolve("/admin", []).active);
 });
+test("finance configuration follows sidebar order and each resource has a dedicated permission",()=>{
+ const group=adminGroups.find(g=>g.en==="Config");
+ const paths=group.items.map(i=>i.path);
+ assert.deepEqual(paths.slice(paths.indexOf("currencies"),paths.indexOf("currencies")+3),["currencies","tax","transaction-fees"]);
+ assert(resolve("/en/admin/currencies",["rates_manage","currencies_view"]).active);
+ assert(!resolve("/en/admin/tax",["fees_manage"]).active);
+ assert(!effectiveGrants(["payment_methods"]).has("currencies_manage"));
+});
 test("independent finance roles do not flow from general administration", () => {
   assert(effectiveGrants(["rates_manage"]).has("currencies_view"));
   assert(!effectiveGrants(["rates_manage"]).has("currencies_manage"));

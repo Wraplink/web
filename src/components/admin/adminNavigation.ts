@@ -331,6 +331,10 @@ export const adminGroups = [
         "روش‌های پرداخت",
         "methods_view",
       ),
+      item("currencies", CreditCard, "Currencies", "ارزها", "currencies_view"),
+      item("tax", BadgePercent, "Tax", "مالیات", "tax_manage"),
+      item("transaction-fees", Receipt, "Transaction Fees", "کارمزد تراکنش‌ها", "fees_manage"),
+      item("financial-reports", LayoutDashboard, "Financial reports", "گزارش مالی", "financial_reports_view"),
       item(
         "discounts",
         BadgePercent,

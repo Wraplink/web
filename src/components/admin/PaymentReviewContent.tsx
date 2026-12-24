@@ -62,12 +62,12 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
 
     async function decide(item: PendingReceipt, decision: "approved" | "rejected") {
         if (!window.confirm(decision === "approved" ?
-            "Confirm that the bank transfer has been independently verified?" :
+            (locale==="fa"?"واریز این مبلغ و ارز را در بانک تأیید کرده‌اید؟ ":"Have you independently verified this bank transfer? ")+money(item.payableMinor,item.currency)+" "+item.currency :
             "Reject this receipt? The customer's subscription will not activate.")) return;
         setBusy(item.id);
         setError("");
         try {
-            await reviewReceipt(item.id, decision);
+            await reviewReceipt(item.id, decision,String(item.payableMinor),item.currency);
             setPreview(null);
             await refresh();
         } catch (e) {

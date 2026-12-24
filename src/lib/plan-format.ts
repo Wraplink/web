@@ -2,7 +2,12 @@ import {formatMinor} from "@/lib/money";
 import type {MarketPlan} from "@/lib/api/plans";
 
 export function formatPlanPrice(plan: MarketPlan, locale: string) {
-    return formatMinor(plan.priceMinor, plan.currency, locale);
+    const price=plan.finance;
+    if(price?.format==="toman"&&plan.currency==="IRR"){
+        const toman=formatMinor(price.minor,"IRR",locale,1).replace(/IRR|ریال|﷼/g,"").trim();
+        return toman+(locale==="fa"?" تومان":" Toman")+" ("+formatMinor(price.minor,"IRR",locale,0)+")";
+    }
+    return formatMinor(plan.priceMinor, plan.currency, locale,price?.decimals);
 }
 
 export function formatPlanData(bytes: number, locale: string) {

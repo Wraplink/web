@@ -1,4 +1,5 @@
 "use client";
+import {CurrencyPicker} from "@/components/Finance";
 
 import {useEffect, useState} from "react";
 import {
@@ -65,6 +66,7 @@ export default function PricingContent({locale}: Props) {
 
     return (
         <section className="mx-auto max-w-7xl px-6 py-20">
+            <CurrencyPicker plans={plans} locale={locale}/>
             <div className="mx-auto max-w-3xl text-center">
                 <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm text-cyan-300">
                     {t("badge")}
@@ -154,7 +156,7 @@ export default function PricingContent({locale}: Props) {
                 </h2>
 
                 <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                    {payments.map((payment) => {
+                    {payments.filter(item=>!plans.some(p=>p.finance)||item.key==="cart").map((payment) => {
                         const Icon = payment.icon;
 
                         return (

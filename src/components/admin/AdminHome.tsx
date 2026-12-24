@@ -144,6 +144,7 @@ function Chart({
   );
 }
 const shortcuts = [
+  ["financial_reports_view", "financial-reports", "Financial reports", "گزارش مالی"],
   ["users", "users", "Manage users", "مدیریت کاربران"],
   ["plans_save", "plans", "Create plan", "ایجاد پلن"],
   ["orders", "orders?queue=pending", "Pending orders", "سفارش‌های در انتظار"],
