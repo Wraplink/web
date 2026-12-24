@@ -95,10 +95,10 @@ for (const [locale, theme, width] of [
     await page.goto("/" + locale + "/admin/network");
     const center = page.locator(".network-center");
     const links = center.locator("nav").first().getByRole("link");
-    await expect(links).toHaveCount(9);
+    await expect(links).toHaveCount(10);
     const destinations = (nodes: Element[]) =>
       nodes.map((node) => node.getAttribute("href"));
-    await expect(page.locator(".opsSub")).toHaveCount(9);
+    await expect(page.locator(".opsSub")).toHaveCount(10);
     expect(await links.evaluateAll(destinations)).toEqual(
       await page.locator(".opsSub").evaluateAll(destinations),
     );
@@ -120,7 +120,7 @@ for (const [locale, theme, width] of [
       path: info.outputPath("overview-" + width + ".png"),
       fullPage: true,
     });
-    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 0]) {
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]) {
       await links.nth(index).click();
       await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
       await expect(center.locator("main")).toBeVisible();
@@ -156,7 +156,7 @@ for (const [locale, theme, width] of [
           await expect(center.locator("details[open]")).toContainText("SNI 10");
         }
       }
-      if (index === 7 && width === 1360) {
+      if (index === 8 && width === 1360) {
         const request = page.waitForRequest((r) =>
           r.url().includes("protocol=udp"),
         );
@@ -173,7 +173,7 @@ for (const [locale, theme, width] of [
       await expect(center.getByRole("alert")).toBeVisible();
       await expect(center.getByText("270", { exact: true })).toHaveCount(0);
       await page.goBack();
-      await expect(links.nth(8)).toHaveAttribute("aria-current", "page");
+      await expect(links.nth(9)).toHaveAttribute("aria-current", "page");
     }
   });
 }
@@ -453,4 +453,71 @@ test("Gaming DNS strategy remains read-only for a domains viewer", async ({ page
   await expect(page.getByLabel("Selective Hijacking", { exact: false })).toBeChecked();
   await expect(page.getByLabel("Hijack All", { exact: false })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save strategy" })).toHaveCount(0);
+});
+
+for (const canRelease of [false, true]) {
+  test("@mobile user IP reservations menu and " + (canRelease ? "release" : "read-only lookup"), async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await setup(page);
+    await page.route("**/admin/access/me", (route) =>
+      route.fulfill({ json: { permissions: [canRelease ? "ip_release" : "network_monitor"] } }),
+    );
+    let lookups = 0;
+    let releases = 0;
+    await page.route("**/api/v1/admin/network/ip-reservations**", (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() === "DELETE") {
+        expect(url.pathname).toBe("/api/v1/admin/network/ip-reservations/reservation-1");
+        releases++;
+        return route.fulfill({ status: 204 });
+      }
+      expect(url.searchParams.get("query")).toBe("192.0.2.10");
+      lookups++;
+      return route.fulfill({ json: { reservation: releases ? null : {
+        id: "reservation-1", userId: "user-1", email: "fixture@example.com",
+        clientIp: "192.0.2.10", lastActivityAt: "2026-01-01T10:00:00Z",
+      } } });
+    });
+    await page.goto("/en/admin/network/infrastructure");
+    const center = page.locator(".network-center");
+    const main = center.locator("main");
+    await expect(main.getByRole("heading", { name: "DNS controllers and Edge Agents" })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "User IP reservations" })).toHaveCount(0);
+    expect(lookups).toBe(0);
+    const link = center.getByRole("link", { name: "User IP reservations" });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(main.getByRole("heading", { name: "User IP reservations" })).toBeVisible();
+    await main.getByRole("searchbox").fill("192.0.2.10");
+    await main.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(main.getByText("fixture@example.com")).toBeVisible();
+    expect(lookups).toBe(1);
+    const release = main.getByRole("button", { name: "Release IP", exact: true });
+    if (canRelease) {
+      await release.click();
+      await main.getByRole("button", { name: "Cancel", exact: true }).click();
+      expect(releases).toBe(0);
+      await release.click();
+      await main.getByRole("button", { name: "Confirm release" }).click();
+      await expect(main.getByRole("status")).toHaveText("IP reservation released.");
+      expect(releases).toBe(1);
+      await main.getByRole("button", { name: "Search", exact: true }).click();
+      await expect(main.getByRole("status")).toHaveText("No active IP reservation found.");
+    } else {
+      await expect(release).toHaveCount(0);
+      expect(releases).toBe(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test("proxy-only administrator cannot open user IP reservations", async ({ page }) => {
+  await setup(page);
+  await page.route("**/admin/access/me", (route) =>
+    route.fulfill({ json: { permissions: ["proxy_view"] } }),
+  );
+  await page.goto("/en/admin/network/ip-reservations");
+  await expect(page.getByText("You do not have permission to access this section.")).toBeVisible();
+  await expect(page.locator('a[href$="/admin/network/ip-reservations"]')).toHaveCount(0);
 });

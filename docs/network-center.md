@@ -11,7 +11,8 @@ Keep AdminLayoutGate and locale routes. Add permission-filtered links, then comp
 | Overview | dns-controls, agents, sessions, dns-queries, proxy/nodes, optional content-protection | network_monitor, domain_policies for protection |
 | Config → Connection lifecycle | GET/PUT connection-lifecycle | lifecycle_manage (inherited from network_manage) |
 | Config → Gaming DNS strategy | GET domains strategy/revision, PUT gaming-dns-strategy | domains_view; domains_save for changes |
-| Infrastructure (Agents) | dns-controls, agents, route-agent-ips for agent route status, ip-reservations, DELETE nodes/{type}/{id} | network_monitor, nodes_delete and ip_release for changes |
+| Infrastructure (Agents) | dns-controls, agents, route-agent-ips for agent route status, DELETE nodes/{type}/{id} | network_monitor; nodes_delete for changes |
+| User IP reservations | GET ip-reservations by IP, email or user ID; DELETE ip-reservations/{id} after confirmation | network_monitor; ip_release for release |
 | Public IP inventory | route-agent-ips, agents and TCP/UDP probes | network_monitor |
 | Proxy | proxy/nodes, proxy/authorizations and proxy management actions | proxy_view; proxy_update and proxy_revoke for changes |
 | Policies | domains list, PUT, DELETE, wildcard validation, route-agent-ips, proxy-blocked-networks GET/PUT | domain_policies |
@@ -23,7 +24,7 @@ Registration and heartbeats remain service-driven. Sessions are bounded to 500 m
 
 ## Rollout and verification
 
-Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. Public IP inventory is available at /admin/network/public-ip-inventory. Infrastructure remains at /admin/network/infrastructure for node health, offline removal and reservations. Connection lifecycle is in Config and retains its authorized URL /admin/network/connection-lifecycle. Gaming DNS strategy is also in Config at /admin/gaming-dns-strategy. Manage proxy nodes and authorizations only at /admin/network/proxy. The unified node-health table still includes proxy agents for monitoring and offline node removal.
+Deploy Wraplink/backend#149 before the web client. Older servers silently ignore the optional protocol parameter. No migrations or new configuration are needed. Both localized and unprefixed network URLs continue to resolve. Public IP inventory is available at /admin/network/public-ip-inventory. Infrastructure remains at /admin/network/infrastructure for node health and offline removal. User IP reservations has its own Network page at /admin/network/ip-reservations. Connection lifecycle is in Config and retains its authorized URL /admin/network/connection-lifecycle. Gaming DNS strategy is also in Config at /admin/gaming-dns-strategy. Manage proxy nodes and authorizations only at /admin/network/proxy. The unified node-health table still includes proxy agents for monitoring and offline node removal.
 
 Proxy usage is the reported count of recent online sessions. Free slots are the sum of nonnegative capacity less sessions on enabled, online proxy nodes. This is separate from route and SNI limits. The traffic bars compare uploaded and downloaded bytes from current sessions at refresh time. DNS totals cover retained reports. Protection readiness is the reported ready flag on each node.
 

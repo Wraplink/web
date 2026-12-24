@@ -227,6 +227,13 @@ export const adminGroups = [
         "فهرست IP عمومی",
         "network_monitor",
       ),
+      item(
+        "network/ip-reservations",
+        Users,
+        "User IP reservations",
+        "رزروهای آی‌پی کاربران",
+        "network_monitor",
+      ),
       item("network/proxy", Server, "Proxy", "پروکسی", "proxy_view"),
       item(
         "network/blocked",
