@@ -28,8 +28,9 @@ export default function ConnectionLifecycle() {
         setStatus("ready");
     }
 
-    return <section dir={fa ? "rtl" : "ltr"} className="mt-8 rounded-xl border border-gray-300 p-5 dark:border-white/15">
-        <h2 className="font-semibold">{fa ? "چرخه عمر اتصال" : "Connection lifecycle"}</h2>
+    return <main dir={fa ? "rtl" : "ltr"} className="mx-auto max-w-6xl space-y-6 p-4 text-foreground sm:p-8">
+        <section className="rounded-xl border border-border bg-background p-5">
+        <h1 className="text-xl font-bold">{fa ? "چرخه عمر اتصال" : "Connection lifecycle"}</h1>
         <p className="my-3 text-sm leading-6">
             {fa ? "ترافیک هر تونل یا درخواست مجاز DNS زمان اتصال همان شبکه را تمدید می‌کند. باز بودن داشبورد لازم نیست. زمان پیش‌فرض ۱۲۰ دقیقه است. محدودیت حجم و اعتبار اشتراک همیشه اعمال می‌شود."
                 : "Traffic on any tunnel or an authorized DNS query resets the timer for that network. You can close the dashboard. The default is 120 minutes. Subscription and data limits always apply."}
@@ -57,7 +58,7 @@ export default function ConnectionLifecycle() {
                            min={1} max={525600} required value={value.minutes || ""}
                            onChange={e => change({...value, minutes: Number(e.target.value)})}/>
                 </label>
-                <button className="rounded-lg bg-cyan-800 px-4 py-2 text-white disabled:opacity-50">
+                <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50">
                     {fa ? "ذخیره" : "Save"}
                 </button>
             </fieldset>
@@ -67,5 +68,6 @@ export default function ConnectionLifecycle() {
             {status === "error" && (fa ? "خطا در دریافت یا ذخیره تنظیمات" : "Could not load or save settings")}
             {status === "loading" && (fa ? "در حال دریافت…" : "Loading…")}
         </p>
-    </section>;
+        </section>
+    </main>;
 }

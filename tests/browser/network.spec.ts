@@ -95,10 +95,10 @@ for (const [locale, theme, width] of [
     await page.goto("/" + locale + "/admin/network");
     const center = page.locator(".network-center");
     const links = center.locator("nav").first().getByRole("link");
-    await expect(links).toHaveCount(8);
+    await expect(links).toHaveCount(9);
     const destinations = (nodes: Element[]) =>
       nodes.map((node) => node.getAttribute("href"));
-    await expect(page.locator(".opsSub")).toHaveCount(8);
+    await expect(page.locator(".opsSub")).toHaveCount(9);
     expect(await links.evaluateAll(destinations)).toEqual(
       await page.locator(".opsSub").evaluateAll(destinations),
     );
@@ -120,7 +120,7 @@ for (const [locale, theme, width] of [
       path: info.outputPath("overview-" + width + ".png"),
       fullPage: true,
     });
-    for (const index of [1, 2, 3, 4, 5, 6, 7, 0]) {
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 0]) {
       await links.nth(index).click();
       await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
       await expect(center.locator("main")).toBeVisible();
@@ -156,7 +156,7 @@ for (const [locale, theme, width] of [
           await expect(center.locator("details[open]")).toContainText("SNI 10");
         }
       }
-      if (index === 6 && width === 1360) {
+      if (index === 7 && width === 1360) {
         const request = page.waitForRequest((r) =>
           r.url().includes("protocol=udp"),
         );
@@ -173,7 +173,7 @@ for (const [locale, theme, width] of [
       await expect(center.getByRole("alert")).toBeVisible();
       await expect(center.getByText("270", { exact: true })).toHaveCount(0);
       await page.goBack();
-      await expect(links.nth(7)).toHaveAttribute("aria-current", "page");
+      await expect(links.nth(8)).toHaveAttribute("aria-current", "page");
     }
   });
 }
@@ -341,22 +341,116 @@ test("@mobile admin menus follow the selected palette", async ({ page }) => {
   }
 });
 
-test("Gaming DNS strategy persists through policy refresh", async ({ page }) => {
+test("Gaming DNS strategy moved to Config and persists through refresh", async ({ page }) => {
   await setup(page);
   let strategy = "selective";
   await page.route("**/network/domains**", route => route.fulfill({
     json: { domains: [], total: 0, revision: 3, gaming_dns_strategy: strategy },
   }));
-  await page.route("**/network/gaming-dns-strategy", route => {
+  await page.route("**/api/v1/admin/network/gaming-dns-strategy", route => {
     expect(route.request().method()).toBe("PUT");
     strategy = route.request().postDataJSON().strategy;
     return route.fulfill({ json: { gaming_dns_strategy: strategy } });
   });
   await page.goto("/en/admin/domain-policies");
+  await expect(page.getByRole("heading", { name: "Domain resolution policies" })).toBeVisible();
+  await expect(page.getByLabel("Selective Hijacking", { exact: false })).toHaveCount(0);
+  await page.goto("/en/admin/gaming-dns-strategy");
+  await expect(page.getByRole("navigation", { name: "Config", exact: true }).getByRole("link", { name: "Gaming DNS strategy" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByLabel("Selective Hijacking", { exact: false })).toBeChecked();
   await page.getByLabel("Hijack All", { exact: false }).check();
   await page.getByRole("button", { name: "Save strategy" }).click();
   await expect.poll(() => strategy).toBe("hijack_all");
   await page.reload();
   await expect(page.getByLabel("Hijack All", { exact: false })).toBeChecked();
+});
+
+test("public IP inventory and proxy administration are separate network pages", async ({ page }) => {
+  await setup(page);
+  await page.route("**/network/route-agent-ips", (route) =>
+    route.fulfill({ json: { addresses: [
+      { agentId: "edge-00", publicIp: "192.0.2.10", enabled: true, domain: "example.com", state: "active", lastSeenAt: null },
+      { agentId: "edge-01", publicIp: "192.0.2.11", enabled: true, domain: "", state: "free", lastSeenAt: null },
+    ] } }),
+  );
+  await page.goto("/en/admin/network/infrastructure");
+  const main = page.locator(".network-center main");
+  await expect(main.getByRole("heading", { name: "DNS controllers and Edge Agents" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Public IP inventory" })).toHaveCount(0);
+  await expect(main.getByRole("heading", { name: "Proxy nodes" })).toHaveCount(0);
+  await page.locator('.network-center nav a[href$="/admin/network/public-ip-inventory"]').click();
+  await expect(main.getByRole("heading", { name: "Public IP inventory" })).toBeVisible();
+  await expect(main.getByRole("row").filter({ hasText: "192.0.2.10" })).toContainText("example.com");
+  await main.getByRole("searchbox").fill("192.0.2.11");
+  await expect(main.getByRole("row").filter({ hasText: "192.0.2.10" })).toHaveCount(0);
+  await expect(main.getByRole("row").filter({ hasText: "192.0.2.11" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Proxy nodes" })).toHaveCount(0);
+  await page.locator('.network-center nav a[href$="/admin/network/proxy"]').click();
+  await expect(main.getByRole("heading", { name: "Proxy nodes" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Public IP inventory" })).toHaveCount(0);
+});
+
+test("Config contains lifecycle and Gaming DNS strategy with synchronized menus and settings", async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await setup(page);
+  await page.route("**/admin/access/me", (route) =>
+    route.fulfill({ json: { permissions: ["lifecycle_manage", "domains_view", "email_view"] } }),
+  );
+  let requests = 0;
+  let settings = { enabled: true, minutes: 120 };
+  await page.route("**/api/v1/admin/network/connection-lifecycle", (route) => {
+    requests++;
+    if (route.request().method() === "PUT") settings = route.request().postDataJSON();
+    return route.fulfill({ json: settings });
+  });
+  await page.goto("/en/admin/network/infrastructure");
+  const network = page.locator(".network-center");
+  await expect(network.getByRole("heading", { name: "DNS controllers and Edge Agents" })).toBeVisible();
+  await expect(network.getByRole("link", { name: "Connection lifecycle" })).toHaveCount(0);
+  await expect(network.getByRole("link", { name: "Gaming DNS strategy" })).toHaveCount(0);
+  await expect(network.getByRole("heading", { name: "Connection lifecycle" })).toHaveCount(0);
+  expect(requests).toBe(0);
+  const sidebar = page.getByRole("navigation", { name: "Administrator navigation" });
+  await sidebar.getByRole("button", { name: "Config", exact: true }).click();
+  await sidebar.getByRole("link", { name: "Connection lifecycle" }).click();
+  const quick = page.getByRole("navigation", { name: "Config", exact: true });
+  await expect(quick.getByRole("link", { name: "Connection lifecycle" })).toHaveAttribute("aria-current", "page");
+  await expect(quick.getByRole("link")).toHaveCount(3);
+  const configLinks = sidebar.getByRole("button", { name: "Config", exact: true }).locator("..").getByRole("link");
+  const destinations = (links: Element[]) => links.map((link) => link.getAttribute("href"));
+  expect(await configLinks.evaluateAll(destinations)).toEqual(await quick.getByRole("link").evaluateAll(destinations));
+  await expect(quick.getByRole("link", { name: "Gaming DNS strategy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connection lifecycle" })).toBeVisible();
+  await expect(page.getByRole("spinbutton", { name: "Inactive minutes" })).toHaveValue("120");
+  await page.getByRole("spinbutton", { name: "Inactive minutes" }).fill("180");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Settings saved", { exact: true })).toBeVisible();
+  expect(settings).toEqual({ enabled: true, minutes: 180 });
+});
+
+test("network monitor cannot open connection lifecycle settings without the manage grant", async ({ page }) => {
+  await setup(page);
+  let requests = 0;
+  await page.route("**/api/v1/admin/network/connection-lifecycle", (route) => {
+    requests++;
+    return route.fulfill({ json: { enabled: true, minutes: 120 } });
+  });
+  await page.goto("/en/admin/network/connection-lifecycle");
+  await expect(page.getByText("You do not have permission to access this section.")).toBeVisible();
+  await expect(page.locator('a[href$="/admin/network/connection-lifecycle"]')).toHaveCount(0);
+  expect(requests).toBe(0);
+});
+
+test("Gaming DNS strategy remains read-only for a domains viewer", async ({ page }) => {
+  await setup(page);
+  await page.route("**/admin/access/me", (route) =>
+    route.fulfill({ json: { permissions: ["domains_view"] } }),
+  );
+  await page.route("**/network/domains**", (route) =>
+    route.fulfill({ json: { domains: [], revision: 3, gaming_dns_strategy: "selective" } }),
+  );
+  await page.goto("/en/admin/gaming-dns-strategy");
+  await expect(page.getByLabel("Selective Hijacking", { exact: false })).toBeChecked();
+  await expect(page.getByLabel("Hijack All", { exact: false })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save strategy" })).toHaveCount(0);
 });

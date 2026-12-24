@@ -1,6 +1,7 @@
 import type { AdminCapability } from "@/lib/api/admin";
 import {
   Activity,
+  Timer,
   LayoutDashboard,
   Server,
   ShieldCheck,
@@ -10,6 +11,7 @@ import {
   Settings,
   MessagesSquare,
   Network,
+  Globe,
   Layers,
   Mail,
   KeyRound,
@@ -218,6 +220,13 @@ export const adminGroups = [
         "عامل‌ها و زیرساخت",
         "network_monitor",
       ),
+      item(
+        "network/public-ip-inventory",
+        Globe,
+        "Public IP inventory",
+        "فهرست IP عمومی",
+        "network_monitor",
+      ),
       item("network/proxy", Server, "Proxy", "پروکسی", "proxy_view"),
       item(
         "network/blocked",
@@ -284,6 +293,20 @@ export const adminGroups = [
     en: "Config",
     fa: "تنظیمات",
     items: [
+      item(
+        "network/connection-lifecycle",
+        Timer,
+        "Connection lifecycle",
+        "چرخه عمر اتصال",
+        "lifecycle_manage",
+      ),
+      item(
+        "gaming-dns-strategy",
+        Network,
+        "Gaming DNS strategy",
+        "راهبرد DNS گیمینگ",
+        "domains_view",
+      ),
       item(
         "email-notifications",
         MailCheck,

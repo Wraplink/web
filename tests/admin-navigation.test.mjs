@@ -59,8 +59,32 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "network/online-users",
     "network/dns-queries",
     "network/infrastructure",
+    "network/public-ip-inventory",
     "network/proxy",
   ]);
+  assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage"]), [
+    "network/connection-lifecycle",
+  ]);
+  assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage", "domains_view", "email_view", "methods_view", "discounts_view"]), [
+    "network/connection-lifecycle",
+    "gaming-dns-strategy",
+    "email-notifications",
+    "payment-methods",
+    "discounts",
+  ]);
+  assert.equal(resolve("/admin/gaming-dns-strategy", ["domains_view"]).active.en, "Config");
+  assert.equal(resolve("/fa/admin/gaming-dns-strategy", ["domains_save"]).active.en, "Config");
+  assert.equal(resolve("/admin/gaming-dns-strategy", ["network_manage"]).active, undefined);
+  assert(!paths("/admin/network", ["network_manage", "domain_policies"]).includes("network/connection-lifecycle"));
+  assert(!paths("/admin/network", ["network_manage", "domain_policies"]).includes("gaming-dns-strategy"));
+  assert.equal(
+    paths("/admin/network/connection-lifecycle", ["network_monitor"]),
+    undefined,
+  );
+  assert.equal(
+    resolve("/fa/admin/network/connection-lifecycle", ["network_manage"]).current.path,
+    "network/connection-lifecycle",
+  );
   assert.deepEqual(paths("/admin/domain-policies", ["domain_policies"]), [
     "network/blocked",
     "domain-policies",
@@ -108,6 +132,8 @@ test("matrix covers unique assignable resources without access or accidental esc
   assert(!effectiveGrants(["proxy_update"]).has("proxy_revoke"));
   assert(!effectiveGrants(["tickets_view"]).has("tickets_reply"));
   assert(!resolve("/admin/network/online-users", ["proxy_view"]).active);
+  assert(!resolve("/admin/network/public-ip-inventory", ["proxy_view"]).active);
+  assert(resolve("/fa/admin/network/public-ip-inventory", ["network_monitor"]).active);
   assert(resolve("/fa/admin/network/proxy", ["proxy_update"]).active);
   assert(!resolve("/admin/access", ["users"]).active);
   assert(resolve("/admin/dns/domains", ["domain_policies"]).active);
