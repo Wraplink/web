@@ -11,3 +11,5 @@ Web plan-format, Basket, Checkout, Orders and PaymentReview use IRR versus two d
 The shared formatMinor helper accepts exact integer strings or safe integers. Existing responses still use JSON numbers. Unsafe numeric inputs render a dash because precision was already lost. Currency precision defaults to the browser’s ISO data unless supplied explicitly. Run Node 22 with --experimental-strip-types --test tests/*.test.mjs. Currency selection, configuration and checkout quote integration remain unavailable.
 
 Users and Permissions lists six independent finance grants under payment methods. Apply Backend migration 143 before assigning them. This grants no new rights to existing payment administrators.
+
+Delegation of these six grants requires both access administration and payment review authority. Neither role alone implies any of the new grants.
