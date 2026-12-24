@@ -25,6 +25,8 @@ export const resources = {
   "network/online-users": ["sessions_view", "sessions_disconnect"],
   "network/dns-queries": ["dns_view", "dns_clear"],
   "network/infrastructure": ["nodes_delete", "ip_release", "lifecycle_manage"],
+  // Public IP inventory shares network_monitor, assigned in the Network overview.
+  "network/public-ip-inventory": [],
   "network/proxy": ["proxy_view", "proxy_update", "proxy_revoke"],
   "network/blocked": ["blocked_manage"],
   "domain-policies": [
@@ -129,8 +131,8 @@ export const descriptions: Record<Grant, readonly [string, string]> = {
   ],
   starter_plans: manage,
   network_monitor: [
-    "View infrastructure, sessions, DNS and proxy",
-    "مشاهده زیرساخت، نشست‌ها، دی‌ان‌اس و پروکسی",
+    "View infrastructure, public IP inventory, sessions, DNS and proxy",
+    "مشاهده زیرساخت، فهرست آی‌پی عمومی، نشست‌ها، دی‌ان‌اس و پروکسی",
   ],
   network_manage: [
     "Manage infrastructure, sessions, DNS and proxy",

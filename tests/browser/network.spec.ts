@@ -95,10 +95,10 @@ for (const [locale, theme, width] of [
     await page.goto("/" + locale + "/admin/network");
     const center = page.locator(".network-center");
     const links = center.locator("nav").first().getByRole("link");
-    await expect(links).toHaveCount(8);
+    await expect(links).toHaveCount(9);
     const destinations = (nodes: Element[]) =>
       nodes.map((node) => node.getAttribute("href"));
-    await expect(page.locator(".opsSub")).toHaveCount(8);
+    await expect(page.locator(".opsSub")).toHaveCount(9);
     expect(await links.evaluateAll(destinations)).toEqual(
       await page.locator(".opsSub").evaluateAll(destinations),
     );
@@ -120,7 +120,7 @@ for (const [locale, theme, width] of [
       path: info.outputPath("overview-" + width + ".png"),
       fullPage: true,
     });
-    for (const index of [1, 2, 3, 4, 5, 6, 7, 0]) {
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 0]) {
       await links.nth(index).click();
       await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
       await expect(center.locator("main")).toBeVisible();
@@ -156,7 +156,7 @@ for (const [locale, theme, width] of [
           await expect(center.locator("details[open]")).toContainText("SNI 10");
         }
       }
-      if (index === 6 && width === 1360) {
+      if (index === 7 && width === 1360) {
         const request = page.waitForRequest((r) =>
           r.url().includes("protocol=udp"),
         );
@@ -173,7 +173,7 @@ for (const [locale, theme, width] of [
       await expect(center.getByRole("alert")).toBeVisible();
       await expect(center.getByText("270", { exact: true })).toHaveCount(0);
       await page.goBack();
-      await expect(links.nth(7)).toHaveAttribute("aria-current", "page");
+      await expect(links.nth(8)).toHaveAttribute("aria-current", "page");
     }
   });
 }
@@ -359,4 +359,29 @@ test("Gaming DNS strategy persists through policy refresh", async ({ page }) => 
   await expect.poll(() => strategy).toBe("hijack_all");
   await page.reload();
   await expect(page.getByLabel("Hijack All", { exact: false })).toBeChecked();
+});
+
+test("public IP inventory and proxy administration are separate network pages", async ({ page }) => {
+  await setup(page);
+  await page.route("**/network/route-agent-ips", (route) =>
+    route.fulfill({ json: { addresses: [
+      { agentId: "edge-00", publicIp: "192.0.2.10", enabled: true, domain: "example.com", state: "active", lastSeenAt: null },
+      { agentId: "edge-01", publicIp: "192.0.2.11", enabled: true, domain: "", state: "free", lastSeenAt: null },
+    ] } }),
+  );
+  await page.goto("/en/admin/network/infrastructure");
+  const main = page.locator(".network-center main");
+  await expect(main.getByRole("heading", { name: "DNS controllers and Edge Agents" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Public IP inventory" })).toHaveCount(0);
+  await expect(main.getByRole("heading", { name: "Proxy nodes" })).toHaveCount(0);
+  await page.locator('.network-center nav a[href$="/admin/network/public-ip-inventory"]').click();
+  await expect(main.getByRole("heading", { name: "Public IP inventory" })).toBeVisible();
+  await expect(main.getByRole("row").filter({ hasText: "192.0.2.10" })).toContainText("example.com");
+  await main.getByRole("searchbox").fill("192.0.2.11");
+  await expect(main.getByRole("row").filter({ hasText: "192.0.2.10" })).toHaveCount(0);
+  await expect(main.getByRole("row").filter({ hasText: "192.0.2.11" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Proxy nodes" })).toHaveCount(0);
+  await page.locator('.network-center nav a[href$="/admin/network/proxy"]').click();
+  await expect(main.getByRole("heading", { name: "Proxy nodes" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Public IP inventory" })).toHaveCount(0);
 });
