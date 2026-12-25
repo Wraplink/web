@@ -59,6 +59,8 @@ export const resources = {
     "cards_update",
     "payment_methods",
   ],
+  // Factory reset is access-administrator only; never grant it separately.
+  "factory-reset": [],
   discounts: [
     "discounts_view",
     "discounts_create",
