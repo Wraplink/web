@@ -151,3 +151,16 @@ test("independent finance roles do not flow from general administration", () => 
   assert(effectiveGrants(["discount_admin"]).has("discounts_create"));
   assert(!effectiveGrants(["discounts_email"]).has("discounts_create"));
 });
+
+test("factory reset is access-administrator only and appears last in Config", () => {
+  const routes = ["/admin/factory-reset", "/fa/admin/factory-reset"];
+  for (const route of routes) {
+    assert.equal(resolve(route, ["access"]).current.path, "factory-reset");
+    assert.equal(resolve(route, ["access"]).active.en, "Config");
+    for (const cap of ["users", "network_manage", "payment_methods", "discount_admin", "email_settings"]) {
+      assert.equal(resolve(route, [cap]).active, undefined);
+    }
+  }
+  assert.equal(adminGroups.find((group) => group.en === "Config").items.at(-1).path, "factory-reset");
+  assert.deepEqual(resources["factory-reset"], []);
+});
