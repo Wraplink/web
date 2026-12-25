@@ -7,7 +7,8 @@ export const currencyKey="wraplink_currency";
 export async function pricedPlans(plans:MarketPlan[]):Promise<MarketPlan[]>{
     const {data}=await apiClient.get<Catalog>("/api/v1/finance/catalog");
     if(!data.active)return plans;
-    let preferred=localStorage.getItem(currencyKey);
+    let preferred:string|null=null;
+    try{preferred=localStorage.getItem(currencyKey)}catch{/* Restricted storage uses the system default. */}
     if(getAccessToken()){
         const {data:account}=await apiClient.get<{currency:string}>("/api/v1/me/finance/preference");
         preferred=account.currency||preferred;

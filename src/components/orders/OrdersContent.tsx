@@ -727,7 +727,7 @@ function OrderCard({
                                             <div className="flex items-center gap-5">
 
                                                 <div className="font-bold">
-                                                    {formatMoney(item.price * item.quantity, order.currency, locale)}
+                                                    {formatMinor(item.price, order.currency, locale,order.financial?.decimals)}
                                                 </div>
 
                                                 {item.refunded && (

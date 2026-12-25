@@ -102,3 +102,70 @@ test("@mobile Persian reconciliation requires explicit decision authority",async
     await expect(page.getByRole("heading",{name:"ثبت تسویه تأییدشده"})).toBeVisible();
     await expect(page.getByRole("button",{name:"ذخیره",exact:true})).toHaveCount(0);
 });
+
+for(const [locale,theme] of [["en","midnight-black"],["fa","arctic-frost"]] as const){
+ test("@mobile Config finance navigation and manual entries "+locale,async({page})=>{
+    test.setTimeout(100000);
+    const fa=locale==="fa";
+    await page.setViewportSize({width:fa?390:1280,height:840});
+    await page.addInitScript(id=>localStorage.setItem("wraplink-theme",id),theme);
+    const entries:Record<string,Record<string,string>>={};
+    const permissions=["currencies_view","currencies_manage","rates_manage","tax_manage","fees_manage","financial_reports_view","receipts_decide"];
+    await page.route("**/api/v1/**",route=>{
+        const req=route.request(),path=new URL(req.url()).pathname;
+        const key=path.split("/").pop()!;
+        if(req.method()==="PUT"&&path.includes("/finance/")){
+            entries[key]=req.postDataJSON();
+            return route.fulfill({status:204});
+        }
+        const json=path.endsWith("/refresh")?{accessToken:"fixture"}:
+          path.endsWith("/access/me")?{permissions}:
+          key==="report"?{amounts:[],consolidated:[]}:
+          path.includes("/finance/")?(entries[key]?[entries[key]]:[]):{id:"admin",full_name:"Admin"};
+        return route.fulfill({json});
+    });
+    await page.goto("/"+locale+"/admin/currencies");
+    const paths=["currencies","tax","transaction-fees","financial-reports"];
+    const quick=page.locator(".opsQuick a");
+    await expect(quick).toHaveCount(4);
+    await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme",theme);
+    for(const [index,path] of paths.entries()){
+        await expect(quick.nth(index)).toHaveAttribute("href",new RegExp("/admin/"+path+"$"));
+        await quick.nth(index).click();
+        await expect(quick.nth(index)).toHaveAttribute("aria-current","page");
+        await expect(page.locator(".opsBody h1").first()).toBeVisible();
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    }
+    page.on("dialog",dialog=>dialog.accept());
+    for(const [key,title,values] of [
+        ["refunds",fa?"ثبت بازپرداخت انجام‌شده":"Record a completed refund",["101","R-100","USD","25"]],
+        ["settlements",fa?"ثبت تسویه تأییدشده":"Record a verified settlement",["101","S-100","IRR","999","2","1"]]
+    ] as const){
+        const panel=page.locator("section").filter({has:page.getByRole("heading",{name:title,level:2})}).last();
+        for(const [index,value] of values.entries())await panel.locator("input").nth(index).fill(value);
+        await panel.getByRole("button",{name:fa?"ذخیره":"Save",exact:true}).click();
+        await expect(panel.getByRole("status")).toHaveText(fa?"ذخیره شد":"Saved");
+        expect(Object.values(entries[key])).toEqual(values);
+    }
+ });
+}
+
+test("@mobile guest pricing remembers the selected currency without an account",async({page})=>{
+    test.setTimeout(80000);
+    await page.route("**/api/v1/**",route=>{
+        const path=new URL(route.request().url()).pathname;
+        if(path.endsWith("/plans"))return route.fulfill({json:{plans:[{id:"guest",code:"guest",priceMinor:900,name:"Guest pricing",currency:"IRR",durationDays:30,dataLimitBytes:1000}]}});
+        if(path.endsWith("/finance/catalog"))return route.fulfill({json:{active:true,prices:[
+            {code:"guest",currency:"IRR",minor:"900",default:true,decimals:0},
+            {code:"guest",currency:"USD",minor:"325",decimals:2,format:"symbol",symbol:"$"}
+        ]}});
+        return route.fulfill({status:401,json:{}});
+    });
+    await page.goto("/en/pricing");
+    const picker=page.getByRole("combobox",{name:"Payment currency"});
+    await expect(picker).toHaveValue("IRR");
+    await picker.selectOption("USD");
+    await expect(page.getByText("$3.25",{exact:true})).toBeVisible({timeout:20000});
+    await page.reload();
+    await expect(picker).toHaveValue("USD");
+});
