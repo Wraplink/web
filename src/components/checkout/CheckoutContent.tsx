@@ -1,4 +1,5 @@
 "use client";
+import {CryptoInvoice,cryptoPath,type Invoice} from "./CryptoInvoice";
 import {CurrencyPicker, Breakdown, useCardQuote, useSubtotal} from "@/components/Finance";
 import {apiClient} from "@/lib/api/client";
 import type {Quote} from "@/lib/finance";
@@ -40,6 +41,8 @@ export default function CheckoutContent({locale}: Props) {
     const [quote, setQuote] = useState<DiscountQuote | null>(null);
     const pendingIds = useRef<string[]>([]);
 
+    const [invoice,setInvoice]=useState<Invoice|null>(null);
+    const paid=useCallback(()=>{sessionStorage.removeItem("wraplink_invoice");clearBasket();sessionStorage.removeItem("wraplink_basket_discount");router.push("/orders")},[router]);
     const submitting = useRef(false);
     const walletKeys = useRef<Record<string, string>>({});
     const walletPaid = useRef<Set<string>>(new Set());
@@ -48,6 +51,24 @@ export default function CheckoutContent({locale}: Props) {
         useCallback(
             async (isCurrent) => {
                 try {
+                    const savedInvoice=sessionStorage.getItem("wraplink_invoice");
+                    if(savedInvoice){
+                        let saved: {id?:unknown;basket?:unknown}|null = null;
+                        try { saved=JSON.parse(savedInvoice); } catch { /* discard invalid browser state */ }
+                        const id=saved?.id;
+                        if(typeof id==="string" && /^[a-zA-Z0-9_-]{1,120}$/.test(id) && saved?.basket===JSON.stringify(getBasket())){
+                            try{
+                                const {data}=await apiClient.get<Invoice>(cryptoPath+"/"+encodeURIComponent(id));
+                                if(!isCurrent())return;
+                                if(data.id!==id)throw new Error("Invoice mismatch");
+                                if(data.state==="Completed"){paid();return;}
+                                if(!["Expired","Failed","Refunded"].includes(data.state)){setInvoice(data);return;}
+                            }catch(error){
+                                if((error as {response?:{status:number}}).response?.status!==404)throw error;
+                            }
+                        }
+                        sessionStorage.removeItem("wraplink_invoice");
+                    }
                     const [catalog, availableCards, availableMethods, balance] = await Promise.all([
                         getMarketPlans(),
                         listPaymentCards(),
@@ -57,7 +78,7 @@ export default function CheckoutContent({locale}: Props) {
                     if (!isCurrent()) return;
                     setWallet(balance);
                     if(catalog.some(p=>p.finance))setMethod("card");
-                    setEnabledMethods(availableMethods);
+                    setEnabledMethods({...availableMethods,crypto:availableMethods.crypto && availableMethods.cryptoCurrency===catalog.find(p=>p.finance)?.currency});
                     setCards(availableCards);
                     setSelectedCardId((current) =>
                         availableCards.some((card) => card.id === current)
@@ -95,7 +116,7 @@ export default function CheckoutContent({locale}: Props) {
                     if (isCurrent()) setChecking(false);
                 }
             },
-            [locale],
+            [locale,paid],
         ),
     );
     const load = () => {
@@ -120,7 +141,7 @@ export default function CheckoutContent({locale}: Props) {
     const balance=String(wallet?.balanceMinor??0);
     const enough=!!total&&!!wallet&&Number.isSafeInteger(wallet.balanceMinor)&&(balance.length>total.length||(balance.length===total.length&&balance>=total));
     const configured=plans.some(p=>p.finance);
-    const financial=useCardQuote(units.map(p=>p?.code??""),currency,quote?.code??"",configured&&valid);
+    const financial=useCardQuote(units.map(p=>p?.code??""),currency,quote?.code??"",configured&&valid&&method!=="crypto");
     const [started,setStarted]=useState<Quote|null>(null);
     const priced=started??financial.quote;
     const startTransfer=async()=>{
@@ -135,7 +156,7 @@ export default function CheckoutContent({locale}: Props) {
         }finally{setLoading(false)}
     };
     const payable=configured?(priced?formatMinor(priced.total,currency,locale,units[0]?.finance?.decimals)+" "+currency:"—"):total?formatMoney(quote?.payableMinor??total,currency,locale):"—";
-    const canSubmit = !!total && (!configured||!!started) && !checking && !loading && (!discountCode.trim() || !!quote) && valid && units.length > 0 && units.length <= 100 && (method === "wallet" ? wallet !== null && wallet.currency === currency && enough && !quote : method === "card" && enabledMethods.card && receipt !== null && !!selectedCardId && !receiptError);
+    const canSubmit = !!total && (!configured||!!started||method==="crypto") && !checking && !loading && (!discountCode.trim() || !!quote) && valid && units.length > 0 && units.length <= 100 && (method === "crypto" ? configured && !started && enabledMethods.crypto && units.length===1 : method === "wallet" ? wallet !== null && wallet.currency === currency && enough && !quote : method === "card" && enabledMethods.card && receipt !== null && !!selectedCardId && !receiptError);
     const onReceiptChange = (files: FileList | null) => {
         setReceipt(null);
         setReceiptError("");
@@ -183,6 +204,12 @@ export default function CheckoutContent({locale}: Props) {
             if(quote&&!configured){const fresh=await quoteBasketDiscount(units[0]!.code,quote.code);if(fresh.payableMinor!==quote.payableMinor||fresh.currency!==quote.currency){setQuote(fresh);throw new Error(locale==="fa"?"مبلغ تخفیف تغییر کرده است؛ مبلغ جدید را بررسی کنید.":"Discount amount changed; review the new total.");}}
             const ids: string[] = [];
             for (let i = 0; i < units.length; i++) ids.push(await prepareSubscription(i));
+            if(method==="crypto"){
+                const {data}=await apiClient.post<Invoice>(cryptoPath,{subscriptionId:ids[0],method:"USDT-TRON",currency,discountCode:quote?.code??""});
+                setInvoice(data);
+                sessionStorage.setItem("wraplink_invoice",JSON.stringify({id:data.id,basket:JSON.stringify(getBasket())}));
+                return;
+            }
             if (method === "wallet") {
                 for (const id of ids) {
                     if (walletPaid.current.has(id)) continue;
@@ -206,6 +233,7 @@ export default function CheckoutContent({locale}: Props) {
         }
     };
 
+    if(invoice)return <CryptoInvoice initial={invoice} fa={locale==="fa"} onPaid={paid}/>;
     return (
         <section className="min-h-screen px-6 py-12">
             {!started&&!loading&&<CurrencyPicker plans={plans} locale={locale}/>}
@@ -229,35 +257,40 @@ export default function CheckoutContent({locale}: Props) {
                             {!started&&financial.failed&&<button type="button" className="my-3 underline" onClick={financial.retry}>{locale==="fa"?"دریافت مجدد مبلغ پرداخت":"Quote unavailable or expired. Refresh quote"}</button>}
                             <div className="mt-5 flex justify-between font-bold">
                                 <span>{t("summary.total")}</span>
-                                <span>{valid ? payable : "—"}</span>
+                                <span>{valid ? method==="crypto"?(locale==="fa"?"در صورتحساب نهایی":"See final invoice"):payable : "—"}</span>
                             </div>
                         </div>
                         <div className="h-fit rounded-2xl border border-cyan-400/20 bg-white/5 p-6">
                             <h2 className="text-xl font-bold">{t("paymentMethod")}</h2>
                             <div className="mt-4 space-y-2">
-                                {(["wallet", "card", "isp", "crypto"] as const).filter(value => configured ? value==="card"&&enabledMethods.card : value === "wallet" || enabledMethods[value]).map(value => (
+                                {(["wallet", "card", "isp", "crypto"] as const).filter(value => configured ? (value==="card"&&enabledMethods.card || value==="crypto"&&enabledMethods.crypto&&!started) : value === "wallet" || (value!=="crypto"&&enabledMethods[value])).map(value => (
                                     <label key={value} className="flex items-center gap-2 text-sm">
-                                        <input type="radio" name="paymentMethod" checked={method === value} disabled={loading || (!!discountCode.trim() && value !== "card")} onChange={() => setMethod(value)} />
+                                        <input type="radio" name="paymentMethod" checked={method === value} disabled={loading || (!!discountCode.trim() && value !== "card" && value !== "crypto")} onChange={() => setMethod(value)} />
                                         {value === "wallet" ? (locale === "fa" ? "کیف پول" : "Wallet") : value === "card" ? t("methods.card") : value === "isp" ? t("methods.isp") : t("methods.crypto")}
-                                        {value !== "card" && value !== "wallet" && <span className="text-amber-300">(Coming soon)</span>}
+                                        {value === "isp" && <span className="text-amber-300">(Coming soon)</span>}
                                     </label>
                                 ))}
                             </div>
-                            {!started&&discountCode.trim()&&<p className="mt-2 text-sm text-amber-300">{locale==="fa"?"کد تخفیف فقط برای پرداخت کارت به کارت قابل استفاده است.":"Discount codes require card payment."} <button type="button" disabled={loading} onClick={()=>{setDiscountCode("");setQuote(null);sessionStorage.removeItem("wraplink_basket_discount")}} className="underline">{locale==="fa"?"حذف کد":"Remove code"}</button></p>}
+                            {!started&&discountCode.trim()&&<p className="mt-2 text-sm text-amber-300">{locale==="fa"?"تخفیف برای کارت یا رمزارز قابل استفاده است.":"Discount codes apply to card or crypto."} <button type="button" disabled={loading} onClick={()=>{setDiscountCode("");setQuote(null);sessionStorage.removeItem("wraplink_basket_discount")}} className="underline">{locale==="fa"?"حذف کد":"Remove code"}</button></p>}
+                            {method==="crypto"&&<div className="mt-4 grid gap-3">
+                                <label>{locale==="fa"?"ارز":"Asset"} <select className="bg-transparent" aria-label="Asset"><option>USDT</option></select></label>
+                                <label>{locale==="fa"?"شبکه":"Network"} <select className="bg-transparent" aria-label="Network"><option>TRON (TRC20)</option></select></label>
+                                {units.length!==1&&<p role="alert">{locale==="fa"?"برای هر پرداخت یک پلن انتخاب کنید.":"Select one plan per crypto invoice."}</p>}
+                            </div>}
                             {method === "wallet" && <div className="mt-5 rounded-xl border border-white/10 p-4 text-sm">
                                 <p>{locale === "fa" ? "موجودی کیف پول:" : "Wallet balance:"} {wallet && wallet.currency === currency ? formatMoney(wallet.balanceMinor, currency, locale) : "—"}</p>
                                 {wallet && wallet.currency === currency && !enough && <p role="alert" className="mt-2 text-amber-300">{locale === "fa" ? "موجودی کافی نیست." : "Insufficient balance."} <Link href="/wallet" className="underline">{locale === "fa" ? "شارژ کیف پول" : "Add funds"}</Link></p>}
                                 {quote && !configured && <p className="mt-2 text-amber-300">{locale === "fa" ? "پرداخت کیف پول با کد تخفیف پشتیبانی نمی‌شود." : "Discount quotes are not supported with wallet payment."}</p>}
                                 {units.length > 1 && <p className="mt-2 text-amber-300">{locale === "fa" ? "پرداخت هر پلن جداگانه انجام می‌شود." : "Each plan is charged separately."}</p>}
                             </div>}
-                            {method === "card" && !started && <>
+                            {(method === "card"||method==="crypto") && !started && <>
                                 <label className="mt-4 block text-sm">{locale === "fa" ? "کد تخفیف (اختیاری)" : "Discount code (optional)"}</label>
                                 <input className="mt-2 w-full rounded-lg border border-white/20 bg-black/30 p-2" disabled={loading} value={discountCode} onChange={event => {setDiscountCode(event.target.value);setQuote(null);sessionStorage.removeItem("wraplink_basket_discount");}} placeholder={locale === "fa" ? "کد تخفیف" : "Discount code"} />
                                 <button type="button" disabled={loading || !valid || units.length !== 1} onClick={() => void applyDiscount()} className="mt-2 text-sm text-cyan-400">{locale === "fa" ? "اعمال تخفیف" : "Apply discount"}</button>
                                 {discountCode&&<button type="button" disabled={loading} onClick={()=>{setDiscountCode("");setQuote(null);sessionStorage.removeItem("wraplink_basket_discount")}} className="ms-3 text-sm text-gray-400">{locale==="fa"?"حذف کد":"Remove code"}</button>}
                                 {quote && !configured && <p className="mt-2 text-sm text-green-300">{locale === "fa" ? "تخفیف:" : "Discount:"} {formatMoney(quote.discountMinor, quote.currency, locale)} — {locale === "fa" ? "مبلغ قابل پرداخت:" : "Payable:"} {formatMoney(quote.payableMinor, quote.currency, locale)}</p>}
                             </>}
-                            {configured&&!started&&priced&&<button type="button" className="mt-4 rounded-lg border p-3 font-semibold" onClick={()=>void startTransfer()} disabled={loading||!selectedCardId||!!discountCode.trim()&&!quote}>
+                            {method==="card"&&configured&&!started&&priced&&<button type="button" className="mt-4 rounded-lg border p-3 font-semibold" onClick={()=>void startTransfer()} disabled={loading||!selectedCardId||!!discountCode.trim()&&!quote}>
                               {locale==="fa"?"تأیید مبلغ و نمایش اطلاعات واریز":"Confirm total and show transfer instructions"}
                             </button>}
                             {method === "card" && (!configured||started) && <>
@@ -294,7 +327,7 @@ export default function CheckoutContent({locale}: Props) {
                             {!valid && !checking && <p role="status" className="mt-3 text-sm text-amber-300">{locale === "fa" ? "قیمت یا پلن معتبر نیست؛ سبد خرید را بررسی کنید." : "Plan or price is invalid. Check your basket."}</p>}
                             <button type="button" disabled={!canSubmit}
                                 onClick={() => void pay()} className="mt-6 w-full rounded-xl bg-cyan-400 px-5 py-3 font-bold text-black disabled:cursor-not-allowed disabled:opacity-40">
-                                {loading ? t("processing") : method === "wallet" ? (locale === "fa" ? "پرداخت از کیف پول" : "Pay with wallet") : locale === "fa" ? "ثبت رسیدها برای بررسی" : "Submit receipts for review"}
+                                {loading ? t("processing") : method==="crypto" ? (locale==="fa"?"مشاهده صورتحساب":"Review crypto invoice") : method === "wallet" ? (locale === "fa" ? "پرداخت از کیف پول" : "Pay with wallet") : locale === "fa" ? "ثبت رسیدها برای بررسی" : "Submit receipts for review"}
                             </button>
                             <button type="button" onClick={() => void load()} disabled={loading||!!started} className="mt-4 w-full text-sm text-cyan-400">{locale === "fa" ? "به‌روزرسانی قیمت‌ها" : "Refresh prices"}</button>
                         </div>

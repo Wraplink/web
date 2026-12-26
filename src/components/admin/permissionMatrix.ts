@@ -8,6 +8,8 @@ export const resources = {
   users: ["users"],
   authentication: ["auth_view", "auth_update", "authentication"],
   orders: ["orders"],
+  "crypto-transactions": [], // Uses receipts_view and receipts_decide.
+  "crypto-payments": [], // Uses methods_view and methods_update.
   "payment-reviews": [
     "receipts_view",
     "receipts_decide",

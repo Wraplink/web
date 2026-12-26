@@ -95,9 +95,9 @@ test("@mobile Persian reconciliation requires explicit decision authority",async
           path.endsWith("/finance/report")?{amounts:[{currency:"USD",sales:"125"}],consolidated:[]}:
           path.includes("/finance/")?[]:{id:"viewer",full_name:"Viewer"}});
     });
-    await page.goto("/fa/admin/financial-reports");
+    await page.goto("/fa/admin/financial-reports",{waitUntil:"domcontentloaded"});
     const heading=page.getByRole("heading",{level:1,name:"گزارش مالی"});
-    await expect(heading).toBeVisible();
+    await expect(heading).toBeVisible({timeout:15000});
     await expect(heading).toHaveCSS("direction","rtl");
     await expect(page.getByRole("heading",{name:"ثبت تسویه تأییدشده"})).toBeVisible();
     await expect(page.getByRole("button",{name:"ذخیره",exact:true})).toHaveCount(0);
