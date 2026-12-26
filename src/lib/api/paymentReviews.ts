@@ -21,8 +21,8 @@ export async function listPendingReceipts(filters:ReviewFilters = {}): Promise<P
     return data.receipts;
 }
 
-export async function reviewReceipt(id: string, decision: "approved" | "rejected"): Promise<void> {
-    await apiClient.post(`/api/v1/admin/payment-reviews/receipts/${encodeURIComponent(id)}/decision`, {decision});
+export async function reviewReceipt(id: string, decision: "approved" | "rejected", verifiedMinor:string, verifiedCurrency:string): Promise<void> {
+    await apiClient.post(`/api/v1/admin/payment-reviews/receipts/${encodeURIComponent(id)}/decision`, {decision,verifiedMinor,verifiedCurrency});
 }
 
 export async function downloadReceipt(id: string): Promise<Blob> {

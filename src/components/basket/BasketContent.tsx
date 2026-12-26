@@ -1,4 +1,6 @@
 "use client";
+import {CurrencyPicker, Breakdown, useCardQuote, useSubtotal} from "@/components/Finance";
+import {formatMinor} from "@/lib/money";
 import {useBasket} from "@/hooks/useBasket";
 
 import {useEffect, useMemo, useState} from "react";
@@ -57,22 +59,16 @@ export default function BasketContent({
         const plan = plans.find(p => p.code === item.id);
         return plan ? {...item, name: plan.name, price: plan.priceMinor, currency: plan.currency} : {...item, currency: ""};
     }), [items, plans]);
-    const valid = !validating && !error && verifiedItems.every(item => Boolean(item.currency));
+    const valid = !validating && !error && verifiedItems.every(item => Boolean(item.currency)&&Number.isInteger(item.quantity)&&item.quantity>0&&item.quantity<=100);
     const currency = verifiedItems[0]?.currency ?? "";
     const sameCurrency = verifiedItems.every(item => item.currency === currency);
-    const money = (amount: number) => currency ? new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {style: "currency", currency, maximumFractionDigits: currency === "IRR" ? 0 : 2}).format(amount / (currency === "IRR" ? 1 : 100)) : "—";
+    const money = (amount?: number|string) => currency&&amount!==undefined ? formatMinor(amount, currency, locale,plans.find(p=>p.finance)?.finance?.decimals) : "—";
 
-    const subtotal = useMemo(
-        () =>
-            verifiedItems.reduce(
-                (sum, item) =>
-                    sum +
-                    item.price *
-                    item.quantity,
-                0
-            ),
-        [verifiedItems]
-    );
+    const configured=plans.some(p=>p.finance);
+    const codes=verifiedItems.flatMap(item=>Array.from({length:Math.min(item.quantity,100)},()=>item.id));
+    const financial=useCardQuote(codes,currency,discount?.code??"",configured&&valid&&sameCurrency);
+    const preview=useSubtotal(codes,currency,valid&&sameCurrency);
+    const subtotal=preview?.subtotal;
 
     const totalItems = useMemo(
         () =>
@@ -87,7 +83,7 @@ export default function BasketContent({
     const applyDiscount=async()=>{
       if(applying||!valid||totalItems!==1||!discountCode.trim())return;
       setApplying(true);setDiscountError("");setDiscount(null);sessionStorage.removeItem("wraplink_basket_discount");
-      try{const q=await quoteBasketDiscount(verifiedItems[0].id,discountCode.trim());setDiscount(q);sessionStorage.setItem("wraplink_basket_discount",JSON.stringify({planCode:verifiedItems[0].id,code:q.code}));}
+      try{const q=await quoteBasketDiscount(verifiedItems[0].id,discountCode.trim(),plans.find(p=>p.code===verifiedItems[0].id)?.finance?.currency);setDiscount(q);sessionStorage.setItem("wraplink_basket_discount",JSON.stringify({planCode:verifiedItems[0].id,code:q.code}));}
       catch(e){setDiscountError((e as {response?:{status?:number}}).response?.status===401?tr("Sign in to apply a discount.","برای اعمال تخفیف وارد حساب شوید."):tr("Discount unavailable or invalid.","کد تخفیف نامعتبر یا غیرقابل استفاده است."));}
       finally{setApplying(false)}
     };
@@ -105,6 +101,7 @@ export default function BasketContent({
 
     return (
         <section className="min-h-screen px-6 py-12">
+            <CurrencyPicker plans={plans} locale={locale}/>
 
             <div className="mx-auto max-w-7xl">
 
@@ -269,7 +266,7 @@ export default function BasketContent({
                                             </div>
 
                                             <div className="min-w-20 text-right font-bold">
-                                                {money(item.price * item.quantity)}
+                                                {money(preview?.lines[item.id])}
                                             </div>
 
                                             <button
@@ -334,7 +331,7 @@ export default function BasketContent({
                                         </span>
 
                                         <span className="text-2xl font-black text-cyan-400">
-                                            {money(discount?.payableMinor??subtotal)}
+                                            {configured?(financial.quote?formatMinor(financial.quote.total,currency,locale,plans.find(p=>p.finance)?.finance?.decimals):"—"):money(discount?.payableMinor??subtotal)}
                                         </span>
 
                                     </div>
@@ -344,6 +341,8 @@ export default function BasketContent({
                             </div>
 
                             {(!valid || !sameCurrency) && <p role="status" className="mt-4 text-sm text-amber-300">{validating ? "Verifying prices…" : "Checkout unavailable: invalid plans or mixed currencies."}</p>}
+                            {financial.quote&&<Breakdown quote={financial.quote} locale={locale} precision={plans.find(p=>p.finance)?.finance?.decimals}/>}
+                            {financial.failed&&<button type="button" onClick={financial.retry}>{tr("Sign in to verify the payable amount or retry.","برای بررسی مبلغ وارد شوید یا دوباره تلاش کنید.")}</button>}
                             <Link
                                 aria-disabled={applying || !valid || !sameCurrency}
                                 onClick={(event) => {if (applying || !valid || !sameCurrency) event.preventDefault();}}

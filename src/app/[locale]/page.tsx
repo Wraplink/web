@@ -1,3 +1,4 @@
+import FinancialPrices from "@/components/home/FinancialPrices";
 import {getTranslations} from "next-intl/server";
 import Hero from "@/components/home/Hero";
 import {Link} from "@/i18n/navigation";
@@ -50,6 +51,7 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
             <div className="wl-grid">{modes.map(({name,title,description,icon:Icon,color})=><article key={name} className="wl-mode" style={{"--accent":color} as React.CSSProperties}><Icon size={30} aria-hidden="true"/><h3>{title}</h3><p className="wl-mode-name" lang="en" dir="ltr">{name}</p><p>{description}</p><Link className="wl-link" href="/pricing">{t("redesign.viewPlans")}</Link></article>)}</div>
         </section>
         <section className="wl-wrap"><h2>{t("redesign.stepsTitle")}</h2><ol className="wl-steps">{([t("redesign.stepAccount"),t("redesign.stepService"),t("redesign.stepConnect")]).map((step,i)=><li key={step}><span>{i+1}</span>{step}</li>)}</ol></section>
+        <FinancialPrices locale={locale}/>
         <section className="wl-wrap wl-center"><h2>{t("redesign.readyTitle")}</h2><Link className="wl-link wl-primary" href="/auth/register">{t("redesign.createAccount")}</Link></section>
     </div>;
 }

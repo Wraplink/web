@@ -1,6 +1,9 @@
+import {pricedPlans,type Price} from "@/lib/finance";
 import {apiClient} from "@/lib/api/client";
 
 export type MarketPlan = {
+    finance?: Price;
+    choices?:string[];
     id: string;
     code: string;
     name: string;
@@ -19,12 +22,14 @@ export async function getMarketPlans(): Promise<MarketPlan[]> {
     if (!Array.isArray(data.plans)) {
         throw new Error("Invalid plans response");
     }
-    return data.plans;
+    return pricedPlans(data.plans);
 }
 
 export async function getMarketPlan(code: string): Promise<MarketPlan> {
     const {data} = await apiClient.get<MarketPlan>(`/api/v1/plans/${encodeURIComponent(code)}`);
-    return data;
+    const [plan]=await pricedPlans([data]);
+    if(!plan)throw new Error("Plan unavailable in selected currency");
+    return plan;
 }
 
 export async function createPendingSubscription(planCode: string) {
