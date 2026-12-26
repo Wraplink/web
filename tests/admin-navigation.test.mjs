@@ -70,6 +70,7 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "network/connection-lifecycle",
     "gaming-dns-strategy",
     "email-notifications",
+    "crypto-payments",
     "payment-methods",
     "discounts",
   ]);
