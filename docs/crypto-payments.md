@@ -1,6 +1,6 @@
 # Crypto payments
 
-Use the finance branch and backend migration 148. There is no browser-side gateway key. The server controls availability and checks each invoice again before creation. Keep the platform runtime switch and the saved policy off pending review.
+Use the merged finance release through migration 147 and apply Backend migration 148 before enabling the optional payment method. There is no browser-side gateway key. The server controls availability and checks each invoice again before creation. Keep the platform runtime switch and the saved policy off pending review.
 
 ## Operator workflow
 
