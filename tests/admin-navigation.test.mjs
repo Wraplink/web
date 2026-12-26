@@ -69,6 +69,8 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
   assert.deepEqual(paths("/admin/network/connection-lifecycle", ["lifecycle_manage", "domains_view", "email_view", "methods_view", "discounts_view"]), [
     "network/connection-lifecycle",
     "gaming-dns-strategy",
+    "edge-selection",
+    "edge-failover",
     "email-notifications",
     "payment-methods",
     "discounts",
@@ -174,4 +176,15 @@ test("factory reset is access-administrator only and appears last in Config", ()
   }
   assert.equal(adminGroups.find((group) => group.en === "Config").items.at(-1).path, "factory-reset");
   assert.deepEqual(resources["factory-reset"], []);
+});
+
+test("edge configuration inherits domain permissions in both locales", () => {
+  for (const path of ["edge-selection", "edge-failover"]) {
+    for (const locale of ["en", "fa"]) {
+      const url = "/" + locale + "/admin/" + path;
+      for (const grant of ["domains_view", "domains_save"])
+        assert.equal(resolve(url, [grant]).active.en, "Config");
+      assert.equal(resolve(url, ["network_manage"]).active, undefined);
+    }
+  }
 });
