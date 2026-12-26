@@ -36,3 +36,11 @@ On missing sections inspect /admin/access/me permissions. Check migrations 134 a
 Under Tickets → Contact messages, search across all messages or filter by status. The Action Center opens ?status=actionable. New and In Progress count toward Tickets alongside open support tickets for which the administrator has permission. Answered and Closed remain searchable and can be reopened. Historical messages default to New because prior responses cannot be inferred. Review this backlog after migration.
 
 Select a status and save. This records the authenticated administrator and timestamp without sending email. The list shows the last change. Backend retains the transition history. PATCH /api/v1/admin/contact-messages/{id}/status requires the current message version and contact_messages permission. If another administrator saved first, the list refreshes and shows a conflict notice. Saving refreshes both queue counts and the message list. The notification read flag never changes message status. No new environment keys are required.
+
+## Config → Edge selection strategy and Edge failover
+
+These pages follow Gaming DNS strategy in both Config navigations. Use domains_view for read-only access and domains_save to update. The pages read the current revision and require confirmation. If the setting is unavailable, check backend migration 148, shared allocations and permissions. Refresh after another administrator saves.
+
+Leave the common IPv4/IPv6 selector off until every DNS Control has upgraded. Session is recommended. Domain assigns by hostname, Client IP prefers a stable node after authorization, and Round robin rotates new sessions. Switching strategy changes the scope on the next synchronized lookup and may interrupt traffic. Existing sockets cannot migrate.
+
+Edge failover sets automatic replacement, heartbeat timeout, missed windows, recovery reports, cooldown, maximum replacements per binding and comma-separated draining IDs. Use exact registered IDs. Missing replicas or exhausted limits fail closed. Draining preserves healthy assignments. A recovered agent accepts new sessions after recovery and never takes back a healthy replacement automatically.

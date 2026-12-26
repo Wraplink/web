@@ -415,7 +415,7 @@ test("Config contains lifecycle and Gaming DNS strategy with synchronized menus 
   await sidebar.getByRole("link", { name: "Connection lifecycle" }).click();
   const quick = page.getByRole("navigation", { name: "Config", exact: true });
   await expect(quick.getByRole("link", { name: "Connection lifecycle" })).toHaveAttribute("aria-current", "page");
-  await expect(quick.getByRole("link")).toHaveCount(3);
+  await expect(quick.getByRole("link")).toHaveCount(5);
   const configLinks = sidebar.getByRole("button", { name: "Config", exact: true }).locator("..").getByRole("link");
   const destinations = (links: Element[]) => links.map((link) => link.getAttribute("href"));
   expect(await configLinks.evaluateAll(destinations)).toEqual(await quick.getByRole("link").evaluateAll(destinations));
@@ -520,4 +520,51 @@ test("proxy-only administrator cannot open user IP reservations", async ({ page 
   await page.goto("/en/admin/network/ip-reservations");
   await expect(page.getByText("You do not have permission to access this section.")).toBeVisible();
   await expect(page.locator('a[href$="/admin/network/ip-reservations"]')).toHaveCount(0);
+});
+
+test("edge settings persist across Config pages and locales @mobile", async ({page}) => {
+  await setup(page);
+  let snapshot = {revision: 7, edge_settings: {enabled:false,strategy:"session",automatic:true,timeout:30,cooldown:60,failures:1,recovery:1,attempts:5,draining:[]}};
+  await page.route("**/network/domains**", route => route.fulfill({json:snapshot}));
+  await page.route("**/network/edge-settings", route => {
+    const body = route.request().postDataJSON();
+    expect(body.revision).toBe(snapshot.revision);
+    snapshot = {revision: snapshot.revision+1, edge_settings: body.settings};
+    return route.fulfill({json:snapshot});
+  });
+  page.on("dialog", dialog => dialog.accept());
+  await page.goto("/en/admin/edge-selection");
+  await page.getByLabel("Use one edge").check();
+  await page.getByLabel("Domain —").check();
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await expect.poll(()=>snapshot.edge_settings.strategy).toBe("domain");
+  await page.reload();
+  await expect(page.getByLabel("Domain —")).toBeChecked();
+  await page.setViewportSize({width:375,height:760});
+  await page.goto("/fa/admin/edge-failover");
+  const input = page.getByRole("spinbutton").first();
+  await expect(input).toHaveValue("30");
+  await input.fill("1");
+  expect(await input.evaluate(el => (el as HTMLInputElement).validity.valid)).toBe(false);
+  await input.fill("20");
+  await page.getByRole("button",{name:"ذخیره",exact:true}).click();
+  await expect.poll(()=>snapshot.edge_settings.timeout).toBe(20);
+  for (const theme of themes) {
+    await page.evaluate(id=>{document.documentElement.dataset.wraplinkTheme=id},theme.id);
+    await expect(input).toBeVisible();
+    expect(await input.evaluate(el=>getComputedStyle(el).direction)).toBe("rtl");
+  }
+});
+
+test("edge settings respect view permissions and Config order", async ({page}) => {
+  await setup(page);
+  await page.route("**/admin/access/me", route => route.fulfill({json:{permissions:["domains_view"]}}));
+  await page.route("**/network/domains**", route => route.fulfill({json:{revision:1,edge_settings:{enabled:true,strategy:"session",automatic:true,timeout:30,cooldown:60,failures:1,recovery:1,attempts:5,draining:[]}}}));
+  await page.goto("/en/admin/edge-selection");
+  await expect(page.getByLabel("Use one edge")).toBeDisabled();
+  const quick=page.getByRole("navigation",{name:"Config",exact:true});
+  await expect(quick.getByRole("link")).toHaveText(["Gaming DNS strategy","Edge selection strategy","Edge failover"]);
+  await quick.getByRole("link",{name:"Edge failover"}).click();
+  await expect(page.getByLabel("Automatic failover")).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Save",exact:true})).toHaveCount(0);
 });

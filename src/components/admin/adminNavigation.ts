@@ -315,6 +315,8 @@ export const adminGroups = [
         "راهبرد DNS گیمینگ",
         "domains_view",
       ),
+      item("edge-selection", Layers, "Edge selection strategy", "راهبرد انتخاب نود", "domains_view"),
+      item("edge-failover", Activity, "Edge failover", "جایگزینی نود", "domains_view"),
       item(
         "email-notifications",
         MailCheck,

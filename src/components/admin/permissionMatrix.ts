@@ -44,6 +44,8 @@ export const resources = {
   "network/connection-lifecycle": ["lifecycle_manage"],
   // Gaming DNS strategy uses the existing domains_view and domains_save grants.
   "gaming-dns-strategy": [],
+  "edge-selection": [],
+  "edge-failover": [],
   "email-notifications": [
     "email_view",
     "email_settings",
