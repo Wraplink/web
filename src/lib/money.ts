@@ -19,7 +19,7 @@ export function formatMinor(value: number | string, code: string, locale: string
         style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
     });
     if (typeof formatter.formatToParts !== "function") {
-        return (negative ? "-" : "") + grouped + (digits ? (locale === "fa" ? "٫" : ".") + localize(fraction) : "") + " " + currency;
+        return (negative ? "-" : "") + grouped + (digits ? (locale === "fa" ? "٫" : ".") + localize(fraction) : "") + " " + (display || currency);
     }
     return formatter.formatToParts(negative ? -1 : 1).map(part => {
         if (part.type === "currency" && display) return display;

@@ -31,18 +31,25 @@ export function CryptoInvoice({initial,fa,onPaid}:{initial:Invoice;fa:boolean;on
  const [i,setInvoice]=useState(initial),[now,setNow]=useState(()=>Date.now()),[offline,setOffline]=useState(false);
  const tr=(en:string,fr:string)=>fa?fr:en;
  useEffect(()=>{
- let active=true, busy=false;
+ let active=true, busy=false, generation=0;
  const tick=window.setInterval(()=>setNow(Date.now()),1000);
  async function poll(){
- if(busy)return;
+ if(busy||document.hidden)return;
+ const request=generation;
  busy=true;
  try{const {data}=await apiClient.get<Invoice>(cryptoPath+"/"+encodeURIComponent(initial.id));
  if(data.id!==initial.id)throw new Error("Invoice mismatch");
- if(active){setInvoice(data);setOffline(false);if(data.state==="Completed")onPaid()}}
+ if(active&&request===generation){setInvoice(data);setOffline(false);if(data.state==="Completed")onPaid()}}
  catch{if(active)setOffline(true)}finally{busy=false}
  }
+ function visibility(){
+ generation++;
+ setOffline(true);
+ if(!document.hidden)void poll();
+ }
+ document.addEventListener("visibilitychange",visibility);
  const timer=window.setInterval(poll,5000);
- return ()=>{active=false;clearInterval(timer);clearInterval(tick)};
+ return ()=>{active=false;document.removeEventListener("visibilitychange",visibility);clearInterval(timer);clearInterval(tick)};
  },[initial.id,onPaid]);
  const seconds=Math.max(0,Math.ceil((Date.parse(i.expires)-now)/1000));
  return <section className="mx-auto my-8 max-w-lg space-y-4 rounded-2xl border border-current/20 p-5" dir={fa?"rtl":"ltr"}>

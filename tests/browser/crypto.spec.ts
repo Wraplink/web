@@ -7,7 +7,7 @@ test.beforeEach(()=>test.setTimeout(75000));
 test("@mobile crypto checkout waits for verified settlement",async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.addInitScript(()=>{localStorage.setItem("wraplink_basket",JSON.stringify([{id:"trial",name:"Trial",category:"Plans",price:1000,quantity:1}]))});
- let settled=false, creates=0, reads=0;
+ let settled=false, unavailable=false, creates=0, reads=0;
  await page.route("**/api/v1/**",route=>{
  const path=new URL(route.request().url()).pathname;
  const reply=(json:unknown)=>route.fulfill({json});
@@ -22,6 +22,7 @@ test("@mobile crypto checkout waits for verified settlement",async({page})=>{
  if(path.endsWith("/subscriptions"))return reply({id:"sub"});
  if(path.includes("/checkout/crypto")){
  if(route.request().method()==="POST")creates++;else reads++;
+ if(unavailable)return route.fulfill({status:503,json:{error:"offline"}});
  return reply({id:"invoice",state:settled?"Completed":"Pending",address:"mock-tron-destination",currency:"USD",price:"1000",discount:"0",tax:"0",fee:"1",total:"1001",due:"10.010000",rate:"1",paid:"0",required:30,confirmations:0,expires:new Date(Date.now()+600000).toISOString(),transactions:[]});}
  return reply({id:"viewer",full_name:"Viewer"});
  });
@@ -37,6 +38,13 @@ test("@mobile crypto checkout waits for verified settlement",async({page})=>{
  await expect(page.getByText("mock-tron-destination")).toBeVisible();
  expect(creates).toBe(1);
  expect(reads).toBeGreaterThan(0);
+ unavailable=true;
+ await expect(page.getByText(/Status unavailable/)).toBeVisible({timeout:15000});
+ await expect(page.getByText("mock-tron-destination")).toHaveCount(0);
+ await expect(page.getByRole("img",{name:"TRON receiving address"})).toHaveCount(0);
+ unavailable=false;
+ await expect(page.getByText("mock-tron-destination")).toBeVisible({timeout:15000});
+ expect(creates).toBe(1);
  settled=true;
  await expect(page).toHaveURL(/orders/,{timeout:15000});
 });

@@ -14,3 +14,13 @@ test("configured precision, code and exact Rial to Toman display",()=>{
     assert.equal(formatMinor("125","USD","en",3,"USD"),"USD0.125");
     assert.equal(formatMinor("1e4","USD","en"),"—");
 });
+test("legacy browsers retain the displayed unit when formatToParts is unavailable", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "formatToParts");
+    try {
+        Object.defineProperty(Intl.NumberFormat.prototype, "formatToParts", {value: undefined, configurable: true});
+        assert.equal(formatMinor("125", "IRR", "en", 1, "Toman"), "12.5 Toman");
+        assert.equal(formatMinor("125", "IRR", "fa", 1, "تومان"), "۱۲٫۵ تومان");
+    } finally {
+        Object.defineProperty(Intl.NumberFormat.prototype, "formatToParts", descriptor);
+    }
+});
