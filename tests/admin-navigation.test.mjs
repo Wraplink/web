@@ -153,6 +153,21 @@ test("finance configuration follows sidebar order and each resource has a dedica
  assert(!resolve("/en/admin/tax",["fees_manage"]).active);
  assert(!effectiveGrants(["payment_methods"]).has("currencies_manage"));
 });
+
+test("crypto configuration and reconciliation use separate grants",()=>{
+ const config=adminGroups.find(group=>group.en==="Config");
+ assert(config.items.some(item=>item.path==="crypto-payments"));
+ for(const locale of ["en","fa"]){
+  const settings="/"+locale+"/admin/crypto-payments";
+  const history="/"+locale+"/admin/crypto-transactions";
+  assert(resolve(settings,["methods_view"]).active);
+  assert(!resolve(settings,["receipts_view"]).active);
+  assert(resolve(history,["receipts_view"]).active);
+  assert(!resolve(history,["methods_view"]).active);
+ }
+ assert(!effectiveGrants(["methods_view"]).has("methods_update"));
+ assert(!effectiveGrants(["receipts_view"]).has("receipts_decide"));
+});
 test("independent finance roles do not flow from general administration", () => {
   assert(effectiveGrants(["rates_manage"]).has("currencies_view"));
   assert(!effectiveGrants(["rates_manage"]).has("currencies_manage"));

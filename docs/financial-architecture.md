@@ -1,10 +1,10 @@
 # WrapLink financial architecture
 
-The release requires Backend migrations 139–147. Merge Backend, Web and Platform in that order after approval. Platform runs migrations from its separate services/backend checkout. Verify both service revisions before deployment.
+The release requires Backend migrations 140–147. Merge Backend, Web and Platform in that order after approval. Platform runs migrations from its separate services/backend checkout. Verify both service revisions before deployment.
 
 Plan prices, subscription snapshots, payments and wallet balances use integer minor units with currency codes. Preserve historical amounts and verify bank units independently. The wallet card flow uses whole IRR. Never infer a Toman conversion from a currency label alone.
 
-Multi-currency, tax and fees default to off. Rates are entered manually. Configured checkout uses manual card review. ISP and cryptocurrency processors remain disabled. Recording refunds and settlements causes no external transfer. There are no new environment variables or provider credentials. Keep jurisdiction and exemption decisions with authorized operators.
+Multi-currency, tax and fees default to off. Rates are entered manually. Configured checkout uses manual card review. ISP remains disabled. See [optional crypto payments](crypto-payments.md) for the separately gated TRON adapter. Recording refunds and settlements causes no external transfer. There are no new environment variables or provider credentials. Keep jurisdiction and exemption decisions with authorized operators.
 
 The shared formatMinor helper accepts exact integer strings or safe integers. Existing responses still use JSON numbers. Unsafe numeric inputs render a dash because precision was already lost. Currency precision defaults to the browser’s ISO data unless supplied explicitly. Run Node 22 with --experimental-strip-types --test tests/*.test.mjs.
 

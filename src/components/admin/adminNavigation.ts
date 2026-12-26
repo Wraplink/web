@@ -166,6 +166,9 @@ export const adminGroups = [
         "orders",
       ),
       item(
+        "crypto-transactions", Receipt, "Crypto Transactions", "تراکنش‌های رمزارز", "receipts_view",
+      ),
+      item(
         "payment-reviews",
         Receipt,
         "Payment reviews",
@@ -323,6 +326,9 @@ export const adminGroups = [
         "Email notifications",
         "اعلان‌های ایمیلی",
         "email_view",
+      ),
+      item(
+        "crypto-payments", CreditCard, "Crypto Payments", "پرداخت رمزارزی", "methods_view",
       ),
       item(
         "payment-methods",
