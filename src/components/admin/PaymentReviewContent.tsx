@@ -1,4 +1,5 @@
 "use client";
+import {formatMinor} from "@/lib/money";
 import {useLatestLoad} from "@/hooks/useLatestLoad";
 import Image from "next/image";
 import {useAdminCapabilities} from "./adminCapabilities";
@@ -61,12 +62,12 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
 
     async function decide(item: PendingReceipt, decision: "approved" | "rejected") {
         if (!window.confirm(decision === "approved" ?
-            "Confirm that the bank transfer has been independently verified?" :
+            (locale==="fa"?"واریز این مبلغ و ارز را در بانک تأیید کرده‌اید؟ ":"Have you independently verified this bank transfer? ")+money(item.payableMinor,item.currency)+" "+item.currency :
             "Reject this receipt? The customer's subscription will not activate.")) return;
         setBusy(item.id);
         setError("");
         try {
-            await reviewReceipt(item.id, decision);
+            await reviewReceipt(item.id, decision,String(item.payableMinor),item.currency);
             setPreview(null);
             await refresh();
         } catch (e) {
@@ -77,8 +78,7 @@ export default function PaymentReviewContent({locale}: {locale: string}) {
     }
 
     const money = (value: number, currency: string) =>
-        new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {style: "currency", currency})
-            .format(value / (currency === "IRR" ? 1 : 100));
+        formatMinor(value, currency, locale);
 
     return <main className="mx-auto max-w-6xl px-6 py-12">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">

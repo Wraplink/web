@@ -61,7 +61,12 @@ function Bulk({
 }
 export default function AdminAccessContent() {
   const caps = useAdminCapabilities();
+  const finance: Grant[] = [
+    "currencies_view", "currencies_manage", "rates_manage",
+    "tax_manage", "fees_manage", "financial_reports_view",
+  ];
   const allowed = (key: Grant) =>
+    (!finance.includes(key) || caps.includes("payment_review")) &&
     (["payment_review", "discount_admin"] as const).every(
       (role) =>
         caps.includes(role) ||

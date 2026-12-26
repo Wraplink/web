@@ -1,4 +1,5 @@
 "use client";
+import {formatMinor} from "@/lib/money";
 import {useLatestLoad} from "@/hooks/useLatestLoad";
 
 import {useCallback, useRef, useState} from "react";
@@ -18,12 +19,6 @@ import {
 
 type Props = {locale: string};
 type Filter = "all" | "credit" | "debit";
-
-function formatMoney(amount: number, locale: string): string {
-    return `${new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
-        maximumFractionDigits: 0,
-    }).format(amount)} IRR`;
-}
 
 export default function WalletContent({locale}: Props) {
     const t = useTranslations("WalletPage");
@@ -149,7 +144,7 @@ export default function WalletContent({locale}: Props) {
                         <div className="text-gray-400">{t("balance")}</div>
                         <div className="mt-3 text-3xl font-black text-cyan-400 sm:text-5xl">
                             {loading ? t("loading") : balance
-                                ? formatMoney(balance.balanceMinor, locale)
+                                ? formatMinor(balance.balanceMinor, balance.currency, locale)
                                 : "—"}
                         </div>
                     </div>
@@ -241,7 +236,7 @@ export default function WalletContent({locale}: Props) {
                         : deposits.map((deposit) => (
                             <div key={deposit.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
                                 <div>
-                                    <p className="font-semibold">{formatMoney(deposit.amountMinor, locale)}</p>
+                                    <p className="font-semibold">{formatMinor(deposit.amountMinor, deposit.currency, locale)}</p>
                                     <p className="text-xs text-gray-400">{new Date(deposit.createdAt).toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</p>
                                 </div>
                                 <span className="rounded-full border border-white/10 px-3 py-1 text-sm">{deposit.provider==="card_transfer"&&deposit.status==="pending"?(locale==="fa"?"در انتظار بررسی رسید":"Pending receipt review"):deposit.status}</span>
@@ -282,7 +277,7 @@ export default function WalletContent({locale}: Props) {
                                     </div>
                                 </div>
                                 <div className={`shrink-0 font-bold ${transaction.direction === "credit" ? "text-green-400" : "text-red-400"}`}>
-                                    {transaction.direction === "credit" ? "+" : "−"}{formatMoney(transaction.amountMinor, locale)}
+                                    {transaction.direction === "credit" ? "+" : "−"}{formatMinor(transaction.amountMinor, transaction.currency, locale)}
                                 </div>
                             </div>
                         ))}

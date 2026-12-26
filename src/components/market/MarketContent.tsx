@@ -1,4 +1,5 @@
 "use client";
+import {CurrencyPicker} from "@/components/Finance";
 import {useBasket} from "@/hooks/useBasket";
 
 import {useEffect, useMemo, useState} from "react";
@@ -118,6 +119,7 @@ export default function MarketContent({locale}: Props) {
 
     return (
         <section className="min-h-screen px-6 py-12">
+            <CurrencyPicker plans={plans} locale={locale}/>
             <div className="mx-auto max-w-7xl">
                 <div className="flex flex-wrap items-end justify-between gap-6">
                     <div>

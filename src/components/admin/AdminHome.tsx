@@ -34,6 +34,7 @@ type Report = {
     currency: string;
     total: string;
     previous: string;
+    change_percent?: string | null;
     daily: Series;
     latest: string;
   }[];
@@ -144,6 +145,7 @@ function Chart({
   );
 }
 const shortcuts = [
+  ["financial_reports_view", "financial-reports", "Financial reports", "گزارش مالی"],
   ["users", "users", "Manage users", "مدیریت کاربران"],
   ["plans_save", "plans", "Create plan", "ایجاد پلن"],
   ["orders", "orders?queue=pending", "Pending orders", "سفارش‌های در انتظار"],
@@ -534,12 +536,8 @@ export default function AdminHome({ locale }: { locale: string }) {
                   " " +
                   t("minor units", "واحد خرد"),
                 fmt(r.total),
-                Number(r.previous)
-                  ? ((Number(r.total) / Number(r.previous) - 1) * 100).toFixed(
-                      1,
-                    ) +
-                      "% " +
-                      t("vs previous period", "نسبت به دوره قبل")
+                r.change_percent!=null
+                  ? r.change_percent+"% "+t("vs previous period", "نسبت به دوره قبل")
                   : t("No comparison baseline", "بدون مبنای مقایسه"),
               ),
             )}
