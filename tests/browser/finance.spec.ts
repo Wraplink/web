@@ -131,7 +131,11 @@ for(const [locale,theme] of [["en","midnight-black"],["fa","arctic-frost"]] as c
     await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme",theme);
     for(const [index,path] of paths.entries()){
         await expect(quick.nth(index)).toHaveAttribute("href",new RegExp("/admin/"+path+"$"));
-        await quick.nth(index).click();
+        // The initial route is already active. A second locale redirect can race the next click.
+        if(index>0){
+            await quick.nth(index).click();
+        }
+        await expect(page).toHaveURL(new RegExp("/admin/"+path+"/?$"),{timeout:20000});
         await expect(quick.nth(index)).toHaveAttribute("aria-current","page");
         await expect(page.locator(".opsBody h1").first()).toBeVisible();
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
