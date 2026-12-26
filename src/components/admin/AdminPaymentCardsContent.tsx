@@ -36,7 +36,7 @@ export default function AdminPaymentCardsContent({locale}:{locale:string}){
  {error&&<p role="alert" className="mt-4 text-red-300">{error}</p>}
  <section className="mt-8 rounded-2xl border border-white/15 bg-white/5 p-6">
  <h2 className="text-xl font-semibold">{fa?"فعال‌سازی روش‌های پرداخت":"Payment method availability"}</h2>
- <p className="mt-2 text-sm text-gray-400">{fa?"روش‌های غیرفعال برای مشتری نمایش داده نمی‌شوند. درگاه‌های ISP و رمزارز تا زمان پیاده‌سازی قابل فعال‌سازی نیستند.":"Disabled methods are hidden from customers. ISP and crypto cannot be enabled until their processors are implemented."}</p>
+ <p className="mt-2 text-sm text-gray-400">{fa?"روش‌های غیرفعال برای مشتری نمایش داده نمی‌شوند. رمزارز را در تنظیمات پرداخت رمزارزی مدیریت کنید.":"Disabled methods are hidden from customers. Manage crypto in Config → Crypto Payments. ISP is unavailable."}</p>
  <div className="mt-4 space-y-3">{(["card","isp","crypto"] as const).map(method=><label key={method} className="flex items-center justify-between gap-4 rounded-xl border border-white/10 p-4">
  <span>{method==="card"?(fa?"کارت به کارت":"Card to card"):method==="isp"?"ISP":fa?"رمزارز":"Cryptocurrency"}</span>
  <input type="checkbox" checked={methods[method]} disabled={!caps.includes("methods_update")||loading||method!=="card"} onChange={async e=>{setLoading(true);setError("");try{await adminSetPaymentMethod(method,e.target.checked);await load()}catch(err){setError(err instanceof Error?err.message:"Unable to update method")}finally{setLoading(false)}}} aria-label={method} className="h-5 w-5 accent-cyan-400"/>

@@ -121,8 +121,12 @@ for (const [locale, theme, width] of [
       fullPage: true,
     });
     for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]) {
-      await links.nth(index).click();
-      await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
+      const link = links.nth(index);
+      const target = await link.evaluate((node) => (node as HTMLAnchorElement).pathname);
+      await link.click();
+      // A cold route can still be compiling while the previous navigation stays mounted.
+      await expect(page).toHaveURL((url) => url.pathname === target, { timeout: 20000 });
+      await expect(link).toHaveAttribute("aria-current", "page");
       await expect(center.locator("main")).toBeVisible();
       expect(
         await page.evaluate(

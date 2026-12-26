@@ -21,9 +21,9 @@ export async function adminSetPaymentCardActive(id:string,active:boolean):Promis
 }
 
 export type PaymentMethod = "card"|"isp"|"crypto";
-export async function listPaymentMethods():Promise<Record<PaymentMethod,boolean>>{
- const {data}=await apiClient.get<{methods:Record<PaymentMethod,boolean>}>("/api/v1/payment-methods");
- return data.methods;
+export async function listPaymentMethods():Promise<Record<PaymentMethod,boolean>&{cryptoCurrency?:string}>{
+ const {data}=await apiClient.get<{methods:Record<PaymentMethod,boolean>;cryptoCurrency?:string}>("/api/v1/payment-methods");
+ return {...data.methods,cryptoCurrency:data.cryptoCurrency};
 }
 export async function adminSetPaymentMethod(method:PaymentMethod,enabled:boolean):Promise<void>{
  await apiClient.put(`/api/v1/admin/payment-reviews/methods/${method}`,{enabled});

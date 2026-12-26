@@ -149,6 +149,8 @@ const shortcuts = [
   ["users", "users", "Manage users", "مدیریت کاربران"],
   ["plans_save", "plans", "Create plan", "ایجاد پلن"],
   ["orders", "orders?queue=pending", "Pending orders", "سفارش‌های در انتظار"],
+  ["receipts_view", "crypto-transactions", "Crypto Transactions", "تراکنش‌های رمزارز"],
+  ["methods_view", "crypto-payments", "Crypto Payments", "پرداخت رمزارزی"],
   ["receipts_view", "payment-reviews", "Review payments", "بررسی پرداخت‌ها"],
   ["tickets_view", "support?status=open", "Open tickets", "تیکت‌های باز"],
   ["mail_center", "mail", "Inbox", "صندوق ورودی"],
