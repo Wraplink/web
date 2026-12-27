@@ -1,4 +1,5 @@
 "use client";
+import {listPaymentMethods} from "@/lib/api/paymentCards";
 import {CurrencyPicker, Breakdown, useCardQuote, useSubtotal} from "@/components/Finance";
 import {formatMinor} from "@/lib/money";
 import {useBasket} from "@/hooks/useBasket";
@@ -43,11 +44,13 @@ export default function BasketContent({
     const [discountError,setDiscountError]=useState("");
     const [applying,setApplying]=useState(false);
     const tr=(en:string,fa:string)=>locale==="fa"?fa:en;
+    const [cryptoCurrency,setCryptoCurrency]=useState("");
     const [plans, setPlans] = useState<MarketPlan[]>([]);
     const [error, setError] = useState("");
     const [validating, setValidating] = useState(true);
 
     useEffect(() => {
+        listPaymentMethods().then(m=>setCryptoCurrency(m.crypto?m.cryptoCurrency??"":"")).catch(()=>setCryptoCurrency(""));
         getMarketPlans().then(setPlans).catch(() => setError("Unable to verify current plan prices. Please retry before checkout.")).finally(() => setValidating(false));
     }, []);
 
@@ -352,6 +355,7 @@ export default function BasketContent({
                                 <CreditCard size={19}/>
 
                                 {t("checkout")}
+                                {configured&&cryptoCurrency===currency&&totalItems===1&&<small className="block">{tr("USDT on TRON available at checkout","پرداخت تتر روی ترون در تسویه حساب")}</small>}
                             </Link>
 
                             <Link

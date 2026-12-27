@@ -153,3 +153,5 @@ Basket consumers subscribe to storage through `useBasket` so hydration starts wi
 See [Network administration](docs/network-center.md#gaming-dns-strategy) for controls, compatibility and rollout.
 
 See the [financial architecture and rollout notes](docs/financial-architecture.md) for staging checks and limitations.
+
+[Crypto checkout and administration](docs/crypto-payments.md)

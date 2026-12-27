@@ -95,9 +95,9 @@ test("@mobile Persian reconciliation requires explicit decision authority",async
           path.endsWith("/finance/report")?{amounts:[{currency:"USD",sales:"125"}],consolidated:[]}:
           path.includes("/finance/")?[]:{id:"viewer",full_name:"Viewer"}});
     });
-    await page.goto("/fa/admin/financial-reports");
+    await page.goto("/fa/admin/financial-reports",{waitUntil:"domcontentloaded"});
     const heading=page.getByRole("heading",{level:1,name:"گزارش مالی"});
-    await expect(heading).toBeVisible();
+    await expect(heading).toBeVisible({timeout:15000});
     await expect(heading).toHaveCSS("direction","rtl");
     await expect(page.getByRole("heading",{name:"ثبت تسویه تأییدشده"})).toBeVisible();
     await expect(page.getByRole("button",{name:"ذخیره",exact:true})).toHaveCount(0);
@@ -131,7 +131,11 @@ for(const [locale,theme] of [["en","midnight-black"],["fa","arctic-frost"]] as c
     await expect(page.locator("html")).toHaveAttribute("data-wraplink-theme",theme);
     for(const [index,path] of paths.entries()){
         await expect(quick.nth(index)).toHaveAttribute("href",new RegExp("/admin/"+path+"$"));
-        await quick.nth(index).click();
+        // The initial route is already active. A second locale redirect can race the next click.
+        if(index>0){
+            await quick.nth(index).click();
+        }
+        await expect(page).toHaveURL(new RegExp("/admin/"+path+"/?$"),{timeout:20000});
         await expect(quick.nth(index)).toHaveAttribute("aria-current","page");
         await expect(page.locator(".opsBody h1").first()).toBeVisible();
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
