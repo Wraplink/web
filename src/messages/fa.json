@@ -59,6 +59,9 @@
     "close": "بستن"
   },
   "Network": {
+    "edgeConfirmTitle": "تأیید تغییر تنظیمات نود",
+    "edgeConfirmDescription": "ممکن است مسیر اتصال‌های فعال تغییر کند.",
+    "edgeConfirmApply": "اعمال تغییرات",
     "gamingStrategy": "راهبرد DNS گیمینگ",
     "saveStrategy": "ذخیره راهبرد",
     "selective": "هدایت انتخابی (پیشنهادی)",

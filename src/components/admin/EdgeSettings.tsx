@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { useAdminCapabilities } from "./adminCapabilities";
 
@@ -26,6 +29,8 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [draft, setDraft] = useState<Settings>();
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const requestInFlight = useRef(false);
   const [message, setMessage] = useState("");
   const title = failover
     ? (fa ? "جایگزینی نود" : "Edge failover")
@@ -63,9 +68,12 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
     return () => controller.abort();
   }, [t]);
 
+  const canSubmit = save && !!draft && !!snapshot && !busy &&
+    JSON.stringify(snapshot.edge_settings) !== JSON.stringify(draft);
+
   async function submit() {
-    if (!save || !draft || !snapshot || busy) return;
-    if (!window.confirm(fa ? "ممکن است مسیر اتصال‌های فعال تغییر کند. ادامه می‌دهید؟" : "Active clients may receive a different edge on their next lookup. Apply changes?")) return;
+    if (!canSubmit || !draft || !snapshot || !confirming || requestInFlight.current) return;
+    requestInFlight.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -76,7 +84,11 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
       setDraft(data.edge_settings);
       setMessage(t("saved"));
     } catch { setMessage(t("stale")); }
-    finally { setBusy(false); }
+    finally {
+      requestInFlight.current = false;
+      setBusy(false);
+      setConfirming(false);
+    }
   }
 
   return <main dir={fa ? "rtl" : "ltr"} className="mx-auto max-w-6xl space-y-5 p-4 text-foreground sm:p-8">
@@ -84,7 +96,7 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
     {message && <p role="status">{message}</p>}
     {!snapshot && !message && <p>{t("loading")}</p>}
     {snapshot && draft && <form className="space-y-4 rounded-xl border border-border bg-background p-5"
-      onSubmit={event => { event.preventDefault(); void submit(); }}>
+      onSubmit={event => { event.preventDefault(); if (canSubmit) setConfirming(true); }}>
       <p className="text-sm text-muted-foreground">{t("revision")} {snapshot.revision} · {snapshot.edge_settings.enabled ? labels[snapshot.edge_settings.strategy] : (fa ? "گردش قدیمی برای هر درخواست" : "Legacy per-query rotation")}</p>
       <fieldset disabled={!save || busy} className="space-y-4 text-sm">
         {failover ? <>
@@ -106,8 +118,29 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
             <input className="mt-1" type="radio" name="strategy" disabled={!draft.enabled} checked={draft.strategy===strategy} onChange={() => setDraft({...draft,strategy})}/>{labels[strategy]}
           </label>)}
         </>}
-        {save && <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" disabled={busy || JSON.stringify(snapshot.edge_settings)===JSON.stringify(draft)}>{fa ? "ذخیره" : "Save"}</button>}
+        {save && <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" type="submit" disabled={!canSubmit}>{fa ? "ذخیره" : "Save"}</button>}
       </fieldset>
     </form>}
+    <Dialog open={confirming} onOpenChange={open => { if (!open && !requestInFlight.current) setConfirming(false); }}>
+      <DialogContent dir={fa ? "rtl" : "ltr"} showCloseButton={false} aria-busy={busy} className="wraplink-user-dialog text-start">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </span>
+            <DialogTitle className="leading-snug">{t("edgeConfirmTitle")}</DialogTitle>
+          </div>
+          <DialogDescription className="leading-6">{t("edgeConfirmDescription")}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="lg" className="min-h-11" disabled={busy} onClick={() => { if (!requestInFlight.current) setConfirming(false); }}>
+            {t("cancel")}
+          </Button>
+          <Button type="button" size="lg" className="min-h-11" disabled={!canSubmit} onClick={() => void submit()}>
+            {t(busy ? "saving" : "edgeConfirmApply")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </main>;
 }

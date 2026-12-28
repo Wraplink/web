@@ -59,6 +59,9 @@
     "close": "Close"
   },
   "Network": {
+    "edgeConfirmTitle": "Apply edge settings?",
+    "edgeConfirmDescription": "Active clients may receive a different edge on their next lookup.",
+    "edgeConfirmApply": "Apply changes",
     "gamingStrategy": "Gaming DNS strategy",
     "saveStrategy": "Save strategy",
     "selective": "Selective Hijacking (recommended)",

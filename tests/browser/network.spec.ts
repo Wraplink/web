@@ -529,18 +529,38 @@ test("proxy-only administrator cannot open user IP reservations", async ({ page 
 test("edge settings persist across Config pages and locales @mobile", async ({page}) => {
   await setup(page);
   let snapshot = {revision: 7, edge_settings: {enabled:false,strategy:"session",automatic:true,timeout:30,cooldown:60,failures:1,recovery:1,attempts:5,draining:[]}};
+  let writes = 0;
+  let nativeDialogs = 0;
   await page.route("**/network/domains**", route => route.fulfill({json:snapshot}));
   await page.route("**/network/edge-settings", route => {
+    writes++;
     const body = route.request().postDataJSON();
     expect(body.revision).toBe(snapshot.revision);
     snapshot = {revision: snapshot.revision+1, edge_settings: body.settings};
     return route.fulfill({json:snapshot});
   });
-  page.on("dialog", dialog => dialog.accept());
+  page.on("dialog", dialog => { nativeDialogs++; void dialog.dismiss(); });
   await page.goto("/en/admin/edge-selection");
   await page.getByLabel("Use one edge").check();
   await page.getByLabel("Domain —").check();
-  await page.getByRole("button",{name:"Save",exact:true}).click();
+  const save = page.getByRole("button",{name:"Save",exact:true});
+  await save.click();
+  const confirm = page.getByRole("dialog",{name:"Apply edge settings?"});
+  await expect(confirm).toBeVisible();
+  expect(writes).toBe(0);
+  await expect(confirm).toContainText("Active clients may receive a different edge");
+  await confirm.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(confirm).not.toBeVisible();
+  expect(writes).toBe(0);
+  await save.click();
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirm).not.toBeVisible();
+  expect(writes).toBe(0);
+  await save.click();
+  await confirm.getByRole("button",{name:"Apply changes",exact:true}).click();
+  await expect(confirm).not.toBeVisible();
+  expect(writes).toBe(1);
   await expect.poll(()=>snapshot.edge_settings.strategy).toBe("domain");
   await page.reload();
   await expect(page.getByLabel("Domain —")).toBeChecked();
@@ -552,12 +572,22 @@ test("edge settings persist across Config pages and locales @mobile", async ({pa
   expect(await input.evaluate(el => (el as HTMLInputElement).validity.valid)).toBe(false);
   await input.fill("20");
   await page.getByRole("button",{name:"ذخیره",exact:true}).click();
-  await expect.poll(()=>snapshot.edge_settings.timeout).toBe(20);
+  const persianConfirm = page.getByRole("dialog",{name:"تأیید تغییر تنظیمات نود"});
+  await expect(persianConfirm).toBeVisible();
+  await expect(persianConfirm).toHaveAttribute("dir","rtl");
+  expect(writes).toBe(1);
   for (const theme of themes) {
     await page.evaluate(id=>{document.documentElement.dataset.wraplinkTheme=id},theme.id);
-    await expect(input).toBeVisible();
-    expect(await input.evaluate(el=>getComputedStyle(el).direction)).toBe("rtl");
+    await expect(persianConfirm).toBeVisible();
+    expect(await persianConfirm.evaluate(el=>getComputedStyle(el).direction)).toBe("rtl");
+    expect(await persianConfirm.evaluate(el=>getComputedStyle(el).getPropertyValue("--popover").trim() === getComputedStyle(el).getPropertyValue("--wl-surface").trim())).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+  await persianConfirm.getByRole("button",{name:"اعمال تغییرات",exact:true}).click();
+  await expect(persianConfirm).not.toBeVisible();
+  await expect.poll(()=>snapshot.edge_settings.timeout).toBe(20);
+  expect(writes).toBe(2);
+  expect(nativeDialogs).toBe(0);
 });
 
 test("edge settings respect view permissions and Config order", async ({page}) => {
