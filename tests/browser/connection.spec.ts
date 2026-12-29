@@ -705,8 +705,12 @@ test.describe("@mobile touch navigation", () => {
         });
     }
 
-    test("protocol dropdown and settings dialog", async ({page}) => {
+    test("protocol dropdown and setup guide", async ({page}) => {
         await intercept(page, false);
+        await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [{
+            id: "mobile", region: "ca", online: true, host: "mobile.example.invalid",
+            publicIpv4: "192.0.2.11", httpReady: true, httpPort: 8080, httpsPort: 8443, socksPort: 1080,
+        }]}));
         await page.addInitScript(() => {
             Object.defineProperty(window, "sessionStorage", {
                 get() { throw new DOMException("Denied", "SecurityError"); },
@@ -717,7 +721,7 @@ test.describe("@mobile touch navigation", () => {
         const protocol = page.getByRole("combobox", {name: "Protocol"});
         await protocol.selectOption("https");
         await expect(protocol).toHaveValue("https");
-        await page.getByText("Advanced Settings").tap();
+        await page.getByText("Setup Guide").tap();
         const dialog = page.getByRole("dialog");
         await expect(dialog).toBeVisible();
         await dialog.getByRole("button", {name: "Close", exact: true}).first().tap();
