@@ -4,6 +4,7 @@ export function v2rayConfig(
     protocol: Protocol,
     endpoint: {address: string; port: string},
     remarks: string,
+    core: "v2ray" | "xray" = "v2ray",
 ) {
     const tls = protocol === "tls" || protocol === "https";
     const socks = protocol === "plain" || protocol === "tls";
@@ -17,7 +18,7 @@ export function v2rayConfig(
         }],
         outbounds: [{
             tag: "proxy", protocol: socks ? "socks" : "http",
-            settings: {servers: [server]},
+            settings: core === "xray" ? server : {servers: [server]},
             streamSettings: tls ? {
                 network: "tcp", security: "tls",
                 tlsSettings: {serverName: endpoint.address, allowInsecure: false},

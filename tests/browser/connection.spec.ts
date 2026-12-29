@@ -552,6 +552,13 @@ test("V2Ray clipboard uses IP authorization for each listener", async ({page}) =
         await expect.poll(() => page.evaluate(async () =>
             JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings
         )).toEqual({servers: [{address, port}]});
+        const toggle = page.getByRole("button", {name: "Xray 26.12.22+"});
+        await toggle.click();
+        await page.getByRole("button", {name:"Copy Xray config"}).click();
+        await expect.poll(() => page.evaluate(async () =>
+            JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings
+        )).toEqual({address, port});
+        await toggle.click();
         await expect(page.locator("#proxy input")).toHaveCount(0);
     }
 });

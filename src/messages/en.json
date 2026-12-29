@@ -600,6 +600,7 @@
       "guide": "Setup Guide",
       "none": "No server available for this protocol.",
       "notReady": "Not ready",
+      "copyXray": "Copy Xray config",
       "copyConfig": "Copy V2Ray config",
       "importConfig": "Import the copied JSON as a custom configuration in a compatible V2Ray or Xray client.",
       "copyServerIp": "Copy server address",

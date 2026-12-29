@@ -19,6 +19,7 @@ async function getNodes(signal: AbortSignal) {
 
 export default function ProxyConnection({locale, data, refresh, boundNode, onNode}: {boundNode?: string; onNode: (selection?: {id: string; protocol: Protocol}) => void; locale: string; data: ConnectionStatus["access"]; refresh: () => void}) {
     const t = useTranslations("ConnectionPage.proxy");
+    const [core, setCore] = useState<"v2ray" | "xray">("v2ray");
     const error = !data;
     const nodes = useSessionResource(getNodes, 15_000);
     const [endpointCopy, setEndpointCopy] = useState<"copied" | "failed">();
@@ -137,18 +138,22 @@ export default function ProxyConnection({locale, data, refresh, boundNode, onNod
             <p className="text-muted-foreground">{t(`${protocol}Hint`)}</p>
             <p>{t("authorize")}</p>
             <div className="flex flex-wrap gap-2">
-                <Button disabled={!selected} onClick={() => selected && void copyEndpoint(v2rayConfig(protocol, selected, profileName))}>
-                    <Copy className="size-4"/>{t("copyConfig")}
+                <Button variant="outline" aria-pressed={core === "xray"} onClick={() => {
+                    setCore(core === "v2ray" ? "xray" : "v2ray");
+                    setEndpointCopy(undefined);
+                }}>Xray 26.12.22+</Button>
+                <Button disabled={!selected} onClick={() => selected && void copyEndpoint(v2rayConfig(protocol, selected, profileName, core))}>
+                    <Copy className="size-4"/>{t(core === "xray" ? "copyXray" : "copyConfig")}
                 </Button>
                 <Dialog>
                     <DialogTrigger className={action}><BookOpen className="size-4"/>{t("guide")}</DialogTrigger>
                     <DialogContent dir={dir} showCloseButton={false} className={popup}>
                         {closeButton}
-                        <DialogTitle className="pe-9">{t("guide")} · {t(protocol)}</DialogTitle>
+                        <DialogTitle className="pe-9">{t("guide")} · {t(protocol)} · {core === "xray" ? "Xray" : "V2Ray"}</DialogTitle>
                         <p>{t("authorize")}</p>
                         <p>{t("importConfig")}</p>
                         {selected && <QRCodeSVG className="mx-auto max-w-full" marginSize={4} size={224}
-                            title={profileName} value={v2rayConfig(protocol, selected, profileName)}/> }
+                            title={profileName} value={v2rayConfig(protocol, selected, profileName, core)}/> }
                         {protocol === "http" ? <>
                             <h3 className="font-semibold">{t("ps5Title")}</h3>
                             <p>{t("ps5Instructions")}</p>
