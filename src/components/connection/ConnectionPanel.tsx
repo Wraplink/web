@@ -12,6 +12,7 @@ import {getUserSessionStatus, streamUserSessionStatus, type UserSessionStatus} f
 import {startSessionLifecycle} from "@/lib/api/session-lifecycle";
 import ConnectionIpDialog from "./ConnectionIpDialog";
 import ConfirmConnectionIpDialog from "./ConfirmConnectionIpDialog";
+import type {Protocol} from "./proxy-endpoints";
 import ProxyConnection from "./ProxyConnection";
 import {getConnectionState} from "./session-presentation";
 
@@ -50,6 +51,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
     const changed = () => setRevision((value) => value + 1);
     const [disconnectNotice, setDisconnectNotice] = useState(false);
     const [copied, setCopied] = useState<string | null>(null);
+    const [proxyNode, setProxyNode] = useState<{id: string; protocol: Protocol}>();
     const [modePending, setModePending] = useState<ConnectionMode | null>(null);
     const [modeError, setModeError] = useState(false);
     const [modeSuccess, setModeSuccess] = useState(false);
@@ -208,7 +210,8 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                 );
                 setCopied(null);
             } else {
-                await connect(clientIp);
+                if (mode === "proxy" && !proxyNode) throw new ConnectionActivationError("PROXY_UNAVAILABLE");
+                await connect(clientIp, mode === "proxy" ? proxyNode : undefined);
                 setIpDialogOpen(false);
             }
 
@@ -230,7 +233,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                             return;
                         }
                         try {
-                            setIpApproval(await createConnectionIpApproval(clientIp));
+                            setIpApproval(await createConnectionIpApproval(clientIp, mode === "proxy" ? proxyNode : undefined));
                         } catch (approvalError) {
                             setIpDialogError(
                                 t(
@@ -429,7 +432,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                                     />
                                     <button
                                         type="button"
-                                        disabled={connecting || disconnecting || ipDialogOpen || !!modePending || !mode}
+                                        disabled={connecting || disconnecting || ipDialogOpen || !!modePending || !mode || (mode === "proxy" && !connected && !proxyNode)}
                                         aria-label={connected ? dt("live.disconnectService") : dt("actions.connectNow")}
                                         onClick={handlePowerClick}
                                         className={`relative grid size-16 md:size-28 place-items-center rounded-full border-2 motion-safe:transition motion-safe:duration-300 motion-safe:hover:scale-105 motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-70 ${error ? "border-red-400 bg-red-700 text-white" : connected ? (sessionStatus && sessionStatus.onlineSessions > 0 ? "border-green-300 bg-green-700 text-white shadow-[0_0_35px_rgba(34,197,94,0.35)]" : "border-primary bg-primary text-primary-foreground") : "border-gray-400 bg-slate-700 text-white"}`}
@@ -449,6 +452,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                                         <p className="mt-1 text-sm">
                                             <span>{t("proxy.authorizedIp")}</span> ·{" "}
                                             <bdi className="break-all">{connection.clientIp}</bdi>
+                                            {connection.expiresAt && <span className="block">{t("proxy.expires")} · {new Date(connection.expiresAt).toLocaleString(locale)}</span>}
                                         </p>
                                     )}
                                 </div>
@@ -513,7 +517,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                                         </p>
                                     </div>
                                     {mode === "proxy" ? (
-                                        <ProxyConnection locale={locale} data={connection.access} refresh={refresh} />
+                                        <ProxyConnection boundNode={connected ? connection.proxyNode : undefined} onNode={setProxyNode} locale={locale} data={connection.access} refresh={refresh} />
                                     ) : (
                                         <>
                                             <InfoRow label={dt("connectionInfo.userIp")} value={connection.clientIp} />

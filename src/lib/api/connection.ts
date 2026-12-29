@@ -8,6 +8,7 @@ export type ConnectionMode =
     | "proxy";
 
 export type ConnectionStatus = {
+    proxyNode?: string;
     access?: BackendAccessInfo | null;
     connected: boolean;
     dnsReady: boolean;
@@ -84,6 +85,7 @@ type BackendAccessInfo = {
 };
 
 type BackendEntitlement = {
+    proxyNode?: string;
     id: string;
     subscriptionId: string;
     clientIp: string;
@@ -158,6 +160,7 @@ export async function getConnectionStatus(signal?: AbortSignal): Promise<Connect
     return {
         access,
         connected: true,
+        proxyNode: entitlement.proxyNode,
         dnsReady: access?.status === "active" && access?.dnsRegistryReady === true && dnsServers.length > 0,
         agentReady: access?.readiness?.agentReady === true,
         sniReady: access?.readiness?.sniReady === true,
@@ -201,12 +204,18 @@ async function postConnectionChange<T>(path: string, data?: object): Promise<T> 
     }
 }
 
-export async function connect(clientIp?: string): Promise<void> {
-    await postConnectionChange("/api/v1/me/network/entitlement", clientIp === undefined ? undefined : {clientIp});
+type ProxySelection = {id: string; protocol: string};
+function selectionQuery(proxy?: ProxySelection) {
+    return proxy ? "?" + new URLSearchParams({proxyNode: proxy.id, proxyProtocol: proxy.protocol}) : "";
 }
 
-export function createConnectionIpApproval(clientIp: string): Promise<ConnectionIpApproval> {
-    return postConnectionChange("/api/v1/me/network/ip-approvals", {clientIp});
+export async function connect(clientIp?: string, proxy?: ProxySelection): Promise<void> {
+    const query = selectionQuery(proxy);
+    await postConnectionChange("/api/v1/me/network/entitlement" + query, clientIp === undefined ? undefined : {clientIp});
+}
+
+export function createConnectionIpApproval(clientIp: string, proxy?: ProxySelection): Promise<ConnectionIpApproval> {
+    return postConnectionChange("/api/v1/me/network/ip-approvals" + selectionQuery(proxy), {clientIp});
 }
 
 export async function confirmConnectionIpApproval(id: string): Promise<void> {

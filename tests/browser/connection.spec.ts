@@ -225,30 +225,6 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     }
 });
 
-test("configures Proxy without registering a client IP", async ({page}) => {
-    const state = await intercept(page, false);
-    await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
-        {id: "proxy-fra", host: "proxy-fra.example.invalid", socksPort: 1080, httpsPort: 8443, region: "Frankfurt", online: true},
-    ]}));
-    await page.route("**/api/v1/me/proxy/credentials", (route) => {
-        if (route.request().method() === "DELETE") return route.fulfill({status: 204});
-        return route.fulfill({status: 201, json: {username: "test-credential", password: "test-secret"}});
-    });
-    await page.goto("/en/connection");
-    await page.getByRole("button", {name: "Proxy", exact: true}).click();
-    await page.getByRole("combobox", {name: "Protocol"}).selectOption("https");
-    await expect(page.getByText("proxy-fra.example.invalid")).toBeVisible();
-    await page.getByText("Advanced Settings").click();
-    await page.getByRole("button", {name: "Generate new credentials"}).click();
-    await expect(page.getByText("test-credential")).toBeVisible();
-    await expect(page.getByText("test-secret")).toHaveCount(0);
-    await page.getByRole("button", {name: "Reveal"}).click();
-    await expect(page.getByText("test-secret")).toBeVisible();
-    await page.getByRole("button", {name: "Revoke credentials"}).click();
-    await expect(page.getByText("test-credential")).toHaveCount(0);
-    expect(state.activationCount).toBe(0);
-});
-
 test("confirms the Proxy IP and displays credential-free PS5 settings", async ({page}) => {
     const state = await intercept(page, false);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -369,13 +345,16 @@ test("dashboard switches account mode without activating a disconnected user", a
 
 test("dashboard power button authorizes and revokes the Proxy IP", async ({page}) => {
     const state = await intercept(page, false);
+    await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [{id:"proxy-test",region:"ca",online:true,httpReady:true,httpPort:8080,publicIpv4:"192.0.2.1"}]}));
     await page.goto("/en/dashboard");
     await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
     await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
     expect(state.activationCount).toBe(0);
+    const activation = page.waitForRequest(request => request.method() === "POST" && request.url().includes("/network/entitlement"));
     await dialog.getByRole("button", {name: "Connect to current network"}).click();
+    expect(new URL((await activation).url()).searchParams.get("proxyNode")).toBe("proxy-test");
     await expect(page.getByText("Authorized public IP", {exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(state.activationCount).toBe(1);
@@ -512,14 +491,14 @@ test("endpoint loading, retry and preferred server recovery", async ({page}) => 
     await expect(server).toHaveValue("second");
 });
 
-test("light theme supports keyboard access to the guide and settings", async ({page}) => {
+test("light theme supports keyboard access to the setup guide", async ({page}) => {
     await page.addInitScript(() => localStorage.setItem("wraplink-theme", "arctic-frost"));
     await page.setViewportSize({width: 360, height: 740});
     const state = await intercept(page);
     state.mode = "proxy";
     await page.goto("/en/dashboard");
     await expect(page.locator("#proxy select").first()).toHaveCSS("color-scheme", "light");
-    for (const name of ["Setup Guide", "Advanced Settings"]) {
+    for (const name of ["Setup Guide"]) {
         const trigger = page.getByRole("button", {name});
         await trigger.press("Enter");
         const dialog = page.getByRole("dialog");
@@ -543,7 +522,7 @@ for (const theme of themes) {
         await expect(selected).toHaveCSS("background-color", `rgb(${rgb})`);
         const surface = await page.locator("html").evaluate(el => getComputedStyle(el).getPropertyValue("--wl-surface").trim());
         const surfaceRgb = surface.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(", ");
-        for (const name of ["Setup Guide", "Advanced Settings"]) {
+        for (const name of ["Setup Guide"]) {
             await page.getByRole("button", {name}).click();
             await expect(page.getByRole("dialog")).toHaveCSS("background-color", `rgb(${surfaceRgb})`);
             await page.keyboard.press("Escape");
@@ -552,7 +531,7 @@ for (const theme of themes) {
     });
 }
 
-test("V2Ray clipboard separates IP and password authentication for each listener", async ({page}) => {
+test("V2Ray clipboard uses IP authorization for each listener", async ({page}) => {
     const state = await intercept(page);
     state.mode = "proxy";
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -562,92 +541,19 @@ test("V2Ray clipboard separates IP and password authentication for each listener
         id:"north", region:"ca", online:true, host, publicIpv4, httpReady:true, httpPort:8080,
         socks5Ready:true, socks5Port:1081, socksPort:1080, httpsPort:8443,
     }]}));
-    let rotations = 0;
-    await page.route("**/api/v1/me/proxy/credentials", route => {
-        rotations++;
-        return route.fulfill({json:{username:"generated", password:"generated-secret"}});
-    });
     await page.setViewportSize({width:390, height:844});
     await page.goto("/en/dashboard");
-    const dialog = page.getByRole("dialog");
-    const open = page.getByRole("button", {name:"Copy V2Ray config"});
-    const submit = dialog.getByRole("button", {name:"Copy with username and password"});
-    for (const [mode, protocol, address, port] of [
+    for (const [mode, , address, port] of [
         ["http","http",publicIpv4,8080], ["plain","socks",publicIpv4,1081],
         ["tls","socks",host,1080], ["https","http",host,8443],
     ] as const) {
         await page.locator("#proxy select").last().selectOption(mode);
-        await open.click();
-        await expect(dialog).toContainText(String(port));
-        await dialog.getByRole("button", {name:"Copy with IP authorization"}).click();
+        await page.getByRole("button", {name:"Copy V2Ray config"}).click();
         await expect.poll(() => page.evaluate(async () =>
             JSON.parse(await navigator.clipboard.readText()).outbounds[0].settings
         )).toEqual({servers: [{address, port}]});
-        const generated = mode === "tls" || mode === "https";
-        if (!generated) {
-            await expect(dialog).toContainText("without encryption");
-            await dialog.getByLabel("Username").fill("proxy-user");
-            await dialog.getByLabel("Password", {exact:true}).fill('p@"ss:word');
-        } else if (mode === "tls") {
-            expect(rotations).toBe(0);
-            await dialog.getByText("Generate new credentials").click();
-            await expect(dialog).toContainText("generated");
-        }
-        await submit.click();
-        await expect(dialog.getByRole("status")).toHaveText("Copied.");
-        const config = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()));
-        expect(config.inbounds[0].listen).toBe("127.0.0.1");
-        expect(config.routing.rules).toEqual([]);
-        const outbound = config.outbounds[0];
-        expect(outbound.protocol).toBe(protocol);
-        const auth = generated ?
-            {user:"generated",pass:"generated-secret"} : {user:"proxy-user",pass:'p@"ss:word'};
-        expect(outbound.settings).toEqual({servers: [{address, port, users: [auth]}]});
-        if (generated) expect(outbound.streamSettings.tlsSettings).toEqual({serverName:host, allowInsecure:false});
-        else expect(outbound.streamSettings).toBeUndefined();
-        await page.keyboard.press("Escape");
-        await expect(dialog).toHaveCount(0);
+        await expect(page.locator("#proxy input")).toHaveCount(0);
     }
-    expect(rotations).toBe(1);
-    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("generated-secret");
-});
-
-test("HTTPS custom login saves before copy and handles username conflicts", async ({page}) => {
-    const state = await intercept(page);
-    state.mode = "proxy";
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [{
-        id:"north", region:"ca", online:true, host:"north.example.invalid", httpsPort:8443, httpsReady:true,
-    }]}));
-    const pair = {username:"v2box-test", password:'p@"ss:word+/#123'};
-    let saves = 0;
-    await page.route("**/api/v1/me/proxy/credentials", route => {
-        expect(route.request().method()).toBe("PUT");
-        expect(route.request().postDataJSON()).toEqual(pair);
-        saves++;
-        return route.fulfill(saves === 1 ? {status:409, json:{error:"unavailable"}} : {json:{username:pair.username}});
-    });
-    await page.goto("/en/dashboard");
-    await page.locator("#proxy select").last().selectOption("https");
-    await page.getByRole("button", {name:"Copy V2Ray config"}).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Create a custom proxy login").check();
-    await dialog.getByLabel("Username", {exact:true}).fill(pair.username);
-    await dialog.getByLabel("Password", {exact:true}).fill(pair.password);
-    await page.evaluate(() => navigator.clipboard.writeText("unchanged"));
-    const save = dialog.getByRole("button", {name:"Save and copy V2Ray config"});
-    await save.click();
-    await expect(dialog.getByRole("status")).toContainText("taken");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("unchanged");
-    await save.click();
-    await expect(dialog.getByRole("status")).toHaveText("Copied.");
-    const outbound = await page.evaluate(async () => JSON.parse(await navigator.clipboard.readText()).outbounds[0]);
-    expect(outbound.settings.servers).toEqual([{address:"north.example.invalid",port:8443,
-        users:[{user:pair.username,pass:pair.password}]}]);
-    expect(outbound.streamSettings.security).toBe("tls");
-    await dialog.getByRole("button", {name:"Copy with username and password"}).click();
-    expect(saves).toBe(2);
-    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(pair.password);
 });
 
 test("shared panel keeps an active account across mode changes and navigation", async ({page}) => {
@@ -983,4 +889,148 @@ test.describe("@mobile public navigation before hydration", () => {
             await expect(page).toHaveURL(new RegExp(prefix + "/about$"));
         });
     }
+});
+
+test("dashboard live session proxy lifecycle", async ({page}) => {
+    const api = process.env.WRAPLINK_LAB_API;
+    const port = Number(process.env.WRAPLINK_LAB_PORT);
+    test.skip(!api || !port, "Run from Platform's isolated proxy lifecycle lab");
+    test.setTimeout(90000);
+    if (!api || !/^http:\/\/127\.0\.0\.1:\d+$/.test(api)) throw new Error("Expected loopback lab");
+    const {createConnection} = await import("node:net");
+    const {once} = (await import("node:events")).EventEmitter;
+    const tunnel = async (expected: number, header = "") => {
+        const socket = createConnection(port, "127.0.0.1");
+        socket.setTimeout(30000, () => socket.destroy(new Error("proxy deadline")));
+        await once(socket, "connect");
+        socket.write("CONNECT origin.test:443 HTTP/1.1\r\nHost: origin.test:443\r\n" + header + "\r\n");
+        let response = "";
+        while (!response.includes("\r\n\r\n")) response += (await once(socket, "data"))[0].toString();
+        expect(response.split(" ")[1]).toBe(String(expected));
+        if (expected !== 200) socket.destroy();
+        return socket;
+    };
+    const socksTunnel = async (expected: number, legacy = "") => {
+        const socket = createConnection(Number(process.env.WRAPLINK_LAB_SOCKS), "127.0.0.1");
+        socket.setTimeout(30000, () => socket.destroy(new Error("SOCKS deadline")));
+        await once(socket, "connect");
+        socket.write(Buffer.from([5, 1, legacy ? 2 : 0]));
+        const [method] = await once(socket, "data");
+        expect([...method]).toEqual([5, expected === 200 ? 0 : 255]);
+        if (expected !== 200) socket.destroy();
+        else {
+            socket.write(Buffer.from([5, 1, 0, 1, 192, 0, 2, 1, 1, 187]));
+            const [reply] = await once(socket, "data");
+            expect(reply[1]).toBe(0);
+        }
+        return socket;
+    };
+    await intercept(page, false);
+    for (const resource of ["auth/login", "auth/refresh", "me/", "me/network/entitlement**", "me/proxy/nodes", "me/network/mode"]) {
+        await page.route("**/api/v1/" + resource, async route => {
+            const url = new URL(route.request().url());
+            const response = await route.fetch({url: api + url.pathname + url.search});
+            await route.fulfill({response});
+        });
+    }
+    await page.goto("/en/auth/login");
+    await page.locator('input[type=email]').fill(process.env.WRAPLINK_TEST_LOGIN!);
+    await page.locator('input[type=password]').fill(process.env.WRAPLINK_TEST_SECRET!);
+    await page.locator("form button[type=submit]").click();
+    await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
+    for (const [protocol, open] of [["http",tunnel],["plain",socksTunnel]] as const) {
+    await page.locator("#proxy select").first().selectOption(process.env.WRAPLINK_LAB_NODE!);
+    await page.locator("#proxy select").last().selectOption(protocol);
+        const power = page.getByRole("button", {name: "Connect Now", exact: true});
+        await expect(power).toBeEnabled({timeout: 30000});
+        const old = "Proxy-Authorization: Basic dTpw\r\n";
+        await open(403);
+        await open(403, old);
+        await power.click();
+        await page.getByRole("dialog").getByRole("button", {name: "Connect to current network"}).click();
+        const disconnect = page.getByRole("button", {name: "Disconnect service"});
+        await expect(disconnect).toBeVisible({timeout: 9000});
+        await expect(page.locator("#proxy select").first()).toBeDisabled();
+        await page.reload();
+        await expect(disconnect).toBeVisible();
+        await expect(page.locator("#proxy select").first()).toHaveValue(process.env.WRAPLINK_LAB_NODE!);
+        await open(403, old);
+        const socket = await open(200);
+        socket.write("wraplink");
+        expect((await once(socket, "data"))[0].toString()).toBe("wraplink");
+        const end = once(socket, "end");
+        const start = Date.now();
+        await disconnect.click();
+        await expect(power).toBeEnabled();
+        await open(403);
+        await open(403, old);
+        await end;
+        expect(Date.now() - start).toBeLessThan(26000);
+        console.log(protocol, "Dashboard disconnect closed the live tunnel in", Date.now() - start, "ms");
+        socket.destroy();
+    }
+});
+
+test("Proxy capabilities, acknowledgment failure, affinity and expiration", async ({page}) => {
+    const state = await intercept(page, false);
+    state.mode = "proxy";
+    const http = {id:"http",region:"ca",publicIpv4:"192.0.2.10",online:true,httpPort:8080,httpReady:true};
+    const socks = {id:"socks",region:"de",publicIpv4:"192.0.2.11",online:true,socks5Port:1081,socks5Ready:true};
+    const both = {...http, id:"both", region:"fr", socks5Port:1081, socks5Ready:true};
+    let nodes = [http, socks, both];
+    await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json:nodes}));
+    let active = false;
+    const pending = deferred();
+    let fail = true;
+    await page.route("**/api/v1/me/network/entitlement**", async route => {
+        if (route.request().method() === "POST") {
+            const query = new URL(route.request().url()).searchParams;
+            expect(query.get("proxyNode")).toBe("both");
+            expect(query.get("proxyProtocol")).toBe("plain");
+            await pending.promise;
+            if (fail) return route.fulfill({status:503,json:{code:"PROXY_UNAVAILABLE"}});
+            active = true;
+        }
+        return active ? route.fulfill({json:{status:"active",clientIp,proxyNode:"both"}}) : route.fulfill({status:404,json:{}});
+    });
+    await page.goto("/en/dashboard");
+    const panel = page.locator("#proxy");
+    const node = panel.locator("select").first();
+    const protocol = panel.locator("select").last();
+    await expect(node).toHaveValue("http");
+    await expect(protocol).toHaveValue("http");
+    await expect(protocol.locator("option[value=plain]")).toBeDisabled();
+    await node.selectOption("socks");
+    await expect(protocol).toHaveValue("plain");
+    await expect(protocol.locator("option[value=http]")).toBeDisabled();
+    await node.selectOption("both");
+    await protocol.selectOption("http");
+    await protocol.selectOption("plain");
+    await expect(node).toHaveValue("both");
+    await expect(panel.locator("input")).toHaveCount(0);
+    await expect(panel).not.toContainText(/generate|revoke credentials|username|password/i);
+    await panel.getByText("Setup Guide").click();
+    await expect(page.getByRole("dialog").locator("svg title")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    const connect = page.getByRole("button",{name:"Connect Now",exact:true});
+    await connect.click();
+    const confirm = page.getByRole("button",{name:"Connect to current network"});
+    await confirm.click();
+    await expect(page.getByText("Authorized public IP",{exact:true})).toHaveCount(0);
+    pending.release();
+    await expect(confirm).toBeEnabled();
+    await expect(page.getByText("Authorized public IP",{exact:true})).toHaveCount(0);
+    fail = false;
+    await confirm.click();
+    await expect(node).toBeDisabled();
+    await page.evaluate(() => localStorage.setItem("wraplink.proxy.node","http"));
+    await page.reload();
+    await expect(node).toHaveValue("both");
+    await expect(node).toBeDisabled();
+    active = false;
+    nodes = [];
+    await page.reload();
+    await expect(connect).toBeDisabled();
+    await expect(panel.getByText("No server available for this protocol.")).toBeVisible();
+    await expect(panel.getByRole("button",{name:"Copy V2Ray config"})).toBeDisabled();
 });
