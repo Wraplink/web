@@ -17,7 +17,7 @@ async function getNodes(signal: AbortSignal) {
     return Array.isArray(data) ? data : [];
 }
 
-export default function ProxyConnection({locale, data, refresh, boundNode, onNode}: {boundNode?: string; onNode: (selection?: {id: string; protocol: Protocol}) => void; locale: string; data: ConnectionStatus["access"]; refresh: () => void}) {
+export default function ProxyConnection({locale, data, refresh, boundProtocol, boundNode, onNode}: {boundProtocol?: string; boundNode?: string; onNode: (selection?: {id: string; protocol: Protocol}) => void; locale: string; data: ConnectionStatus["access"]; refresh: () => void}) {
     const t = useTranslations("ConnectionPage.proxy");
     const [core, setCore] = useState<"v2ray" | "xray">("v2ray");
     const error = !data;
@@ -56,8 +56,8 @@ export default function ProxyConnection({locale, data, refresh, boundNode, onNod
     const saved = candidates.find(node => node.id === preferred && supported(node).length);
     const chosen = saved ?? candidates.find(node => endpoint(node, preferredProtocol))
         ?? candidates.find(node => supported(node).length);
-    const protocol = chosen && !endpoint(chosen, preferredProtocol)
-        ? supported(chosen)[0] : preferredProtocol;
+    const protocol = protocols.find(value => value === boundProtocol) ??
+        (chosen && !endpoint(chosen, preferredProtocol) ? supported(chosen)[0] : preferredProtocol);
     const options = candidates.map(node => ({
         node, value: endpoint(node, protocol), name: regionName(node.region || "", names) || node.id,
     })).sort((a, b) => Number(!!b.value) - Number(!!a.value));
@@ -111,7 +111,7 @@ export default function ProxyConnection({locale, data, refresh, boundNode, onNod
                     </select>
                 </label>
                 <label className="min-w-0 text-muted-foreground">{t("protocol")}
-                    <select className={field} value={current ? protocol : ""} disabled={!current} onChange={event => select(event.target.value as Protocol, nodeId ?? "")}>
+                    <select className={field} value={current ? protocol : ""} disabled={!!boundNode || !current} onChange={event => select(event.target.value as Protocol, nodeId ?? "")}>
                         {!current && <option value="">—</option>}
                         {protocols.map(key => <option key={key} value={key} disabled={!current || !endpoint(current.node, key)}>{t(key)}</option>)}
                     </select>

@@ -517,7 +517,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                                         </p>
                                     </div>
                                     {mode === "proxy" ? (
-                                        <ProxyConnection boundNode={connected ? connection.proxyNode : undefined} onNode={setProxyNode} locale={locale} data={connection.access} refresh={refresh} />
+                                        <ProxyConnection boundProtocol={connected ? connection.proxyProtocol : undefined} boundNode={connected ? connection.proxyNode : undefined} onNode={setProxyNode} locale={locale} data={connection.access} refresh={refresh} />
                                     ) : (
                                         <>
                                             <InfoRow label={dt("connectionInfo.userIp")} value={connection.clientIp} />

@@ -965,6 +965,9 @@ test("dashboard live session proxy lifecycle", async ({page}) => {
         await page.reload();
         await expect(disconnect).toBeVisible();
         await expect(page.locator("#proxy select").first()).toHaveValue(process.env.WRAPLINK_LAB_NODE!);
+        await expect(page.locator("#proxy select").last()).toBeDisabled();
+        await expect(page.locator("#proxy select").last()).toHaveValue(protocol);
+        await (protocol === "http" ? socksTunnel : tunnel)(403);
         await open(403, old);
         const socket = await open(200);
         socket.write("wraplink");

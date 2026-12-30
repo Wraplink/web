@@ -9,6 +9,7 @@ export type ConnectionMode =
 
 export type ConnectionStatus = {
     proxyNode?: string;
+    proxyProtocol?: string;
     access?: BackendAccessInfo | null;
     connected: boolean;
     dnsReady: boolean;
@@ -86,6 +87,7 @@ type BackendAccessInfo = {
 
 type BackendEntitlement = {
     proxyNode?: string;
+    proxyProtocol?: string;
     id: string;
     subscriptionId: string;
     clientIp: string;
@@ -161,6 +163,7 @@ export async function getConnectionStatus(signal?: AbortSignal): Promise<Connect
         access,
         connected: true,
         proxyNode: entitlement.proxyNode,
+        proxyProtocol: entitlement.proxyProtocol,
         dnsReady: access?.status === "active" && access?.dnsRegistryReady === true && dnsServers.length > 0,
         agentReady: access?.readiness?.agentReady === true,
         sniReady: access?.readiness?.sniReady === true,
