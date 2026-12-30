@@ -4,16 +4,11 @@ export function v2rayConfig(
     protocol: Protocol,
     endpoint: {address: string; port: string},
     remarks: string,
-    credentials?: {username: string; password: string},
+    core: "v2ray" | "xray" = "v2ray",
 ) {
     const tls = protocol === "tls" || protocol === "https";
-    if (credentials && (!credentials.username.trim() || !credentials.password)) throw new Error("Missing proxy credentials");
     const socks = protocol === "plain" || protocol === "tls";
     const server = {address: endpoint.address, port: Number(endpoint.port)};
-    const settings = {servers: [credentials
-        ? {...server, users: [{user: credentials.username, pass: credentials.password}]}
-        : server]};
-
     // v2rayNG identifies custom clipboard profiles by these three top-level sections.
     return JSON.stringify({
         remarks,
@@ -23,7 +18,7 @@ export function v2rayConfig(
         }],
         outbounds: [{
             tag: "proxy", protocol: socks ? "socks" : "http",
-            settings,
+            settings: core === "xray" ? server : {servers: [server]},
             streamSettings: tls ? {
                 network: "tcp", security: "tls",
                 tlsSettings: {serverName: endpoint.address, allowInsecure: false},
