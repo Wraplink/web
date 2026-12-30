@@ -164,7 +164,7 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
     const overviewState = getConnectionState(connection, onlineSessions, transition);
     const handlePowerClick = () => {
         if (!connection || busy) return;
-        if (connection.connected) {
+        if (connection.connected || mode === "proxy") {
             void changeConnection();
         } else {
             setError(null);
@@ -221,15 +221,16 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
             changed();
         } catch (err) {
             if (err instanceof ConnectionActivationError) {
+                const showActivationError = ipDialogOpen ? setIpDialogError : setError;
                 switch (err.code) {
                     case "INVALID_CLIENT_IP":
-                        setIpDialogError(t("ipDialog.invalidIp"));
+                        showActivationError(t("ipDialog.invalidIp"));
                         return;
                     case "CLIENT_IP_MISMATCH":
                     case "PUBLIC_IP_REQUIRED":
                     case "PUBLIC_IPV4_REQUIRED":
                         if (!clientIp) {
-                            setIpDialogError(t("ipDialog.publicIpRequired"));
+                            showActivationError(t("ipDialog.publicIpRequired"));
                             return;
                         }
                         try {
@@ -246,10 +247,10 @@ export function ConnectionPanel({locale, children}: {locale: string; children: R
                         }
                         return;
                     case "CLIENT_IP_IN_USE":
-                        setIpDialogError(t("errors.ipInUse"));
+                        showActivationError(t("errors.ipInUse"));
                         return;
                     case "PROXY_UNAVAILABLE":
-                        setIpDialogError(t("proxy.unavailable"));
+                        showActivationError(t("proxy.unavailable"));
                         return;
                     case "NO_USABLE_SUBSCRIPTION":
                         setIpDialogOpen(false);

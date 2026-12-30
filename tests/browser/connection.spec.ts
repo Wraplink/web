@@ -225,7 +225,7 @@ test("renders Persian RTL in a narrow, reduced-motion viewport", async ({page}) 
     }
 });
 
-test("confirms the Proxy IP and displays credential-free PS5 settings", async ({page}) => {
+test("authorizes the current Proxy IP in one click and displays credential-free PS5 settings", async ({page}) => {
     const state = await intercept(page, false);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.route("**/api/v1/me/proxy/nodes", (route) => route.fulfill({json: [
@@ -237,9 +237,6 @@ test("confirms the Proxy IP and displays credential-free PS5 settings", async ({
     await expect(page.getByRole("combobox", {name: "Protocol"})).toHaveValue("http");
     await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
-    expect(state.activationCount).toBe(0);
-    await dialog.getByRole("button", {name: "Connect to current network"}).click();
     await expect(page.getByRole("button", {name: "Disconnect service", exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", {name:"Setup Guide"}).click();
@@ -348,12 +345,8 @@ test("dashboard power button authorizes and revokes the Proxy IP", async ({page}
     await page.route("**/api/v1/me/proxy/nodes", route => route.fulfill({json: [{id:"proxy-test",region:"ca",online:true,httpReady:true,httpPort:8080,publicIpv4:"192.0.2.1"}]}));
     await page.goto("/en/dashboard");
     await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
-    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText(clientIp, {exact: true})).toBeVisible();
-    expect(state.activationCount).toBe(0);
     const activation = page.waitForRequest(request => request.method() === "POST" && request.url().includes("/network/entitlement"));
-    await dialog.getByRole("button", {name: "Connect to current network"}).click();
+    await page.getByRole("button", {name: "Connect Now", exact: true}).click();
     expect(new URL((await activation).url()).searchParams.get("proxyNode")).toBe("proxy-test");
     await expect(page.getByText("Authorized public IP", {exact: true})).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -422,7 +415,7 @@ test("dashboard authorizes a SOCKS5-only node and keeps PS5 instructions HTTP-sp
     await page.goto("/en/dashboard");
     await page.getByRole("group", {name: "Connection mode"}).getByRole("button", {name: "Proxy"}).click();
     await page.getByRole("button", {name: "Connect Now", exact: true}).click();
-    await page.getByRole("dialog").getByRole("button", {name: "Connect to current network"}).click();
+
     await expect(page.getByRole("button", {name: "Disconnect service"})).toBeVisible();
     expect(state.activationCount).toBe(1);
     for (const locale of ["en", "fa"]) {
@@ -958,7 +951,7 @@ test("dashboard live session proxy lifecycle", async ({page}) => {
         await open(403);
         await open(403, old);
         await power.click();
-        await page.getByRole("dialog").getByRole("button", {name: "Connect to current network"}).click();
+
         const disconnect = page.getByRole("button", {name: "Disconnect service"});
         await expect(disconnect).toBeVisible({timeout: 9000});
         await expect(page.locator("#proxy select").first()).toBeDisabled();
@@ -1005,7 +998,7 @@ test("Proxy capabilities, acknowledgment failure, affinity and expiration", asyn
             if (fail) return route.fulfill({status:503,json:{code:"PROXY_UNAVAILABLE"}});
             active = true;
         }
-        return active ? route.fulfill({json:{status:"active",clientIp,proxyNode:"both"}}) : route.fulfill({status:404,json:{}});
+        return active ? route.fulfill({json:{status:"active",clientIp,proxyNode:"both",proxyProtocol:"plain"}}) : route.fulfill({status:404,json:{}});
     });
     await page.goto("/en/dashboard");
     const panel = page.locator("#proxy");
@@ -1028,14 +1021,13 @@ test("Proxy capabilities, acknowledgment failure, affinity and expiration", asyn
     await page.keyboard.press("Escape");
     const connect = page.getByRole("button",{name:"Connect Now",exact:true});
     await connect.click();
-    const confirm = page.getByRole("button",{name:"Connect to current network"});
-    await confirm.click();
+
     await expect(page.getByText("Authorized public IP",{exact:true})).toHaveCount(0);
     pending.release();
-    await expect(confirm).toBeEnabled();
+    await expect(connect).toBeEnabled();
     await expect(page.getByText("Authorized public IP",{exact:true})).toHaveCount(0);
     fail = false;
-    await confirm.click();
+    await connect.click();
     await expect(node).toBeDisabled();
     await page.evaluate(() => localStorage.setItem("wraplink.proxy.node","http"));
     await page.reload();
