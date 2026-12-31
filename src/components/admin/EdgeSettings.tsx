@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle } from "lucide-react";
+import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
@@ -20,7 +21,7 @@ type Settings = {
   attempts: number;
   draining: string[];
 };
-type Snapshot = { revision: number; edge_settings: Settings };
+type Snapshot = { revision: number; edge_settings: Settings; edge_settings_version?: string };
 
 export default function EdgeSettings({ failover = false }: { failover?: boolean }) {
   const fa = useLocale() === "fa";
@@ -78,12 +79,28 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
     setMessage("");
     try {
       const { data } = await apiClient.put<Snapshot>("/api/v1/admin/network/edge-settings", {
-        revision: snapshot.revision, settings: {...draft, draining: (draft.draining ?? []).map(id=>id.trim()).filter(Boolean)},
+        revision: snapshot.revision,
+        ...(snapshot.edge_settings_version ? { edge_settings_version: snapshot.edge_settings_version } : {}),
+        settings: {...draft, draining: (draft.draining ?? []).map(id=>id.trim()).filter(Boolean)},
       });
+      if (!data.edge_settings || !Number.isSafeInteger(data.revision)) throw new Error("Invalid settings response");
       setSnapshot(data);
       setDraft(data.edge_settings);
       setMessage(t("saved"));
-    } catch { setMessage(t("stale")); }
+    } catch (error) {
+      const response = isAxiosError<{error?: string}>(error) ? error.response : undefined;
+      if (response?.status === 409 && response.data?.error === "shared allocations required") {
+        setMessage(fa ? "ذخیره نشد: تخصیص اشتراکی نودها فعال نیست. ابتدا پیش‌نیازهای سرور را بررسی کنید." : "Not saved: shared allocations are disabled. Verify the server prerequisites first.");
+      } else if (response?.status === 409) {
+        setMessage(fa ? "ذخیره نشد: تنظیمات تغییر کرده‌اند. صفحه را بازخوانی و دوباره تغییرات را اعمال کنید." : "Not saved: settings changed. Reload this page and apply your changes again.");
+      } else if (response?.status === 403 || response?.status === 401) {
+        setMessage(fa ? "ذخیره نشد: دسترسی لازم برای تغییر تنظیمات وجود ندارد." : "Not saved: you do not have permission to change settings.");
+      } else if (response?.status === 400) {
+        setMessage(fa ? "ذخیره نشد: مقادیر تنظیمات نامعتبر هستند." : "Not saved: invalid settings.");
+      } else {
+        setMessage(fa ? "وضعیت ذخیره نامشخص است. صفحه را بازخوانی و تنظیمات را بررسی کنید." : "Could not confirm the save. Reload the page to verify the settings.");
+      }
+    }
     finally {
       requestInFlight.current = false;
       setBusy(false);
