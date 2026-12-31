@@ -528,15 +528,16 @@ test("proxy-only administrator cannot open user IP reservations", async ({ page 
 
 test("edge settings persist across Config pages and locales @mobile", async ({page}) => {
   await setup(page);
-  let snapshot = {revision: 7, edge_settings: {enabled:false,strategy:"session",automatic:true,timeout:30,cooldown:60,failures:1,recovery:1,attempts:5,draining:[]}};
+  let snapshot = {revision: 7, edge_settings_version: "a".repeat(64), edge_settings: {enabled:false,strategy:"session",automatic:true,timeout:30,cooldown:60,failures:1,recovery:1,attempts:5,draining:[]}};
   let writes = 0;
   let nativeDialogs = 0;
   await page.route("**/network/domains**", route => route.fulfill({json:snapshot}));
   await page.route("**/network/edge-settings", route => {
     writes++;
     const body = route.request().postDataJSON();
-    expect(body.revision).toBe(snapshot.revision);
-    snapshot = {revision: snapshot.revision+1, edge_settings: body.settings};
+    expect(body.revision).toBeLessThanOrEqual(snapshot.revision);
+    expect(body.edge_settings_version).toBe(snapshot.edge_settings_version);
+    snapshot = {revision: snapshot.revision+1, edge_settings_version: String(writes).repeat(64), edge_settings: body.settings};
     return route.fulfill({json:snapshot});
   });
   page.on("dialog", dialog => { nativeDialogs++; void dialog.dismiss(); });
@@ -557,6 +558,8 @@ test("edge settings persist across Config pages and locales @mobile", async ({pa
   await page.keyboard.press("Escape");
   await expect(confirm).not.toBeVisible();
   expect(writes).toBe(0);
+  // Runtime DNS policy advances while the admin is editing, but the settings token remains stable.
+  snapshot = {...snapshot, revision: snapshot.revision + 10};
   await save.click();
   await confirm.getByRole("button",{name:"Apply changes",exact:true}).click();
   await expect(confirm).not.toBeVisible();
@@ -601,4 +604,24 @@ test("edge settings respect view permissions and Config order", async ({page}) =
   await quick.getByRole("link",{name:"Edge failover"}).click();
   await expect(page.getByLabel("Automatic failover")).toBeDisabled();
   await expect(page.getByRole("button",{name:"Save",exact:true})).toHaveCount(0);
+});
+
+test("edge settings report the actual prerequisite and revision conflicts", async ({page}) => {
+  await setup(page);
+  const snapshot = {revision:7,edge_settings_version:"a".repeat(64),edge_settings:{enabled:false,strategy:"session",automatic:true,timeout:30,cooldown:60,failures:1,recovery:1,attempts:5,draining:[]}};
+  await page.route("**/network/domains**", route => route.fulfill({json:snapshot}));
+  let error = "shared allocations required";
+  await page.route("**/network/edge-settings", route => route.fulfill({status:409,json:{error}}));
+  await page.goto("/en/admin/edge-selection");
+  await page.getByLabel("Use one edge").check();
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await page.getByRole("button",{name:"Apply changes",exact:true}).click();
+  await expect(page.getByRole("status").filter({hasText:"shared allocations are disabled"})).toBeVisible();
+  await expect(page.getByLabel("Use one edge")).toBeChecked();
+  error = "reload settings";
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await page.getByRole("button",{name:"Apply changes",exact:true}).click();
+  await expect(page.getByRole("status").filter({hasText:"settings changed"})).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Use one edge")).not.toBeChecked();
 });
