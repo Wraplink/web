@@ -11,6 +11,10 @@ import { useAdminCapabilities } from "./adminCapabilities";
 
 const strategies = ["session", "domain", "client", "round_robin"] as const;
 type Settings = {
+  cname_enabled?: boolean;
+  cname_depth?: number;
+  cname_ttl?: number;
+  cname_diagnostics?: boolean;
   enabled: boolean;
   strategy: typeof strategies[number];
   automatic: boolean;
@@ -23,7 +27,7 @@ type Settings = {
 };
 type Snapshot = { revision: number; edge_settings: Settings; edge_settings_version?: string };
 
-export default function EdgeSettings({ failover = false }: { failover?: boolean }) {
+export default function EdgeSettings({ cname = false, failover = false }: { cname?: boolean; failover?: boolean }) {
   const fa = useLocale() === "fa";
   const t = useTranslations("Network");
   const save = useAdminCapabilities().includes("domains_save");
@@ -33,7 +37,7 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
   const [confirming, setConfirming] = useState(false);
   const requestInFlight = useRef(false);
   const [message, setMessage] = useState("");
-  const title = failover
+  const title = cname ? (fa ? "وابستگی نشست با CNAME" : "CNAME-Aware Session Affinity") : failover
     ? (fa ? "جایگزینی نود" : "Edge failover")
     : (fa ? "راهبرد انتخاب نود" : "Edge selection strategy");
   const labels = fa ? {
@@ -69,7 +73,8 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
     return () => controller.abort();
   }, [t]);
 
-  const canSubmit = save && !!draft && !!snapshot && !busy &&
+  const incompatible = draft?.cname_enabled && (!draft.enabled || draft.strategy !== "session");
+  const canSubmit = !incompatible && save && !!draft && !!snapshot && !busy &&
     JSON.stringify(snapshot.edge_settings) !== JSON.stringify(draft);
 
   async function submit() {
@@ -84,8 +89,12 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
         settings: {...draft, draining: (draft.draining ?? []).map(id=>id.trim()).filter(Boolean)},
       });
       if (!data.edge_settings || !Number.isSafeInteger(data.revision)) throw new Error("Invalid settings response");
-      setSnapshot(data);
-      setDraft(data.edge_settings);
+      const { data: persisted } = await apiClient.get<Snapshot>("/api/v1/admin/network/domains", {
+        params: { page: 1, pageSize: 10 },
+      });
+      if (!persisted.edge_settings || persisted.edge_settings_version !== data.edge_settings_version) throw new Error("Settings changed");
+      setSnapshot(persisted);
+      setDraft(persisted.edge_settings);
       setMessage(t("saved"));
     } catch (error) {
       const response = isAxiosError<{error?: string}>(error) ? error.response : undefined;
@@ -116,7 +125,21 @@ export default function EdgeSettings({ failover = false }: { failover?: boolean 
       onSubmit={event => { event.preventDefault(); if (canSubmit) setConfirming(true); }}>
       <p className="text-sm text-muted-foreground">{t("revision")} {snapshot.revision} · {snapshot.edge_settings.enabled ? labels[snapshot.edge_settings.strategy] : (fa ? "گردش قدیمی برای هر درخواست" : "Legacy per-query rotation")}</p>
       <fieldset disabled={!save || busy} className="space-y-4 text-sm">
-        {failover ? <>
+        {incompatible && <p role="alert">{fa ? "ابتدا راهبرد نشست را فعال یا وابستگی CNAME را غیرفعال کنید." : "Enable session selection or turn off CNAME affinity first."}</p>}
+        {cname ? <>
+          <p>{fa ? "پاسخ نود فقط برای نام درخواست‌شده است. سیاست مقصد مستقل می‌ماند. انتخاب نود بر اساس نشست لازم است." : "Only the requested alias receives the edge address. Direct target queries keep their own policies. Requires session selection."}</p>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!draft.cname_enabled}
+            onChange={e => setDraft({...draft, cname_enabled:e.target.checked, cname_depth:draft.cname_depth ?? 8, cname_ttl:draft.cname_ttl ?? 30})}/>
+            {fa ? "فعال‌سازی وابستگی نشست با CNAME" : "Enable CNAME-aware session affinity"}</label>
+          {(["cname_depth","cname_ttl"] as const).map(key => <label key={key} className="flex flex-wrap items-center justify-between gap-2">
+            {key === "cname_depth" ? (fa ? "حداکثر عمق زنجیره" : "Maximum chain depth") : (fa ? "حداکثر عمر پاسخ (ثانیه)" : "Maximum answer TTL (seconds)")}
+            <input className="w-28 rounded-lg border border-border bg-background p-2" type="number" required min={1} max={key === "cname_depth" ? 16 : 300}
+              value={Number.isNaN(draft[key]) ? "" : draft[key] ?? (key === "cname_depth" ? 8 : 30)}
+              onChange={e => setDraft({...draft,[key]:e.target.valueAsNumber})}/>
+          </label>)}
+          <label className="flex items-center gap-2"><input type="checkbox" checked={!!draft.cname_diagnostics} onChange={e => setDraft({...draft,cname_diagnostics:e.target.checked})}/>
+            {fa ? "ثبت گزارش تشخیصی" : "Diagnostic logging"}</label>
+        </> : failover ? <>
           <p>{fa ? "فقط هنگام فعال بودن انتخاب یکپارچه اعمال می‌شود. اتصال قطع‌شده باید دوباره برقرار شود. بازگشت خودکار انجام نمی‌شود." : "Applies when consistent selection is enabled. Interrupted connections must reconnect. Healthy replacements stay selected."}</p>
           <label className="flex items-center gap-2"><input type="checkbox" checked={draft.automatic} onChange={e => setDraft({...draft, automatic:e.target.checked})}/>{fa ? "جایگزینی خودکار" : "Automatic failover"}</label>
           {(Object.keys(fields) as (keyof typeof fields)[]).map(key => <label key={key} className="flex flex-wrap items-center justify-between gap-2">

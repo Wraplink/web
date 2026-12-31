@@ -322,6 +322,7 @@ export const adminGroups = [
       ),
       item("edge-selection", Layers, "Edge selection strategy", "راهبرد انتخاب نود", "domains_view"),
       item("edge-failover", Activity, "Edge failover", "جایگزینی نود", "domains_view"),
+      item("cname-affinity", Layers, "CNAME-Aware Session Affinity", "وابستگی نشست با CNAME", "domains_view"),
       item(
         "email-notifications",
         MailCheck,
