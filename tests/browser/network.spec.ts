@@ -419,7 +419,7 @@ test("Config contains lifecycle and Gaming DNS strategy with synchronized menus 
   await sidebar.getByRole("link", { name: "Connection lifecycle" }).click();
   const quick = page.getByRole("navigation", { name: "Config", exact: true });
   await expect(quick.getByRole("link", { name: "Connection lifecycle" })).toHaveAttribute("aria-current", "page");
-  await expect(quick.getByRole("link")).toHaveCount(5);
+  await expect(quick.getByRole("link")).toHaveCount(6);
   const configLinks = sidebar.getByRole("button", { name: "Config", exact: true }).locator("..").getByRole("link");
   const destinations = (links: Element[]) => links.map((link) => link.getAttribute("href"));
   expect(await configLinks.evaluateAll(destinations)).toEqual(await quick.getByRole("link").evaluateAll(destinations));
@@ -600,9 +600,11 @@ test("edge settings respect view permissions and Config order", async ({page}) =
   await page.goto("/en/admin/edge-selection");
   await expect(page.getByLabel("Use one edge")).toBeDisabled();
   const quick=page.getByRole("navigation",{name:"Config",exact:true});
-  await expect(quick.getByRole("link")).toHaveText(["Gaming DNS strategy","Edge selection strategy","Edge failover"]);
+  await expect(quick.getByRole("link")).toHaveText(["Gaming DNS strategy","Edge selection strategy","Edge failover","CNAME-Aware Session Affinity"]);
   await quick.getByRole("link",{name:"Edge failover"}).click();
   await expect(page.getByLabel("Automatic failover")).toBeDisabled();
+  await quick.getByRole("link",{name:"CNAME-Aware Session Affinity"}).click();
+  await expect(page.getByLabel("Enable CNAME")).toBeDisabled();
   await expect(page.getByRole("button",{name:"Save",exact:true})).toHaveCount(0);
 });
 
