@@ -1,4 +1,5 @@
 "use client";
+import NodeStatus from "./NodeStatus";
 import {useSearchParams} from "next/navigation";
 import { useAdminCapabilities } from "./adminCapabilities";
 import { Link } from "@/i18n/navigation";
@@ -437,6 +438,7 @@ export default function Infrastructure() {
                   .map((node) => (
                     <tr key={node.key} className="border-t border-white/10">
                       <td className="p-2 font-medium">
+                        <NodeStatus kind={node.type} id={node.id} manage={node.type === "proxy" ? permissions.includes("proxy_update") : canManage} refresh={refreshNodes} />
                         <details>
                           <summary className="cursor-pointer text-[var(--connection-cyan)]">
                             {node.id}
