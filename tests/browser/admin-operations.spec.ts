@@ -101,7 +101,8 @@ for (const [locale, width, theme] of [
     await expect(config).toBeVisible();
     await config.click();
     const configLinks = config.locator("..").getByRole("link");
-    await expect(configLinks).toHaveCount(3);
+    await expect(configLinks).toHaveCount(4);
+    await expect(configLinks.last()).toHaveAttribute("href", /\/admin\/cname-affinity$/);
     await expect(configLinks.first()).toHaveAttribute(
       "href",
       /\/admin\/gaming-dns-strategy$/,

@@ -71,6 +71,7 @@ test("permissions preserve sidebar order and prevent restricted child fallback",
     "gaming-dns-strategy",
     "edge-selection",
     "edge-failover",
+    "cname-affinity",
     "email-notifications",
     "crypto-payments",
     "payment-methods",
@@ -195,7 +196,7 @@ test("factory reset is access-administrator only and appears last in Config", ()
 });
 
 test("edge configuration inherits domain permissions in both locales", () => {
-  for (const path of ["edge-selection", "edge-failover"]) {
+  for (const path of ["edge-selection", "edge-failover", "cname-affinity"]) {
     for (const locale of ["en", "fa"]) {
       const url = "/" + locale + "/admin/" + path;
       for (const grant of ["domains_view", "domains_save"])

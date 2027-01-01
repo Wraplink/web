@@ -48,6 +48,7 @@ export const resources = {
   "gaming-dns-strategy": [],
   "edge-selection": [],
   "edge-failover": [],
+  "cname-affinity": [],
   "email-notifications": [
     "email_view",
     "email_settings",

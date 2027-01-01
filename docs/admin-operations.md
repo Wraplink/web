@@ -44,3 +44,18 @@ These pages follow Gaming DNS strategy in both Config navigations. Use domains_v
 Leave the common IPv4/IPv6 selector off until every DNS Control has upgraded. Session is recommended. Domain assigns by hostname, Client IP prefers a stable node after authorization, and Round robin rotates new sessions. Switching strategy changes the scope on the next synchronized lookup and may interrupt traffic. Existing sockets cannot migrate.
 
 Edge failover sets automatic replacement, heartbeat timeout, missed windows, recovery reports, cooldown, maximum replacements per binding and comma-separated draining IDs. Use exact registered IDs. Missing replicas or exhausted limits fail closed. Draining preserves healthy assignments. A recovered agent accepts new sessions after recovery and never takes back a healthy replacement automatically.
+
+## CNAME-Aware Session Affinity
+
+In Admin → Config, open CNAME-Aware Session Affinity immediately after Edge
+failover. Both locales use the same ordered navigation. Viewing requires
+domain access and editing requires domains_save. Upgrade Backend and every
+DNS controller before Web. Leave the feature off until approved. Enable
+session selection first. A managed alias then receives its own edge answer
+while direct canonical queries retain independent policy.
+
+The proposed depth is 8 (1–16), maximum TTL 30 seconds (1–300), and diagnostics
+are off. No relationships are stored. Confirm, wait for the server readback,
+refresh and verify the values. On conflict reload before editing again.
+Disable this feature before changing strategy or rolling back. Changes use
+the existing policy refresh interval, without a restart or environment edit.
