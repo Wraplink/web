@@ -8,6 +8,8 @@ import {apiClient} from "@/lib/api/client";
 import {useReading} from "./networkData";
 
 type Impact = {
+  registered?: boolean; healthy?: boolean; online?: boolean;
+  validation?: "legacy" | "pending" | "failed" | "passed";
   enabled: boolean; eligible: boolean; alternative: boolean; pending: boolean;
   sessions: number; routes: number; allocations: number;
   changed: string | null; reason: string;
@@ -30,6 +32,12 @@ export default function NodeStatus({kind,id,manage,refresh}: {
   const error = fa ? "وضعیت نود را دوباره بررسی کنید" : "Refresh to check node status";
   if (!status) return <span>{query.isError ? error : "…"}</span>;
 
+  const validation = {
+    legacy: fa ? "قدیمی" : "Legacy", pending: fa ? "در انتظار" : "Pending",
+    failed: fa ? "ناموفق" : "Failed", passed: fa ? "موفق" : "Passed"
+  };
+  const blocked = !status.enabled && (status.validation === "pending" || status.validation === "failed" || status.online === false);
+
   async function change() {
     if (!target || busy) return;
     setBusy(true);
@@ -46,10 +54,17 @@ export default function NodeStatus({kind,id,manage,refresh}: {
     <strong>{status.enabled ? (fa ? "فعال" : "Enabled") : (fa ? "غیرفعال" : "Disabled")}</strong>
     <span>{status.eligible ? (fa ? "قابل تخصیص" : "Eligible") : (fa ? "غیرقابل تخصیص" : "Unavailable")}
       {" · "}{fa ? "نشست‌ها" : "Sessions"} {status.sessions}</span>
+    {status.validation && <>
+      <span>{status.registered ? (fa ? "ثبت شده" : "Registered") : (fa ? "ثبت نشده" : "Unregistered")}
+        {" · "}{status.online ? (fa ? "آنلاین" : "Online") : (fa ? "آفلاین" : "Offline")}
+        {" · "}{status.healthy ? (fa ? "سالم" : "Healthy") : (fa ? "ناسالم" : "Unhealthy")}</span>
+      <span>{fa ? "اعتبارسنجی" : "Validation"} · {validation[status.validation]}</span>
+      {blocked && manage && <small>{fa ? "اتصال و اعتبارسنجی را در پلتفرم بررسی کنید." : "Check connectivity and complete validation on Platform."}</small>}
+    </>}
     {status.changed && <small>{new Date(status.changed).toLocaleString(locale)}</small>}
     {status.reason && <bdi className="max-w-60 whitespace-normal break-words">{status.reason}</bdi>}
     {status.pending && <small>{fa ? "همگام‌سازی تأیید نشده" : "Sync unconfirmed"}</small>}
-    {manage && <Button variant="outline" size="sm" disabled={busy || query.isError}
+    {manage && <Button variant="outline" size="sm" disabled={blocked || busy || query.isError}
       onClick={async () => {
         setFailed(false); setReason("");
         const result = await query.refetch();

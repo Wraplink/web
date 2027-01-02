@@ -5,6 +5,7 @@ for (const locale of ["en","fa"]) {
     const fa = locale === "fa";
     let manage = true;
     let enabled = true;
+    let validation = "legacy";
     let reason = "";
     await page.setViewportSize({width: 390, height: 844});
     await page.route("**/api/v1/**", route => {
@@ -20,7 +21,7 @@ for (const locale of ["en","fa"]) {
           expect(manage).toBe(true);
           ({enabled,reason} = route.request().postDataJSON());
         }
-        return json({enabled,reason,eligible:enabled,sessions:7,routes:3,allocations:8,alternative:false,pending:!enabled});
+        return json({registered:true,healthy:true,online:true,validation,enabled,reason,eligible:enabled,sessions:7,routes:3,allocations:8,alternative:false,pending:!enabled});
       }
       return json({id:"test-admin",full_name:"Test Admin"});
     });
@@ -40,6 +41,11 @@ for (const locale of ["en","fa"]) {
     await page.reload();
     await expect(row).toContainText("maintenance");
     await expect(row).toContainText(fa ? "آنلاین" : "Online");
+    validation = "pending";
+    await page.reload();
+    await expect(row.getByRole("button",{name:enable,exact:true})).toBeDisabled();
+    validation = "passed";
+    await page.reload();
     await row.getByRole("button",{name:enable,exact:true}).click();
     await dialog.getByRole("button",{name:enable,exact:true}).click();
     await expect(dialog).toHaveCount(0);
