@@ -155,3 +155,7 @@ See [Network administration](docs/network-center.md#gaming-dns-strategy) for con
 See the [financial architecture and rollout notes](docs/financial-architecture.md) for staging checks and limitations.
 
 [Crypto checkout and administration](docs/crypto-payments.md)
+
+## Network node controls
+
+Admin → Network → Infrastructure displays health separately from administrative status. Proxy operators can use Network → Proxy. Open Disable to review current impact and enter a reason. Enable requests synchronization. The server remains authoritative on refresh. A pending acknowledgment can outlast the HTTP request. A missing replacement may interrupt service until capacity returns. The infrastructure action uses nodes_delete and the proxy action uses proxy_update. English and Persian use the current locale and theme. Deploy after Backend migration 152 and the network services.
